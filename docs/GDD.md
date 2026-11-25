@@ -1,6 +1,6 @@
 # Blacksite: Tactical Heist — Game Design Document
 
-Status: **Authoritative gameplay specification.** Version 0.1 (M0, 2026-11-25).
+Status: **Authoritative gameplay specification.** Version 0.2 (M1, 2026-11-25).
 
 Rules in this document take precedence over other docs. Any feature added, removed or changed must be reflected here in the same change. Items marked **[D-xx]** are unresolved decisions tracked in [PROGRESS.md](PROGRESS.md#unresolved-decisions); they must not be filled in with invented mechanics during implementation. Resolve them by updating this document first.
 
@@ -33,17 +33,21 @@ The player infiltrates a research facility, retrieves classified files from a te
 
 ## 2. Win and loss conditions
 
-- **Win:** the player has retrieved the classified files (terminal interaction) and then occupies the extraction tile. [D-22]
-- **Loss:** the player is captured (§6.6). Other loss conditions (turn limit, etc.) are not specified. [D-12]
-- **Restart:** the player can restart the mission at any time and after win/loss.
+- **Objective:** retrieve the research files by interacting with the terminal (§5.2). The objective can be acquired only once.
+- **Win:** the player occupies the extraction tile while holding the files. Win is evaluated after every state change. Standing on the extraction tile without the files is allowed but does not complete the mission.
+- **After the mission ends,** all gameplay actions (move, interact, end turn) are rejected until restart.
+- **Loss:** the player is captured (§6.6, from M2). Other loss conditions (turn limit, etc.) are not specified. [D-12]
+- **Restart:** the player can restart the mission at any time, including after win/loss. Restart restores the exact initial state (position, AP, turn counter, objective).
 - Scoring/rating is not specified. [D-12]
 
 ---
 
 ## 3. Grid and map
 
-- The facility is a rectangular grid of tiles. Map size, tile size and base window resolution: [D-19].
-- Tile types required by this spec: floor, wall, door (open/closed/locked), terminal, extraction point. Camera mounts are attached to tiles or walls.
+- The facility is a rectangular grid of tiles. Initial mission map: **12 × 10 tiles**, 48 px tiles, resizable window with a 1280 × 720 baseline (D-19).
+- Positions are integer grid coordinates (column, row); these are authoritative. Pixel positions are presentation only.
+- Tile types required by this spec: floor, wall, door (open/closed/locked, from M3), terminal, extraction point. Camera mounts are attached to tiles or walls (from M3).
+- The **terminal tile is impassable**; it is used from an orthogonally adjacent tile. The extraction tile is walkable.
 - Movement is **four-directional** (no diagonal steps).
 - **Occupancy:** a tile holds at most one character (player or guard). Player and guard tiles can never overlap. Incapacitated guards still occupy their tile. [D-11]
 - Walls are impassable and block vision and are treated as blocking noise only if the noise model says so. [D-02]
@@ -55,11 +59,11 @@ The player infiltrates a research facility, retrieves classified files from a te
 
 The game alternates between a **player phase** and an **enemy phase**.
 
-1. **Player phase.** The player has **3 AP** and performs any sequence of legal actions. The phase ends when the player chooses End Turn, or when no legal action is affordable (auto-end behavior: proposed, confirm in M1). Unspent AP carry-over: [D-01].
-2. **Enemy phase.** Guards activate one at a time in a deterministic order [D-14]; cameras update; security events are processed; the security commander's latest validated directive, if any, is applied (§9).
+1. **Player phase.** The player has **3 AP** and performs any sequence of legal actions. The phase ends only when the player chooses End Turn; there is no automatic end. At 0 AP the player can still end the turn but cannot take AP-consuming actions. **Unused AP is discarded when the turn ends and never carries over** (D-01).
+2. **Enemy phase.** A distinct phase in which all player actions are rejected. In M1 it contains no enemies and resolves immediately (the prototype shows it briefly). From M2: guards activate one at a time in a deterministic order [D-14]; cameras update; security events are processed; the security commander's latest validated directive, if any, is applied (§9).
 3. Win/loss is evaluated after every state change that could affect it (each movement step, each guard activation).
 
-A **turn counter** increments at the start of each player phase.
+After the enemy phase, AP is replenished to the per-turn amount and the next player phase begins. A **turn counter** starts at 1 and increments by one at the start of each subsequent player phase.
 
 ---
 
@@ -70,10 +74,10 @@ A **turn counter** increments at the start of each player phase.
 | Action | AP cost | Effect | Noise |
 |---|---|---|---|
 | Walk | 1 per tile | Move 1 tile orthogonally | Normal [D-02] |
-| Quiet move | 2 per tile | Move 1 tile orthogonally | Reduced [D-02] |
-| Sprint | 2 total | Move **1–3** tiles orthogonally in one action | Generates noise [D-02] |
-| Door interaction | 1 | Open or close an adjacent door [D-10] | [D-02] |
-| Terminal interaction | 2 | Retrieve classified files at the terminal [D-22] | [D-02] |
+| Quiet move *(from M2)* | 2 per tile | Move 1 tile orthogonally | Reduced [D-02] |
+| Sprint *(from M2)* | 2 total | Move **1–3** tiles orthogonally in one action | Generates noise [D-02] |
+| Door interaction *(from M3)* | 1 | Open or close an adjacent door [D-10] | [D-02] |
+| Terminal interaction | 2 | Retrieve the research files (§5.2) | [D-02] |
 | Noise decoy | 1 | See §7.1 | Decoy noise at target |
 | Stun device | 2 | See §7.2 | [D-02] |
 | Nonlethal takedown | 2 | See §7.3 | [D-02] |
@@ -81,12 +85,23 @@ A **turn counter** increments at the start of each player phase.
 
 Notes:
 - With 3 AP, quiet movement allows one quiet tile per turn (leaving 1 AP). This is an accepted consequence of the defaults, flagged for balance review in M5.
-- An action is only legal if the player has enough AP and all its preconditions hold. Illegal actions are rejected without changing state.
+- An action is only legal during the player phase, with enough AP, and when all its preconditions hold. Illegal actions are rejected without changing any state and never consume AP. AP can never become negative.
+- Movement targets must be inside the grid and walkable (floor or extraction). Walls, the terminal and out-of-bounds tiles are rejected.
+- Each input produces at most one action; held-key repeats do not generate extra moves.
+- Input: keyboard movement (WASD/arrows) and HUD controls. Mouse-based movement is deferred to M5 (D-24).
+- Quiet movement and sprint are deferred to M2 because their only distinction from walking is noise, which arrives with the noise system.
 - A sprint path is chosen tile-by-tile; each tile must be a legal step.
 
-### 5.2 Detection timing
+### 5.2 Terminal interaction
 
-Detection checks run **after each individual movement step**, including every step of a sprint and every quiet step. If the player is detected mid-sprint, the sprint stops at that tile [proposed default; confirm with D-03] and the remaining AP of that action is still spent.
+Resolved by D-22:
+- Requires the player to be **orthogonally adjacent** to the terminal (diagonal does not count) and to **explicitly initiate** the interaction (key or button; never automatic).
+- Costs **2 AP**. Fails without cost if not adjacent, AP is insufficient, or the files were already acquired.
+- Acquires the research files once. Repeated interaction has no effect and costs nothing.
+
+### 5.3 Detection timing
+
+*(From M2.)* Detection checks run **after each individual movement step**, including every step of a sprint and every quiet step. If the player is detected mid-sprint, the sprint stops at that tile [proposed default; confirm with D-03] and the remaining AP of that action is still spent.
 
 ---
 

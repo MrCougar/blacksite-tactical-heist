@@ -16,15 +16,16 @@ Project-specific instructions only. General engineering rules come from the user
 
 ## Environment
 - Repository root = this folder (`blacksite/`), which is the Godot project root.
-- Godot 4.7.2, Compatibility renderer (`gl_compatibility`). Not on PATH: locate it via the `GODOT_BIN` environment variable (path to the `_console.exe` build). Never commit machine-specific paths.
-- Headless test command (once the runner exists, M1):
-  `"$GODOT_BIN" --headless --path . --script res://tests/run_tests.gd`
+- Godot 4.7.2, Compatibility renderer (`gl_compatibility`). Not on PATH: the executable is found through the `GODOT_BIN` environment variable (path to the `_console.exe` build). Never commit machine-specific paths.
+- Run tests: `powershell -File tools/run_tests.ps1` (see README for `GODOT_BIN` setup).
 - Do not hand-edit `project.godot` or `*.import` files unless necessary; prefer editor-equivalent settings and explain changes.
 - Do not install dependencies (GUT, Flask, Gemini SDK, pytest) without approval.
 
 ## Code conventions
 - GDScript with static typing; Godot style guide naming (snake_case, PascalCase classes); tabs (Godot default).
 - Simulation logic in `RefCounted` classes with no scene-tree dependency; presentation only observes state and sends commands.
+- Reference scripts through `preload` constants, not `class_name`, so headless runs don't depend on the editor's class cache.
+- Commands return an `ActionResult`; validate fully before mutating, so rejected commands change nothing.
 - Core must stay deterministic: no unseeded randomness, wall-clock time, or frame timing in rules.
 - Balance values come from configuration resources, never literals in logic.
 - Guard and commander logic must never read the player's unperceived position.

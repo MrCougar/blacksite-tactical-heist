@@ -9,7 +9,7 @@ A single-player, turn-based tactical stealth game in 2D top-down view. Infiltrat
 
 ## Status
 
-**Milestone M0 (pre-production) — complete, awaiting review.** No gameplay is implemented yet. See [docs/PROGRESS.md](docs/PROGRESS.md) for verified environment status, pending work and open decisions.
+**Milestone M1 (core gameplay greybox): implemented, with all automated tests passing.** The prototype is playable: grid movement, action points, turns, the terminal objective, extraction and restart. There are no guards yet; they arrive in M2. See [docs/PROGRESS.md](docs/PROGRESS.md) for verification details and open decisions.
 
 | Milestone | Scope |
 |---|---|
@@ -32,12 +32,50 @@ A single-player, turn-based tactical stealth game in 2D top-down view. Infiltrat
 
 ## Setup
 
-Requirements so far:
+Requirements:
 
-- Godot **4.7.2** stable (standard build, not .NET). Open `project.godot` in the editor.
-- Python 3 is needed only for the optional AI backend, introduced in M4.
+- Godot **4.7.2** stable, standard build (not .NET).
+- Python 3 is needed only for the optional AI backend (M4).
 
-The project cannot be run yet: there is no main scene until M1. Test and backend setup instructions will be added in the milestones that introduce them.
+### Configure `GODOT_BIN`
+
+Scripts locate Godot through the `GODOT_BIN` environment variable, so no machine-specific paths are stored in the repository. Point it at the **console** executable (`Godot_v4.7.2-stable_win64_console.exe`), which prints output to the terminal.
+
+PowerShell, persistent for your user account (open a new terminal afterwards):
+
+```powershell
+[Environment]::SetEnvironmentVariable("GODOT_BIN", "C:\path\to\Godot_v4.7.2-stable_win64_console.exe", "User")
+```
+
+Current session only:
+
+```powershell
+$env:GODOT_BIN = "C:\path\to\Godot_v4.7.2-stable_win64_console.exe"
+```
+
+## Launch the prototype
+
+- **Editor:** open `project.godot` in Godot 4.7 and press **F5**.
+- **Command line** (from this folder): `& $env:GODOT_BIN --path .`
+
+### Controls
+
+| Input | Action |
+|---|---|
+| WASD / arrow keys | Move one tile (1 AP) |
+| E or *Access Terminal* | Use the terminal from a directly adjacent tile, no diagonals (2 AP) |
+| Enter or *End Turn* | End the turn; unused AP is lost |
+| R or *Restart* | Restart the mission |
+
+Goal: reach the terminal (**TERM**), take the files, then reach extraction (**LOCK** changes to **EXIT**).
+
+## Run tests
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/run_tests.ps1
+```
+
+This runs every `tests/test_*.gd` headless. It exits non-zero if any test fails or Godot reports a script error. See [docs/TESTING.md](docs/TESTING.md).
 
 ## Repository
 

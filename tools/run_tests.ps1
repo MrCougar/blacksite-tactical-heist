@@ -1,0 +1,24 @@
+# Runs the headless Godot test suite.
+# Requires GODOT_BIN to point at the Godot 4.7 console executable (see README).
+# Fails if the runner reports failures or if Godot prints any script error, since a GDScript
+# runtime error aborts a test function without raising in the runner.
+$ErrorActionPreference = 'Stop'
+
+if (-not $env:GODOT_BIN -or -not (Test-Path -LiteralPath $env:GODOT_BIN -PathType Leaf)) {
+    Write-Error "GODOT_BIN is not set or does not point to a file. Set it to the Godot 4.7 *_console.exe path."
+    exit 2
+}
+
+$projectRoot = Split-Path -Parent $PSScriptRoot
+# Godot writes errors to stderr; keep them as output lines instead of terminating (PowerShell 5.1).
+$ErrorActionPreference = 'Continue'
+$output = & $env:GODOT_BIN --headless --path $projectRoot --script res://tests/run_tests.gd 2>&1 | ForEach-Object { "$_" }
+$exitCode = $LASTEXITCODE
+$output | ForEach-Object { Write-Host $_ }
+
+$scriptErrors = @($output | Where-Object { $_ -match 'SCRIPT ERROR|Parse Error|Failed to load script' })
+if ($scriptErrors.Count -gt 0) {
+    Write-Host "`nDetected $($scriptErrors.Count) script error line(s); treating run as failed."
+    if ($exitCode -eq 0) { $exitCode = 1 }
+}
+exit $exitCode

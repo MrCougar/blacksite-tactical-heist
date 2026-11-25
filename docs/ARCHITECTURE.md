@@ -1,6 +1,6 @@
 # Blacksite: Tactical Heist — Architecture
 
-Status: **Proposed** (M0, 2026-11-25). Components are implemented in the milestone that needs them; no empty modules are created ahead of time. Gameplay rules live in [GDD.md](GDD.md); this document describes structure, responsibilities and data flow only.
+Status: **Proposed**; M1 portion implemented (2026-11-25). Components are implemented in the milestone that needs them; no empty modules are created ahead of time. Gameplay rules live in [GDD.md](GDD.md); this document describes structure, responsibilities and data flow only.
 
 ---
 
@@ -102,13 +102,14 @@ Gameplay never awaits the response; if none is ready at the application point, t
 
 ## 5. Configuration and balance
 
-- Balance values (AP, costs, ranges, FOV, durations, charges, noise radii, alert thresholds, commander cadence) live in typed Godot `Resource` files (`.tres`) with a defaults resource checked into the repo.
+- Balance values (AP, costs, ranges, FOV, durations, charges, noise radii, alert thresholds, commander cadence) live in a typed Godot `Resource` script (`core/game_rules.gd`) whose exported defaults are the configurable defaults. A `.tres` override is added when a balance pass needs one (M5).
+- Implemented in M1: `ap_per_turn`, `walk_cost`, `terminal_cost`.
 - Core classes receive configuration by injection, so tests can use custom values.
 - Level definitions (layout, patrol routes, cameras, authorized security doors, terminal, extraction) are data, loadable headless.
 
 ---
 
-## 6. Planned repository layout
+## 6. Repository layout
 
 Directories are created only when their milestone begins.
 
@@ -116,13 +117,35 @@ Directories are created only when their milestone begins.
 blacksite/                 Godot project root = repository root
 ├─ project.godot
 ├─ docs/                   GDD, architecture, roadmap, testing, progress
-├─ core/                   simulation (RefCounted) — M1+
-├─ config/                 balance + level data resources — M1+
-├─ scenes/                 presentation scenes and HUD — M1+
-├─ commander/              CommanderClient, Offline/Remote commanders — M4
-├─ tests/                  headless test runner and suites — M1+
-└─ backend/                Python/Flask AI service (with .gdignore) — M4
+├─ core/                   simulation (RefCounted) + GameRules defaults — M1
+├─ levels/                 map data (text layouts), no presentation — M1
+├─ scenes/                 presentation scenes, map view, HUD — M1
+├─ tests/                  headless runner and suites — M1
+├─ tools/                  developer scripts (test wrapper) — M1
+├─ commander/              CommanderClient, Offline/Remote commanders — M4 (planned)
+└─ backend/                Python/Flask AI service (with .gdignore) — M4 (planned)
 ```
+
+### 6.1 As implemented in M1
+
+| File | Role |
+|---|---|
+| `core/mission.gd` | Facade: owns map, rules, state and components; commands `move`, `interact_terminal`, `end_turn`, `run_enemy_phase`, `restart`; emits `changed`. |
+| `core/mission_map.gd` | Parses text layouts; validates exactly one spawn/terminal/extraction; walkability and adjacency. |
+| `core/mission_state.gd` | Mutable state (position, AP, turn, phase, files, complete) plus a `to_dict()` snapshot. |
+| `core/action_system.gd` | Validates, then applies, walk and terminal actions. Validation finishes before any mutation. |
+| `core/turn_manager.gd` | Phase gating, AP spending (clamped ≥ 0), end turn (discards AP), enemy phase → next player turn. |
+| `core/mission_rules.gd` | Terminal reach, objective acquisition, win evaluation. |
+| `core/action_result.gd` | `ok`, `code`, `message` for every command. |
+| `core/game_rules.gd` | Configurable defaults. |
+| `levels/greybox_facility.gd` | 12 × 10 layout data. |
+| `scenes/main.tscn`, `main.gd` | HUD layout, keyboard/button input, enemy-phase transition delay. |
+| `scenes/map_view.gd`, `palette.gd` | Placeholder grid drawing; GDD palette. |
+
+Conventions adopted in M1:
+- Scripts reference each other through `preload` constants rather than `class_name`, so headless runs never depend on the editor's global class cache.
+- The enemy phase is two explicit steps (`end_turn` → `run_enemy_phase`). The presentation inserts a short visible delay between them. The core rejects player commands during that window, and a restart cancels a pending transition.
+- In M1, GridMap from §3 is `MissionMap`, and the `GameSession` role is split between `core/mission.gd` (simulation facade) and `scenes/main.gd` (presentation).
 
 `backend/` will contain a `.gdignore` so Godot does not import it, and its own `requirements.txt` and `.env.example` (never a real `.env`).
 

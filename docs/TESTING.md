@@ -1,6 +1,6 @@
 # Blacksite: Tactical Heist — Testing Strategy
 
-Status: **Proposed** (M0, 2026-11-25). No tests exist yet; the runner is built in M1.
+Status: M1 runner and suites implemented (2026-11-25). Later sections remain proposals for their milestones.
 
 ---
 
@@ -16,15 +16,27 @@ Status: **Proposed** (M0, 2026-11-25). No tests exist yet; the runner is built i
 
 ### 2.1 Runner
 
-- Framework: **[D-18]**. Recommendation: a small in-repo headless runner (`tests/run_tests.gd`, extends `SceneTree`) to avoid a third-party dependency; adopting GUT requires explicit approval.
-- Proposed command (Godot is not on PATH; see [CLAUDE.md](../CLAUDE.md)):
+- Framework (D-18, resolved): dependency-free in-repo runner `tests/run_tests.gd` (extends `SceneTree`). Each `tests/test_*.gd` extends `tests/test_case.gd`. Every method named `test_*` runs on a fresh instance and may `await`.
+- Godot is located via the `GODOT_BIN` environment variable (see [README](../README.md#setup)).
+- **Standard command** (from the project root):
 
   ```
-  "<GODOT_CONSOLE_EXE>" --headless --path . --script res://tests/run_tests.gd
+  powershell -ExecutionPolicy Bypass -File tools/run_tests.ps1
   ```
 
-- Exit code `0` only if all tests pass; failures print test name, expectation and actual value.
-- Verified in M0: `--headless --script` executes against this project (exit 0).
+  Raw equivalent: `"$GODOT_BIN" --headless --path . --script res://tests/run_tests.gd`
+- Exit code `0` only if all tests pass. A test fails if any assertion fails or if it makes no assertions, which catches tests aborted by a runtime error. The wrapper also fails the run on any `SCRIPT ERROR`/`Parse Error` line in Godot's output, because GDScript runtime errors do not propagate to the runner.
+- Runner self-check (done in M1): a deliberate assertion failure and a deliberate runtime error each produced `FAIL` and exit code 1.
+
+### 2.1.1 M1 suites
+
+| File | Covers (ROADMAP M1 criteria) |
+|---|---|
+| `test_map.gd` | Map dimensions, unique objects, reachability, walkability, layout validation |
+| `test_movement.gd` | 2, 3, 4, 5 |
+| `test_turns.gd` | 6, 7, phase gating, configurable AP |
+| `test_mission_rules.gd` | 8–14, determinism |
+| `test_main_scene.gd` | 1, 15 (HUD text vs state), key mapping, echo suppression, enemy-phase input lock, victory banner |
 
 ### 2.2 Test categories
 
@@ -60,7 +72,16 @@ Status: **Proposed** (M0, 2026-11-25). No tests exist yet; the runner is built i
 
 Checklists are kept per milestone and recorded in [PROGRESS.md](PROGRESS.md) with date and build.
 
-- **M1:** launch, move with each mode, AP display, end turn, terminal, extraction, restart.
+- **M1:** launch from the editor (F5) or `"$GODOT_BIN" --path .`, then check:
+  1. Window opens at 1280 × 720, is resizable, and the layout scales without clipping.
+  2. Title, objective, map, right panel and event log are visible and legible.
+  3. Player (P), walls, terminal (TERM) and extraction (LOCK/EXIT) can be told apart without relying on color.
+  4. WASD and arrow keys each move one tile per press; holding a key does not repeat; AP display updates.
+  5. Bumping a wall shows a `[DENIED]` message and AP is unchanged.
+  6. End Turn (button and Enter) shows the enemy phase briefly, then AP returns to 3 and the turn counter goes up by one.
+  7. Pressing E (or the button) away from the terminal is denied; from an adjacent tile it acquires the files (FILES ACQUIRED, terminal shows OK, extraction shows EXIT).
+  8. Entering extraction without the files shows a message and does not win; with the files, the MISSION COMPLETE banner appears and input is locked.
+  9. Restart (button and R) restores the initial screen, mid-mission and after victory.
 - **M2:** guard states visually distinguishable without color; vision cones readable; capture feels consistent with stated rules.
 - **M3:** equipment targeting previews; event log text; alert indicator includes text/icon.
 - **M4:** play with backend off, on, and killed mid-mission — no stalls or errors.
