@@ -1,0 +1,39 @@
+# Blacksite — Project Instructions
+
+Project-specific instructions only. General engineering rules come from the user's global CLAUDE.md.
+
+## Sources of truth
+- Gameplay rules: [docs/GDD.md](docs/GDD.md) — authoritative. Change it in the same change as any feature addition/removal.
+- Structure and data flow: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- Milestone scope and acceptance criteria: [docs/ROADMAP.md](docs/ROADMAP.md)
+- Test strategy: [docs/TESTING.md](docs/TESTING.md)
+- Current state, environment, open decisions (D-xx): [docs/PROGRESS.md](docs/PROGRESS.md)
+
+## Scope discipline
+- Work only within the current milestone (see PROGRESS.md). Stop at milestone boundaries.
+- Do not implement features affected by an unresolved decision [D-xx]; ask or record a proposal instead. Do not invent mechanics beyond the GDD.
+- Create modules/directories only in the milestone that implements them.
+
+## Environment
+- Repository root = this folder (`blacksite/`), which is the Godot project root.
+- Godot 4.7.2, Compatibility renderer (`gl_compatibility`). Not on PATH: locate it via the `GODOT_BIN` environment variable (path to the `_console.exe` build). Never commit machine-specific paths.
+- Headless test command (once the runner exists, M1):
+  `"$GODOT_BIN" --headless --path . --script res://tests/run_tests.gd`
+- Do not hand-edit `project.godot` or `*.import` files unless necessary; prefer editor-equivalent settings and explain changes.
+- Do not install dependencies (GUT, Flask, Gemini SDK, pytest) without approval.
+
+## Code conventions
+- GDScript with static typing; Godot style guide naming (snake_case, PascalCase classes); tabs (Godot default).
+- Simulation logic in `RefCounted` classes with no scene-tree dependency; presentation only observes state and sends commands.
+- Core must stay deterministic: no unseeded randomness, wall-clock time, or frame timing in rules.
+- Balance values come from configuration resources, never literals in logic.
+- Guard and commander logic must never read the player's unperceived position.
+
+## AI commander / backend
+- API keys only in backend environment variables; never in the Godot project, logs, client requests or commits. Commit `.env.example` only.
+- Validate every directive in the game client; the engine is authoritative.
+- Real Gemini API calls cost money: use mocks in tests; run live calls only when explicitly authorized.
+
+## Milestone completion
+- Run the full headless suite; complete the milestone's manual checklist.
+- Update PROGRESS.md (status, verified checks, decisions) and CHANGELOG.md.
