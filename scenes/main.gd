@@ -22,8 +22,26 @@ const MOVE_KEYS := {
 const EVENT_PREFIX := {
 	"spotted": "[ALERT] ", "capture": "[CAPTURED] ", "info": "[COMMS] ",
 	"lost": "[COMMS] ", "search_end": "[COMMS] ", "abandon": "[COMMS] ",
+	"gear": "[GEAR] ", "incapacitated": "[GEAR] ", "recover": "[COMMS] ",
 }
+const EQUIPMENT_KEYS := {
+	KEY_F: ActionSystem.Equipment.DECOY,
+	KEY_G: ActionSystem.Equipment.STUN,
+	KEY_T: ActionSystem.Equipment.TAKEDOWN,
+}
+const EQUIPMENT_NAMES := {
+	ActionSystem.Equipment.DECOY: "DECOY",
+	ActionSystem.Equipment.STUN: "STUN",
+	ActionSystem.Equipment.TAKEDOWN: "TAKEDOWN",
+}
+const NOT_TARGETING := -1
 const QUIET_RESULTS := ["Moved.", "Moved quietly."]
+const HELP_TEXT := "CONTROLS
+Move: WASD / arrows    Mode: 1 Walk   2 Quiet   3 Sprint (3 again: length)
+E terminal    Enter end turn    R restart
+Gear: F decoy   G stun   T takedown  -  Tab/arrows/click, Enter, Esc
+LEGEND  P you   1/2 guards (wedge = facing)   PAT INV PUR SRCH KO
+Cones: plain patrol, dots suspicious, hatched pursuing   ? search target"
 
 ## Visible pause for the enemy phase. Tests set this to 0 for a synchronous transition.
 var enemy_phase_delay: float = 0.4
@@ -48,6 +66,13 @@ var _log_label: Label
 var _log: PackedStringArray = []
 var _events_shown: int = 0
 var _transition_id: int = 0
+## Equipment targeting mode (D-31). Presentation state only; nothing authoritative changes
+## until a target is confirmed and Mission.use_equipment() validates and applies it.
+var _targeting: int = NOT_TARGETING
+var _targets: Array[Vector2i] = []
+var _target_index: int = 0
+var _equipment_buttons: Array[Button] = []
+var _help_label: Label
 
 
 func _ready() -> void:
@@ -65,7 +90,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	var code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
-	if MOVE_KEYS.has(code):
+	if _targeting != NOT_TARGETING:
+		# Targeting owns the keyboard: no movement, no end turn, no terminal.
+		_targeting_input(code, key.shift_pressed)
+		get_viewport().set_input_as_handled()
+		return
+	if EQUIPMENT_KEYS.has(code):
+		_begin_targeting(EQUIPMENT_KEYS[code])
+	elif MOVE_KEYS.has(code):
 		_move(MOVE_KEYS[code])
 	elif code == KEY_1:
 		_select_mode(Mode.WALK)
@@ -103,10 +135,106 @@ func _select_mode(mode: Mode) -> void:
 
 
 func _on_terminal_pressed() -> void:
+	if _targeting != NOT_TARGETING:
+		return
 	_report(mission.interact_terminal())
 
 
+# --- Equipment targeting (D-31) ------------------------------------------------------------
+
+func _targeting_input(code: int, shift: bool) -> void:
+	match code:
+		KEY_ESCAPE:
+			_cancel_targeting()
+		KEY_ENTER, KEY_KP_ENTER:
+			_confirm_target()
+		KEY_TAB:
+			_cycle_target(-1 if shift else 1)
+		KEY_RIGHT, KEY_DOWN, KEY_D, KEY_S:
+			_cycle_target(1)
+		KEY_LEFT, KEY_UP, KEY_A, KEY_W:
+			_cycle_target(-1)
+		KEY_R:
+			_on_restart_pressed()
+		_:
+			if EQUIPMENT_KEYS.has(code):
+				_begin_targeting(EQUIPMENT_KEYS[code])
+
+
+func _begin_targeting(item: int) -> void:
+	var unavailable := mission.equipment_available(item)
+	if unavailable:
+		_end_targeting()
+		_report(unavailable)
+		return
+	var targets := mission.valid_targets(item)
+	if targets.is_empty():
+		_end_targeting()
+		_push_log("[DENIED] %s: no valid target. %s" % [EQUIPMENT_NAMES[item], _restriction(item)])
+		_refresh()
+		return
+	_targeting = item
+	_targets = targets
+	_target_index = 0
+	_refresh()
+
+
+func _cycle_target(step: int) -> void:
+	_target_index = posmod(_target_index + step, _targets.size())
+	_refresh()
+
+
+func _confirm_target() -> void:
+	var item := _targeting
+	var target := _targets[_target_index]
+	_end_targeting()
+	_report(mission.use_equipment(item, target))
+
+
+func _cancel_targeting() -> void:
+	var item := _targeting
+	_end_targeting()
+	_push_log("%s targeting cancelled." % EQUIPMENT_NAMES[item])
+	_refresh()
+
+
+func _end_targeting() -> void:
+	_targeting = NOT_TARGETING
+	_targets = []
+	_target_index = 0
+
+
+func _on_map_tile_clicked(tile: Vector2i) -> void:
+	if _targeting == NOT_TARGETING:
+		return # mouse movement is deferred to M5 (D-24)
+	var index := _targets.find(tile)
+	if index < 0:
+		_push_log("[DENIED] Not a valid %s target. %s" % [EQUIPMENT_NAMES[_targeting], _restriction(_targeting)])
+	else:
+		_target_index = index
+	_refresh()
+
+
+func _on_equipment_pressed(item: int) -> void:
+	if _targeting == item:
+		_cancel_targeting()
+	else:
+		_begin_targeting(item)
+
+
+func _restriction(item: int) -> String:
+	var r := mission.rules
+	match item:
+		ActionSystem.Equipment.DECOY:
+			return "Range 1-%d (grid), line of sight, empty floor. Noise radius %d at the target." % [r.decoy_range, r.decoy_noise]
+		ActionSystem.Equipment.STUN:
+			return "Range 1-%d (grid), line of sight, any active guard. Out %d enemy phases; noise radius %d." % [r.stun_range, r.stun_duration, r.stun_noise]
+	return "Stand directly behind an unaware, patrolling guard. Out %d enemy phases; silent." % r.takedown_duration
+
+
 func _on_end_turn_pressed() -> void:
+	if _targeting != NOT_TARGETING:
+		return
 	var result := mission.end_turn()
 	_report(result)
 	if not result.ok:
@@ -127,6 +255,7 @@ func _finish_enemy_phase(transition_id: int) -> void:
 
 func _on_restart_pressed() -> void:
 	_transition_id += 1
+	_end_targeting()
 	mission.restart()
 	_mode = Mode.WALK
 	_sprint_tiles = mission.rules.sprint_max_tiles
@@ -199,8 +328,31 @@ func _refresh() -> void:
 		guard_lines.append("%s  %s%s" % [g.label(), g.state_name(), "  (sees you)" if g.sees_player else ""])
 	_guards_label.text = "GUARDS\n" + "\n".join(guard_lines)
 	var player_turn := s.phase == MissionState.Phase.PLAYER
-	_end_turn_button.disabled = not player_turn
-	_terminal_button.disabled = not player_turn
+	var targeting := _targeting != NOT_TARGETING
+	_end_turn_button.disabled = not player_turn or targeting
+	_terminal_button.disabled = not player_turn or targeting
+	var r := mission.rules
+	var labels := [
+		"Decoy [F]\n%d AP  %d/%d" % [r.decoy_cost, s.decoy_charges, r.decoy_charges],
+		"Stun [G]\n%d AP  %d/%d" % [r.stun_cost, s.stun_charges, r.stun_charges],
+		"Takedown [T]\n%d AP  no limit" % r.takedown_cost,
+	]
+	for i in _equipment_buttons.size():
+		_equipment_buttons[i].text = labels[i]
+		_equipment_buttons[i].disabled = not player_turn
+		_equipment_buttons[i].button_pressed = _targeting == i
+	if targeting:
+		var tile := _targets[_target_index]
+		var item_name: String = EQUIPMENT_NAMES[_targeting]
+		_status_label.text = "TARGETING %s  %d/%d" % [item_name, _target_index + 1, _targets.size()]
+		_status_label.add_theme_color_override("font_color", Palette.PLAYER)
+		_help_label.text = "TARGETING %s  -  target (%d, %d)\n%s\nTab / arrows / WASD: next or previous target\nClick a highlighted tile: select it\nEnter: confirm     Esc: cancel (nothing is spent)" % [item_name, tile.x, tile.y, _restriction(_targeting)]
+		_map_view.targets = _targets
+		_map_view.cursor = tile
+	else:
+		_help_label.text = HELP_TEXT
+		_map_view.targets = [] as Array[Vector2i]
+		_map_view.cursor = MapView.NO_TILE
 	_map_view.queue_redraw()
 
 
@@ -257,6 +409,7 @@ func _build_ui() -> void:
 	_map_view = MapView.new()
 	center.add_child(_map_view)
 	_map_view.setup(mission)
+	_map_view.tile_clicked.connect(_on_map_tile_clicked)
 
 	var right := _panel(middle)
 	right.custom_minimum_size.x = 320
@@ -276,6 +429,14 @@ func _build_ui() -> void:
 		button.toggle_mode = true
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_mode_buttons.append(button)
+	var gear_row := HBoxContainer.new()
+	right_box.add_child(gear_row)
+	for item in [ActionSystem.Equipment.DECOY, ActionSystem.Equipment.STUN, ActionSystem.Equipment.TAKEDOWN]:
+		var gear := _button(gear_row, "", _on_equipment_pressed.bind(item))
+		gear.toggle_mode = true
+		gear.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		gear.add_theme_font_size_override("font_size", 13)
+		_equipment_buttons.append(gear)
 	_terminal_button = _button(right_box, "Access Terminal  [E]  (2 AP)", _on_terminal_pressed)
 	_end_turn_button = _button(right_box, "End Turn  [Enter]", _on_end_turn_pressed)
 	_restart_button = _button(right_box, "Restart  [R]", _on_restart_pressed)
@@ -300,11 +461,12 @@ func _build_ui() -> void:
 	_log_label.add_theme_font_size_override("font_size", 13)
 	_log_label.clip_text = true
 	log_box.add_child(_log_label)
-	var help := Label.new()
-	help.custom_minimum_size.x = 400
-	help.add_theme_font_size_override("font_size", 12)
-	help.text = "CONTROLS\nWASD / Arrows: move in the selected mode\n1 Walk (1 AP, noise 1)   2 Quiet (2 AP, silent)\n3 Sprint (2 AP, up to 3 tiles in a line, loud; press 3 again: length)\nE terminal (adjacent, 2 AP)   Enter end turn   R restart\nLEGEND  P you   1/2 guards (wedge = facing; PAT/INV/PUR/SRCH)\nCones: plain = patrol, dots = suspicious, hatched = pursuing   ? = search target"
-	bottom_row.add_child(help)
+	_help_label = Label.new()
+	_help_label.custom_minimum_size.x = 470
+	_help_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_help_label.add_theme_font_size_override("font_size", 12)
+	_help_label.text = HELP_TEXT
+	bottom_row.add_child(_help_label)
 
 
 func _panel(parent: Control) -> PanelContainer:

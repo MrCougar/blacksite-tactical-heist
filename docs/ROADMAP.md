@@ -1,6 +1,6 @@
 # Blacksite: Tactical Heist — Roadmap
 
-Status: M0, M1 and M2 complete (2026-11-25). M3 split into M3A, M3B and M3C after the M2 review. No fixed release deadline; priority is a complete, reliable game with steady progress.
+Status: M0, M1, M2 and M3A complete (2026-11-25). M3 is split into M3A, M3B and M3C. No fixed release deadline; priority is a complete, reliable game with steady progress.
 
 Each milestone must be **independently testable**: its acceptance criteria are verified by automated headless tests where possible and by the manual checklists in [TESTING.md](TESTING.md). A milestone is not complete until its criteria pass, [PROGRESS.md](PROGRESS.md) and [CHANGELOG.md](../CHANGELOG.md) are updated, and any rule changes are in [GDD.md](GDD.md).
 
@@ -19,7 +19,7 @@ M0 ─► M1 ─► M2 ─► M3A ─► M3B ─► M3C ─► M4 ─► M5 ─�
 |---|---|---|
 | M1 | M0 | D-01, D-18, D-19, D-20, D-22 (all resolved) |
 | M2 | M1 | D-02, D-03, D-04, D-05, D-14, D-21, D-23 (all resolved) |
-| M3A | M2 | D-06, D-07, D-11 (recovery part), D-31, D-32 |
+| M3A | M2 | D-06, D-07, D-11 (recovery part), D-31, D-32 (all resolved) |
 | M3B | M3A | D-08, D-09, D-10, D-11 (discovery part) |
 | M3C | M3B | D-27, D-28, D-29, D-30 |
 | M4 | M3C | D-15, D-16, D-17 |
@@ -96,16 +96,29 @@ M3 is delivered as three independently testable sub-milestones, in order. Each c
 
 ### M3A — Equipment, player abilities, incapacitation and recovery
 
-**Scope:** noise decoy, stun device, nonlethal takedown, charges and targeting, incapacitated guard state and recovery, equipment HUD. Developed and tested on the greybox map and on test fixtures.
+**Status:** complete (2026-11-25); manual verification passed.
 
-Acceptance criteria:
-1. Decoy: 2 charges, 1 AP, range 4; out-of-range, invalid-target and no-charge uses are rejected without cost; guards in hearing range investigate the decoy tile, not the player.
-2. Stun: 1 charge, 2 AP, range 2, line of sight required (same rule as D-04); target incapacitated for exactly 2 enemy phases.
-3. Takedown: 2 AP, orthogonally adjacent, unaware guard facing away (per D-06) only; incapacitated for exactly 3 enemy phases; every invalid target rejected without cost.
-4. Incapacitated guards take no actions, have no vision, still occupy their tile, and recover after their duration into the state defined by D-11.
-5. Equipment noise follows the resolved radii (D-32).
-6. Targeting works with keyboard and HUD controls (D-31); charges and costs are shown in the HUD with text.
-7. All M1 and M2 tests still pass; the undetected-route test still passes without equipment use.
+**Scope:** noise decoy, stun device, nonlethal takedown, charges and targeting mode, Incapacitated guard state and recovery, equipment HUD and log events. Built on the greybox map and test fixtures. No cameras, doors, alert levels or discovery (M3B).
+
+Acceptance criteria (A = automated test, M = manual check):
+1. All 72 M2 tests pass. (A: unmodified)
+2. Equipment starts with the correct inventory. (A: `test_equipment`)
+3. Valid equipment actions consume the specified AP and charges. (A: `test_equipment`)
+4. Invalid actions consume neither AP nor charges. (A: `test_equipment`, every rejection path)
+5. Cancelling targeting does not modify authoritative state. (A: `test_targeting_ui`)
+6. Decoys generate noise at the selected location (radius 5). (A: `test_equipment`)
+7. Decoy investigation does not reveal the player's hidden position. (A: `test_equipment`)
+8. Stun works against every active guard state. (A: `test_equipment`)
+9. Takedowns reject ineligible guards (position, state, awareness, already incapacitated). (A: `test_equipment`)
+10. Incapacitated guards cannot move, detect, hear, receive reports or capture. (A: `test_incapacitation`)
+11. Incapacitation durations are exact, including the final-phase boundary. (A: `test_incapacitation`)
+12. Incapacitated guards keep blocking movement. (A: `test_incapacitation`)
+13. Guards recover into Search without hidden information. (A: `test_incapacitation`)
+14. Targeting controls cannot accidentally end the turn. (A: `test_targeting_ui`)
+15. Restart restores all inventory and guard states. (A: `test_incapacitation`, `test_targeting_ui`)
+16. Equipment remains optional for mission completion. (A: reference route uses none)
+17. Identical action sequences produce identical outcomes. (A: `test_incapacitation`)
+18. Targeting, equipment HUD and incapacitated guards are readable and usable by keyboard and mouse. (M: TESTING.md §4, M3A checklist)
 
 ### M3B — Cameras, doors, facility alert levels and security events
 

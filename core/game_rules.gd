@@ -31,3 +31,20 @@ extends Resource
 @export var search_budget: int = 3
 ## Consecutive activations without progress before a destination is abandoned.
 @export var max_stalled_activations: int = 3
+
+@export_group("Equipment (D-06, D-07, D-32)")
+@export var decoy_charges: int = 2
+@export var decoy_cost: int = 1
+## Manhattan distance from the player.
+@export var decoy_range: int = 4
+@export var decoy_noise: int = 5
+@export var stun_charges: int = 1
+@export var stun_cost: int = 2
+## Manhattan distance from the player.
+@export var stun_range: int = 2
+@export var stun_noise: int = 2
+## Complete enemy phases the target stays incapacitated.
+@export var stun_duration: int = 2
+@export var takedown_cost: int = 2
+@export var takedown_noise: int = 0
+@export var takedown_duration: int = 3

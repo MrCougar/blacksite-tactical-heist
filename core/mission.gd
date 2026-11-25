@@ -60,6 +60,21 @@ func interact_terminal() -> ActionResult:
 	return _notify(_actions.interact_terminal())
 
 
+## Uses a decoy, stun or takedown on `target` (D-06, D-07). Fully validated before any effect.
+func use_equipment(item: ActionSystem.Equipment, target: Vector2i) -> ActionResult:
+	return _notify(_actions.use_equipment(item, target))
+
+
+## Null if `item` is usable now (phase, charges, AP), otherwise the reason it is not.
+func equipment_available(item: ActionSystem.Equipment) -> ActionResult:
+	return _actions.check_equipment_available(item)
+
+
+## Legal targets for `item` right now (empty if unavailable). Read-only.
+func valid_targets(item: ActionSystem.Equipment) -> Array[Vector2i]:
+	return _actions.valid_targets(item)
+
+
 func end_turn() -> ActionResult:
 	return _notify(_turns.end_turn())
 
@@ -91,7 +106,7 @@ func visible_tiles(g: Guard) -> Array[Vector2i]:
 
 
 func _reset() -> void:
-	state.reset(map.spawn, rules.ap_per_turn)
+	state.reset(map.spawn, rules.ap_per_turn, rules.decoy_charges, rules.stun_charges)
 	if load_error.is_empty():
 		load_error = _guards.spawn(_guard_specs)
 	_guards.update_perception()

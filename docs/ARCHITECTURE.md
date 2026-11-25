@@ -133,18 +133,18 @@ blacksite/                 Godot project root = repository root
 | `core/mission.gd` | Facade: owns map, rules, state and components; commands `move(dir, mode)`, `sprint`, `interact_terminal`, `end_turn`, `run_enemy_phase`, `restart`; `visible_tiles(guard)` for the overlay; emits `changed`. | M1 |
 | `core/mission_map.gd` | Parses text layouts; validates exactly one spawn/terminal/extraction; walkability and adjacency. | M1 |
 | `core/mission_state.gd` | Mutable state: player, AP, turn, phase, objective, win/fail, guards, event log, information sequence counter; `to_dict()` snapshot. | M1 |
-| `core/action_system.gd` | Validates, then applies, walk / quiet move / sprint / terminal. After each step: noise → perception → win check. | M1 |
+| `core/action_system.gd` | Validates, then applies, walk / quiet move / sprint / terminal and equipment (decoy, stun, takedown). Equipment: availability check, full target validation, `valid_targets()` for the HUD. After each step: noise → perception → win check. | M1 (equipment M3A) |
 | `core/turn_manager.gd` | Phase gating, AP spending (clamped ≥ 0), end turn (discards AP), next player turn. | M1 |
 | `core/mission_rules.gd` | Terminal reach, objective acquisition, win and fail evaluation. | M1 |
 | `core/action_result.gd` | `ok`, `code`, `message` for every command. | M1 |
 | `core/game_rules.gd` | Configurable defaults (AP, costs, noise radii, vision, guard movement, search budget, stall limit). | M1 |
-| `core/guard.gd` | Guard data: position, facing, state, route progress, knowledge record, detection turn, sweep/stall counters. | M2 |
-| `core/guard_system.gd` | Guard AI (§3 *GuardAI* + *NoiseSystem*): spawn from level specs, perception updates, hearing, sighting reports, enemy-phase activation, capture check. | M2 |
+| `core/guard.gd` | Guard data: position, facing, state (incl. Incapacitated), route progress, knowledge record, detection turn, sweep/stall counters, incapacitation timer. | M2 |
+| `core/guard_system.gd` | Guard AI (§3 *GuardAI* + *NoiseSystem*): spawn from level specs, perception updates, hearing, sighting reports, enemy-phase activation, capture check; incapacitation and end-of-phase recovery (M3A). | M2 |
 | `core/perception.gd` | Vision rule (§3 *Perception*): range, cone, symmetric supercover line of sight; `visible_tiles` for the overlay. | M2 |
 | `core/grid_nav.gd` | §3 *Pathfinder*: deterministic shortest paths (goal-aligned tie-break) and noise distances. | M2 |
 | `levels/greybox_facility.gd` | 12 × 10 layout data and guard specs. | M1 |
-| `scenes/main.tscn`, `main.gd` | HUD layout, keyboard/button input, movement modes, guard list, event feed, enemy-phase transition delay, win/defeat banners. | M1 |
-| `scenes/map_view.gd`, `palette.gd` | Placeholder grid, guards, vision overlays and targets; GDD palette. | M1 |
+| `scenes/main.tscn`, `main.gd` | HUD layout, keyboard/button input, movement modes, equipment buttons and targeting mode (presentation state only), guard list, event feed, enemy-phase transition delay, win/defeat banners. | M1 |
+| `scenes/map_view.gd`, `palette.gd` | Placeholder grid, guards (incl. KO marker), vision overlays, search targets, equipment target highlights and mouse target selection; GDD palette. | M1 |
 | `tools/find_stealth_route.gd` | Developer tool: breadth-first search for an undetected winning route. | M2 |
 
 Conventions:

@@ -5,13 +5,16 @@ extends RefCounted
 
 const ActionResult = preload("res://core/action_result.gd")
 const GameRules = preload("res://core/game_rules.gd")
+const Guard = preload("res://core/guard.gd")
 const GuardSystem = preload("res://core/guard_system.gd")
 const MissionMap = preload("res://core/mission_map.gd")
 const MissionRules = preload("res://core/mission_rules.gd")
 const MissionState = preload("res://core/mission_state.gd")
+const Perception = preload("res://core/perception.gd")
 const TurnManager = preload("res://core/turn_manager.gd")
 
 enum MoveMode { WALK, QUIET }
+enum Equipment { DECOY, STUN, TAKEDOWN }
 
 var _map: MissionMap
 var _state: MissionState
@@ -100,6 +103,137 @@ func interact_terminal() -> ActionResult:
 	if _mission_rules.evaluate():
 		return ActionResult.new(true, ActionResult.Code.OK, "Research files acquired. Mission complete.")
 	return ActionResult.new(true, ActionResult.Code.OK, "Research files acquired. Reach the extraction point.")
+
+
+# --- Equipment and abilities (D-06, D-07, D-32) --------------------------------------------
+
+## Null if `item` can be used now (phase, charges, AP), otherwise the rejection.
+func check_equipment_available(item: Equipment) -> ActionResult:
+	var rejection := _turns.check_player_phase()
+	if rejection:
+		return rejection
+	match item:
+		Equipment.DECOY:
+			if _state.decoy_charges <= 0:
+				return ActionResult.new(false, ActionResult.Code.NO_CHARGES, "No decoys left.")
+			return _turns.check_ap(_rules.decoy_cost)
+		Equipment.STUN:
+			if _state.stun_charges <= 0:
+				return ActionResult.new(false, ActionResult.Code.NO_CHARGES, "No stun charges left.")
+			return _turns.check_ap(_rules.stun_cost)
+	return _turns.check_ap(_rules.takedown_cost)
+
+
+## Null if using `item` on `target` is fully legal now, otherwise the rejection. Changes nothing.
+func validate_equipment(item: Equipment, target: Vector2i) -> ActionResult:
+	var rejection := check_equipment_available(item)
+	if rejection:
+		return rejection
+	match item:
+		Equipment.DECOY:
+			return _check_decoy_target(target)
+		Equipment.STUN:
+			return _check_stun_target(target)
+	return _check_takedown_target(target)
+
+
+## Every tile `item` could legally target right now, nearest first (ties by row, then column).
+func valid_targets(item: Equipment) -> Array[Vector2i]:
+	var tiles: Array[Vector2i] = []
+	if check_equipment_available(item) != null:
+		return tiles
+	for y in _map.height:
+		for x in _map.width:
+			var tile := Vector2i(x, y)
+			if validate_equipment(item, tile) == null:
+				tiles.append(tile)
+	var origin := _state.player_pos
+	tiles.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var da := _manhattan(origin, a)
+		var db := _manhattan(origin, b)
+		if da != db:
+			return da < db
+		return a.y < b.y if a.y != b.y else a.x < b.x)
+	return tiles
+
+
+## Applies equipment only after complete validation.
+func use_equipment(item: Equipment, target: Vector2i) -> ActionResult:
+	var rejection := validate_equipment(item, target)
+	if rejection:
+		return rejection
+	match item:
+		Equipment.DECOY:
+			_turns.spend_ap(_rules.decoy_cost)
+			_state.decoy_charges -= 1
+			_guards.log_event("gear", "Decoy thrown to %s." % _fmt(target))
+			_guards.emit_noise(target, _rules.decoy_noise)
+			_guards.update_perception()
+			return ActionResult.new(true, ActionResult.Code.OK, "Decoy deployed at %s (%d left)." % [_fmt(target), _state.decoy_charges])
+		Equipment.STUN:
+			var g := _guards.guard_at(target)
+			_turns.spend_ap(_rules.stun_cost)
+			_state.stun_charges -= 1
+			_guards.incapacitate(g, _rules.stun_duration, "stunned")
+			_guards.emit_noise(target, _rules.stun_noise)
+			_guards.update_perception()
+			return ActionResult.new(true, ActionResult.Code.OK, "%s stunned (%d stun charges left)." % [g.label(), _state.stun_charges])
+	var guard := _guards.guard_at(target)
+	_turns.spend_ap(_rules.takedown_cost)
+	_guards.incapacitate(guard, _rules.takedown_duration, "taken down")
+	_guards.emit_noise(target, _rules.takedown_noise)
+	_guards.update_perception()
+	return ActionResult.new(true, ActionResult.Code.OK, "%s taken down silently." % guard.label())
+
+
+func _check_decoy_target(target: Vector2i) -> ActionResult:
+	var distance := _manhattan(_state.player_pos, target)
+	if distance < 1 or distance > _rules.decoy_range:
+		return ActionResult.new(false, ActionResult.Code.OUT_OF_RANGE, "Decoy range is 1-%d tiles (grid distance)." % _rules.decoy_range)
+	if not _map.is_walkable(target):
+		return ActionResult.new(false, ActionResult.Code.INVALID_TARGET, "A decoy needs an empty floor tile.")
+	if _guards.guard_at(target) != null:
+		return ActionResult.new(false, ActionResult.Code.INVALID_TARGET, "That tile is occupied by a guard.")
+	if not Perception.line_clear(_map, _state.player_pos, target):
+		return ActionResult.new(false, ActionResult.Code.NO_LINE_OF_SIGHT, "No line of sight to that tile.")
+	return null
+
+
+func _check_stun_target(target: Vector2i) -> ActionResult:
+	var distance := _manhattan(_state.player_pos, target)
+	if distance < 1 or distance > _rules.stun_range:
+		return ActionResult.new(false, ActionResult.Code.OUT_OF_RANGE, "Stun range is 1-%d tiles (grid distance)." % _rules.stun_range)
+	var g := _guards.guard_at(target)
+	if g == null:
+		return ActionResult.new(false, ActionResult.Code.INVALID_TARGET, "No guard on that tile.")
+	if g.state == Guard.State.INCAPACITATED:
+		return ActionResult.new(false, ActionResult.Code.INVALID_TARGET, "%s is already incapacitated." % g.label())
+	if not Perception.line_clear(_map, _state.player_pos, target):
+		return ActionResult.new(false, ActionResult.Code.NO_LINE_OF_SIGHT, "No line of sight to %s." % g.label())
+	return null
+
+
+## Takedown (D-06): orthogonally adjacent, directly behind the guard (the tile opposite its facing),
+## and the guard is patrolling and not currently aware of the player.
+func _check_takedown_target(target: Vector2i) -> ActionResult:
+	var g := _guards.guard_at(target)
+	if g == null:
+		return ActionResult.new(false, ActionResult.Code.INVALID_TARGET, "No guard on that tile.")
+	if g.state == Guard.State.INCAPACITATED:
+		return ActionResult.new(false, ActionResult.Code.INVALID_TARGET, "%s is already incapacitated." % g.label())
+	if _state.player_pos != g.pos - g.facing:
+		return ActionResult.new(false, ActionResult.Code.NOT_ELIGIBLE, "Takedown requires standing directly behind %s." % g.label())
+	if g.state != Guard.State.PATROL or g.sees_player:
+		return ActionResult.new(false, ActionResult.Code.NOT_ELIGIBLE, "%s is alert: only an unaware, patrolling guard can be taken down." % g.label())
+	return null
+
+
+static func _manhattan(a: Vector2i, b: Vector2i) -> int:
+	return absi(a.x - b.x) + absi(a.y - b.y)
+
+
+static func _fmt(pos: Vector2i) -> String:
+	return "(%d, %d)" % [pos.x, pos.y]
 
 
 func _check_step(target: Vector2i) -> ActionResult:

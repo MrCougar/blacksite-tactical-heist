@@ -4,6 +4,18 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added — M3A tactical equipment and player abilities
+- Noise decoy (2 charges, 1 AP, Manhattan range 4, line of sight, noise radius 5 at the target), stun device (1 charge, 2 AP, range 2, line of sight, any active guard, 2 enemy phases, noise radius 2), nonlethal takedown (2 AP, rear adjacency, unaware patrolling guard, 3 enemy phases, silent). All values configurable in `GameRules`.
+- Incapacitated guard state: no movement, vision, hearing, reports or capture; still blocks its tile; timers advance at the end of each enemy phase; recovery into Search of its own tile without hidden information.
+- Equipment targeting mode: F/G/T and HUD buttons, highlighted targets, Tab/arrow/WASD cycling, mouse selection, Enter to confirm, Esc to cancel; movement, End Turn and terminal blocked while targeting.
+- HUD: equipment buttons with cost and charges, targeting status and restrictions, KO marker with remaining phases, `[GEAR]` log events.
+- 31 new automated tests (103 total).
+
+### Changed — M3A
+- M3A review: the seven implementation decisions from the completion report approved; playtest feedback recorded in PROGRESS.md.
+- Resolved D-06, D-07, D-31, D-32 and the recovery part of D-11; recorded the two approved M2 clarifications (stop moving on state change; abandon unreachable targets after three activations).
+- Controls help text condensed so the bottom panel fits at 1280 × 720.
+
 ### Added — M2 traditional enemy AI
 - Guards (`core/guard.gd`, `core/guard_system.gd`): deterministic patrol, investigate, pursue and search states; activation in guard-ID order; look-around search budget; bounded fallback for unreachable or blocked destinations; capture with adjacency, visibility and reaction-opportunity rules; defeat.
 - Perception (`core/perception.gd`): Euclidean 5-tile range, 90° cone with inclusive boundary, symmetric supercover line of sight with solid corners. Shared by detection and the vision overlay.

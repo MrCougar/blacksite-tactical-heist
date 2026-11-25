@@ -60,9 +60,24 @@ func guard_at(pos: Vector2i) -> Guard:
 	return null
 
 
-## Tiles currently visible to a guard (same rule as detection, D-04).
+## Tiles currently visible to a guard (same rule as detection, D-04). Incapacitated guards see nothing.
 func visible_tiles(g: Guard) -> Array[Vector2i]:
+	if g.state == Guard.State.INCAPACITATED:
+		return [] as Array[Vector2i]
 	return Perception.visible_tiles(_map, g.pos, g.facing, _rules.vision_range, _rules.vision_fov_degrees)
+
+
+## Disables a guard for `phases` complete enemy phases (D-11). Callers validate eligibility.
+## Knowledge is kept but frozen; the guard cannot move, detect, hear, report or capture.
+func incapacitate(g: Guard, phases: int, verb: String) -> void:
+	_set_state(g, Guard.State.INCAPACITATED)
+	g.sees_player = false
+	g.incapacitated_remaining = phases
+	_log("incapacitated", "%s %s: out for %d enemy phase%s." % [g.label(), verb, phases, "" if phases == 1 else "s"])
+
+
+func log_event(kind: String, text: String) -> void:
+	_log(kind, text)
 
 
 # --- Perception and information -------------------------------------------------------------
@@ -72,6 +87,8 @@ func visible_tiles(g: Guard) -> Array[Vector2i]:
 func update_perception() -> bool:
 	var new_spotters: Array[Guard] = []
 	for g in _state.guards:
+		if g.state == Guard.State.INCAPACITATED:
+			continue
 		if _observes_player(g):
 			g.target = _state.player_pos # observed, so known to this guard
 			g.has_target = true
@@ -90,7 +107,7 @@ func update_perception() -> bool:
 	# Confirmed sightings are broadcast after all guards have looked (D-21).
 	for spotter in new_spotters:
 		for g in _state.guards:
-			if g != spotter and not g.sees_player:
+			if g != spotter and not g.sees_player and g.state != Guard.State.INCAPACITATED:
 				_receive_info(g, spotter.target, spotter.info_turn, spotter.info_seq,
 						"%s received %s's sighting report (%s, turn %d)." % [g.label(), spotter.label(), _fmt(spotter.target), spotter.info_turn])
 	return not new_spotters.is_empty()
@@ -103,12 +120,12 @@ func emit_noise(source: Vector2i, radius: int) -> void:
 		return
 	var reach := GridNav.distances(_map, source, radius)
 	for g in _state.guards:
-		if reach.has(g.pos) and not g.sees_player:
+		if reach.has(g.pos) and not g.sees_player and g.state != Guard.State.INCAPACITATED:
 			_receive_info(g, source, _state.turn, _next_seq(), "%s heard a noise at %s and is investigating." % [g.label(), _fmt(source)])
 
 
 func _receive_info(g: Guard, pos: Vector2i, turn: int, seq: int, message: String) -> void:
-	if seq <= g.info_seq:
+	if g.state == Guard.State.INCAPACITATED or seq <= g.info_seq:
 		return # Older information never overwrites newer knowledge.
 	g.target = pos
 	g.has_target = true
@@ -124,9 +141,12 @@ func _observes_player(g: Guard) -> bool:
 
 # --- Enemy phase -----------------------------------------------------------------------------
 
-## Activates each guard once in ID order. Returns the capturing guard, or null.
+## Activates each guard once in ID order, then advances incapacitation timers.
+## Returns the capturing guard, or null.
 func run_enemy_phase() -> Guard:
 	for g in _state.guards:
+		if g.state == Guard.State.INCAPACITATED:
+			continue # no movement, perception, reports or capture (D-11)
 		if _can_capture(g):
 			_log("capture", "%s captured you. Mission failed." % g.label())
 			return g
@@ -139,7 +159,31 @@ func run_enemy_phase() -> Guard:
 				_approach_and_sweep(g, _rules.move_investigate)
 			Guard.State.SEARCH:
 				_approach_and_sweep(g, _rules.move_search)
+	_tick_incapacitation()
 	return null
+
+
+## Runs at the end of the enemy phase, after every activation, so a guard disabled for N phases
+## skips exactly N activations and recovery never grants an action in the final disabled phase.
+## Recovered guards search their own tile: no knowledge of the player is granted.
+func _tick_incapacitation() -> void:
+	var recovered := false
+	for g in _state.guards:
+		if g.state != Guard.State.INCAPACITATED:
+			continue
+		g.incapacitated_remaining -= 1
+		if g.incapacitated_remaining > 0:
+			continue
+		g.incapacitated_remaining = 0
+		_set_state(g, Guard.State.SEARCH)
+		g.target = g.pos
+		g.has_target = true
+		g.info_turn = _state.turn
+		g.info_seq = _next_seq()
+		recovered = true
+		_log("recover", "%s recovered and is searching the area." % g.label())
+	if recovered:
+		update_perception()
 
 
 ## Capture (D-05): pursuing guard, player visible and orthogonally adjacent at the start of the

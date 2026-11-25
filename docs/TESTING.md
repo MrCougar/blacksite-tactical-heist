@@ -49,6 +49,16 @@ Status: M1 runner and suites implemented (2026-11-25). Later sections remain pro
 | `test_capture.gd` | 12, 13, 14: reaction opportunity, escape, visibility, orthogonal adjacency, lock and restart |
 | `test_stealth_and_replay.gd` | 15, 16, 17: reference undetected route, determinism (two sequences, full state + events), restart after progress and after capture |
 
+### 2.1.3 M3A suites
+
+| File | Covers (ROADMAP M3A criteria) |
+|---|---|
+| `test_equipment.gd` | 2, 3, 4, 6, 7, 8, 9: inventory, costs, decoy radius and location-only noise, every decoy/stun/takedown rejection path with unchanged state, stun vs all active states, stun noise, silent takedown, valid-target list = validator |
+| `test_incapacitation.gd` | 10–13, 15–17: no movement/vision/hearing/reports/capture, exact 2- and 3-phase durations with the final-phase boundary, blocking, recovery without hidden information, restart, equipment-free completion, determinism |
+| `test_targeting_ui.gd` | 5, 14 and HUD: cancel changes nothing, movement/End Turn blocked, Enter only confirms, keyboard cycling, mouse selection, unavailable equipment, charge display, restart during targeting |
+
+**Mutation checks (M3A):** recovery ticking before activations (1 test failed), takedown ignoring awareness (1 failed), decoy without line of sight (1 failed), incapacitated guards still hearing/receiving reports (6 failed). Each was reverted; 103/103 pass.
+
 Fixtures: `tests/test_case.gd` provides `ROOM`, `room_mission()`, `guard_spec()` and event counting. `tests/stealth_route.gd` holds the reference route; if the level or guard routes change, regenerate it with `"$GODOT_BIN" --headless --path . --script res://tools/find_stealth_route.gd` (about 45 s).
 
 **Mutation checks (M2):** to confirm the suite detects rule breakage, these deliberate code mutations were applied temporarily and reverted:
@@ -117,6 +127,17 @@ Checklists are kept per milestone and recorded in [PROGRESS.md](PROGRESS.md) wit
   10. Restart (R/button) after capture resets guards, cones, log and mode.
   11. The undetected reference route can be followed to a win with no `[ALERT]`. Keys, one line per turn, starting in Walk mode:
       `S D D Enter` · `D S S Enter` · `D D W Enter` · `D D D Enter` · `W E Enter` · `Enter` · `2 D Enter` (quiet) · `1 S S S Enter` · `S S S`
+- **M3A:** launch as before, then check:
+  1. The M2 checklist still holds; the reference route still wins with no equipment used.
+  2. The equipment buttons show name, key, AP cost and charges (Decoy 2/2, Stun 1/1, Takedown no limit).
+  3. **F** (or the Decoy button) highlights valid tiles within 4 grid tiles with line of sight. Tab, Shift+Tab, arrows and WASD cycle; clicking a highlighted tile selects it; clicking elsewhere explains why not.
+  4. While targeting, WASD/arrows never move the player, End Turn and Terminal are disabled, and Enter only confirms. **Esc** cancels and AP and charges are unchanged.
+  5. A decoy costs 1 AP and 1 charge. Guards within 5 path tiles log `heard a noise` and walk to the decoy tile, not to you.
+  6. **G** stun on a guard within 2 grid tiles with line of sight: 2 AP, the guard shows a crossed-out grey marker with "KO 2", its cone disappears, and nearby guards (within 2) investigate the spot.
+  7. **T** takedown works only from the tile directly behind a patrolling guard that has not seen you: 2 AP, silent, "KO 3". From the side or front, or against an alerted guard, it is refused with a reason.
+  8. Incapacitated guards never move, see or capture, and block your path. The KO count drops by one per enemy phase; after the last phase the guard turns to SRCH without heading toward you.
+  9. Pressing equipment keys with no valid target or not enough AP shows a `[DENIED]` reason and spends nothing.
+  10. Restart during targeting or after using equipment restores 2/2 decoys, 1/1 stun and all guards.
 - **M3:** equipment targeting previews; event log text; alert indicator includes text/icon.
 - **M4:** play with backend off, on, and killed mid-mission — no stalls or errors.
 - **M5:** accessibility pass (grayscale screenshot review), audio levels, full playtests.

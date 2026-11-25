@@ -2,13 +2,14 @@ extends RefCounted
 ## Guard data: position, facing, behaviour state and *knowledge*. A guard's knowledge holds only
 ## observed or reported information (GDD §6.1); it never stores the player's hidden position.
 
-enum State { PATROL, INVESTIGATE, PURSUE, SEARCH }
+enum State { PATROL, INVESTIGATE, PURSUE, SEARCH, INCAPACITATED }
 
 const STATE_NAMES := {
 	State.PATROL: "PATROL",
 	State.INVESTIGATE: "INVESTIGATE",
 	State.PURSUE: "PURSUE",
 	State.SEARCH: "SEARCH",
+	State.INCAPACITATED: "INCAPACITATED",
 }
 
 var id: int
@@ -32,6 +33,8 @@ var detection_turn: int = -1
 var sweep_remaining: int = -1
 ## Consecutive activations without movement progress (bounded fallback, D-03).
 var stalled: int = 0
+## Enemy phases left while Incapacitated (D-11); 0 otherwise.
+var incapacitated_remaining: int = 0
 
 
 func label() -> String:
@@ -48,4 +51,5 @@ func to_dict() -> Dictionary:
 		"sees_player": sees_player, "target": target, "has_target": has_target,
 		"info_turn": info_turn, "info_seq": info_seq, "detection_turn": detection_turn,
 		"sweep_remaining": sweep_remaining, "stalled": stalled,
+		"incapacitated_remaining": incapacitated_remaining,
 	}

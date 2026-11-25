@@ -4,8 +4,44 @@ Last updated: 2026-11-25
 
 ## Current milestone
 
-**M2 — Traditional enemy AI: complete.** Automated tests pass; manual gameplay verification performed and M2 approved by the project owner (2026-11-25).
-Next: **M3A** (equipment, abilities, incapacitation), not started. M3 is now split into M3A/M3B/M3C (ROADMAP). M3A is blocked on D-06, D-07, D-11, D-31, D-32.
+**M3A — Tactical equipment and player abilities: complete.** Automated tests pass; manual gameplay verification performed and M3A approved by the project owner (2026-11-25).
+Previous: M2 complete (`d5ba7f9`). Next: **M3B** (cameras, doors, alert levels, security events), blocked on D-08, D-09, D-10 and the discovery part of D-11.
+
+### M3A verification (2026-11-25)
+
+| Check | Type | Result |
+|---|---|---|
+| Headless suite (`tools/run_tests.ps1`) | Automated | **103 passed, 0 failed** (72 M2-era tests unmodified + 31 new), no script errors, exit 0 |
+| Mutation checks (rule deliberately broken, then restored) | Automated | 4 of 4 caught: recovery before activations; takedown ignoring awareness; decoy without line of sight; incapacitated guards receiving noise/reports |
+| Windowed launch; scripted screenshots of targeting mode and an incapacitated guard | Semi-automated | Target highlights, selection brackets, equipment buttons, KO marker and log render correctly. A clipped controls panel was found and fixed |
+| Interactive play (TESTING.md §4, M3A checklist) | Manual | **Passed**, as reported by the project owner; playtest feedback recorded below |
+
+### M3A design notes: implementation interpretations
+
+Where the approved decisions were silent, these choices were made and recorded in GDD §7. **All seven numbered decisions in the M3A completion report were approved (2026-11-25)**; they correspond to items 1–7 below, and item 8 describes the targeting UI conventions listed in that report.
+1. "Valid floor tile" for a decoy = any walkable tile (floor or extraction) other than the player's tile and without a guard.
+2. Decoy and stun line of sight use the guard vision line rule (§6.3) traced from the player's tile; the player has no facing or cone.
+3. Validation order is phase → charges → AP → target, so an unavailable item reports that reason before any target problem.
+4. Incapacitation timers advance at the end of the enemy phase, after all activations. A recovering guard re-evaluates perception at once; a sighting then is a new detection, so capture still waits for a player turn.
+5. A stunned guard is incapacitated before the stun noise is emitted, so it does not hear its own stun. Other guards investigate the target tile (discovery is M3B).
+6. Incapacitated guards keep their (frozen) knowledge; on recovery it is replaced by a search of their own tile.
+7. Takedown "not currently aware" = the guard is in Patrol and does not see the player at that moment.
+8. Targeting UI: equipment keys F / G / T; targets ordered nearest first; arrows and WASD also cycle; pressing the active equipment button again cancels; another equipment key switches item; Restart is allowed during targeting and exits it.
+
+### M3A playtest feedback (project owner, 2026-11-25)
+
+| Observation | Follow-up |
+|---|---|
+| Equipment, inventory consumption, targeting restrictions and incapacitation work correctly. | None |
+| Takedown opportunities were difficult to find during manual play. | M3C level design and balance (D-30); takedown eligibility unchanged |
+| 3 AP per turn feels restrictive. | M3A.1: default raised to 4 AP |
+| Players need to reconsider safe movement before ending the turn. | M3A.1: restricted movement rollback (undo) |
+| Quiet movement needs further evaluation. | D-27 stays open (M3C); cost unchanged at 2 AP |
+
+### M2 closure clarifications (approved 2026-11-25)
+
+- Guards stop their current movement allowance when their state changes.
+- Guards abandon unreachable targets after three unsuccessful activations.
 
 ### M2 verification (2026-11-25)
 
@@ -80,7 +116,8 @@ No approved decision was changed. The greybox layout is unchanged; only guards w
 - [x] Private GitHub repo `blacksite-tactical-heist` created and M0 + M1 pushed (approved 2026-11-25). Future pushes still require approval.
 - [ ] Set `GODOT_BIN` persistently on each development machine (README).
 - [x] D-25 retained provisionally; D-26 approved.
-- [ ] Resolve M3A-blocking decisions: D-06, D-07, D-11, D-31, D-32. Then M3B: D-08, D-09, D-10. Then M3C: D-27 – D-30.
+- [x] Manual M3A play-through passed; M3A committed and pushed (`feat: implement M3A tactical equipment and abilities`).
+- [ ] Resolve M3B-blocking decisions: D-08, D-09, D-10, D-11 (discovery). Then M3C: D-27 – D-30.
 
 ### M2 playtest feedback (project owner, 2026-11-25)
 
@@ -94,6 +131,12 @@ No approved decision was changed. The greybox layout is unchanged; only guards w
 | Gameplay depth to be reassessed after tactical equipment and security systems. | Review at the end of M3B and again in M3C. |
 
 Potential exploit (D-25): repeatedly breaking line of sight grants a new reaction turn each time and can delay capture indefinitely. Retained provisionally; must be addressed or accepted in balancing (M3C/M5).
+
+### Known issues and limitations (M3A)
+
+- Guards that investigate a stun noise walk to the stunned guard's tile area and react to nothing there: discovery of incapacitated guards is M3B.
+- The on-map "KO n" tag uses a small 9 px font (the guard list shows the state in full); final legibility belongs to M5.
+- `valid_targets()` validates every map tile on each HUD refresh while targeting; fine at 12 × 10, to be re-checked on the 20 × 16 map (M3C).
 
 ### Known issues and limitations (carried forward from M2)
 
@@ -116,12 +159,12 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | ~~D-03~~ | **Resolved (M2):** hearing → investigate; sight → pursue immediately; lost sight → search last known position; reacquire → pursue; 3-activation search budget; bounded fallback for unreachable destinations; detection after every player step and guard step/rotation; sprint stops on new detection without refund. | — | — |
 | ~~D-04~~ | **Resolved (M2):** range 5 (Euclidean), FOV 90° with boundaries included, symmetric tile-centre occlusion, solid corners block, the same calculation for detection and overlay. | — | — |
 | ~~D-05~~ | **Resolved (M2):** capture requires a pursuing guard, orthogonal adjacency at activation start, visibility, and a player phase since the newest detection; moving adjacent never captures immediately; capture ends and locks the mission. | — | — |
-| D-06 | Takedown "facing away" and "unaware" definitions | Player outside guard FOV and on the tile behind; guard in Patrol or Investigate without having perceived the player | M3A |
-| D-07 | Decoy: distance metric, LOS requirement, valid tiles. Stun: may it target aware/pursuing guards? | Decoy: Manhattan ≤4, any visible floor tile; Stun: any guard state | M3A |
+| ~~D-06~~ | **Resolved (M3A):** takedown 2 AP, 3 enemy phases, unlimited; orthogonal rear adjacency (tile opposite facing); only a patrolling guard not currently aware of the player; silent; invalid attempts cost nothing. | — | — |
+| ~~D-07~~ | **Resolved (M3A):** decoy 2 charges, 1 AP, Manhattan 4, line of sight to a valid unoccupied floor tile, noise radius 5 at the target; stun 1 charge, 2 AP, Manhattan 2, line of sight, any active guard state, 2 enemy phases, noise radius 2 at the target; equipment noise is never a sighting. | — | — |
 | D-08 | Alert level triggers, thresholds, decay, per-level effects | — (needs design) | M3B |
 | D-09 | Cameras: fixed vs sweeping, range/FOV, disable-able? | Fixed or scripted sweep, guard vision rules, not disable-able | M3B |
 | D-10 | Doors: do guards open/close doors? Locked-door rules; can the player unlock? | Guards open and pass; locked doors only via level setup or validated directive; player cannot unlock | M3B |
-| D-11 | Recovered-guard behavior; discovery rules for incapacitated guards; does an incapacitated guard block a tile? | Recovers into Search; discovery when seen by guard/camera; occupies tile | M3A (recovery), M3B (discovery) |
+| D-11 | **Recovery part resolved (M3A):** Incapacitated state; no movement, detection, investigation, reports or capture; still occupies its tile; cannot be re-incapacitated; remaining duration shown; durations count complete enemy phases with no extra action in the final phase; recovers into Search without hidden information. **Open (M3B):** discovery by guards/cameras and alert changes. | Discovery when an active guard or camera sees the incapacitated guard | M3B |
 | D-12 | Loss conditions beyond capture; mission scoring/rating | Capture only; no score | M5 |
 | D-13 | Replayability mechanism within a single mission | Seeded variants of patrol routes/camera timing, deterministic per seed | M5 (map data may need it earlier) |
 | ~~D-14~~ | **Resolved (M2):** sequential activation in stable ID order; patrol 1, investigate 1, pursue up to 2, search up to 2 tiles; no overlapping actors; deterministic blocked-path handling with bounded retries. | — | — |
@@ -141,8 +184,8 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | D-28 | Presentation of the 20 × 16 map: at 48 px tiles the map is 960 × 768 and exceeds the 720 px baseline. Smaller tiles, scaling, or a scrolling camera? | Fit to the available map area by scaling the tile size (about 36 px) — no scrolling | M3C |
 | D-29 | Patrol predictability aids (playtest feedback) | Show the selected guard's route and next waypoint on hover/toggle | M3C (could slip to M5) |
 | D-30 | Measurable difficulty targets for preliminary balancing | Minimum undetected-route length in turns, number of distinct undetected routes, and capture rate in scripted playtests; values agreed before M3C | M3C |
-| D-31 | Equipment targeting input while mouse movement is deferred (D-24): keyboard tile cursor, cycle valid targets, or mouse targeting only for equipment? | Cycle through valid targets with Tab, confirm with Enter; mouse click as an optional extra | M3A |
-| D-32 | Equipment noise: decoy radius; do stun and takedown make noise? | Decoy radius 4 at the target tile; stun 1; takedown 0 | M3A |
+| ~~D-31~~ | **Resolved (M3A):** dedicated targeting mode; HUD buttons and keyboard shortcuts; valid targets highlighted; keyboard cycling and mouse selection; Enter confirms, Esc cancels at no cost; movement and turn end blocked while targeting; costs, inventory and restrictions shown. Mouse movement still deferred to M5. | — | — |
+| ~~D-32~~ | **Resolved (M3A):** decoy radius 5 and stun radius 2, both emitted at the target tile; takedown radius 0. All configurable. | — | — |
 
 ### Approved in M1 review (2026-11-25)
 
@@ -162,4 +205,5 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 |---|---|---|
 | M0 | Complete; committed `8434ce6` (`chore: initialize Blacksite project and design documentation`) | 2026-11-25 |
 | M1 | Complete; manual verification passed; committed `52ed6b0` (`feat: implement M1 core gameplay greybox`) | 2026-11-25 |
-| M2 | Complete; 72/72 automated tests; manual verification passed; committed and pushed (`feat: implement M2 traditional enemy AI`) | 2026-11-25 |
+| M2 | Complete; 72/72 automated tests; manual verification passed; committed `d5ba7f9` and pushed (`feat: implement M2 traditional enemy AI`) | 2026-11-25 |
+| M3A | Complete; 103/103 automated tests; manual verification passed; committed and pushed (`feat: implement M3A tactical equipment and abilities`) | 2026-11-25 |

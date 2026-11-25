@@ -1,6 +1,6 @@
 # Blacksite: Tactical Heist — Game Design Document
 
-Status: **Authoritative gameplay specification.** Version 0.3.1 (M2 closed, 2026-11-25).
+Status: **Authoritative gameplay specification.** Version 0.4 (M3A, 2026-11-25).
 
 Rules in this document take precedence over other docs. Any feature added, removed or changed must be reflected here in the same change. Items marked **[D-xx]** are unresolved decisions tracked in [PROGRESS.md](PROGRESS.md#unresolved-decisions); they must not be filled in with invented mechanics during implementation. Resolve them by updating this document first.
 
@@ -91,9 +91,9 @@ After the enemy phase, AP is replenished to the per-turn amount and the next pla
 | Sprint | 2 total | Move **1–3** tiles in **one** orthogonal direction (D-23) | 4, after each step |
 | Door interaction *(from M3)* | 1 | Open or close an adjacent door [D-10] | M3 |
 | Terminal interaction | 2 | Retrieve the research files (§5.2) | 1, from the player's tile |
-| Noise decoy *(M3)* | 1 | See §7.1 | M3 |
-| Stun device *(M3)* | 2 | See §7.2 | M3 |
-| Nonlethal takedown *(M3)* | 2 | See §7.3 | M3 |
+| Noise decoy | 1 | Noise at a target tile (§7.1) | 5, at the target |
+| Stun device | 2 | Incapacitate a guard 2 phases (§7.2) | 2, at the target |
+| Nonlethal takedown | 2 | Incapacitate a guard 3 phases (§7.3) | 0 (silent) |
 | End turn | 0 | Ends the player phase voluntarily | None |
 
 Notes:
@@ -141,7 +141,7 @@ If a guard **newly** detects the player during a sprint, the sprint stops on tha
 | Investigate | Travels to a heard or reported location, then looks around | 1 tile |
 | Pursue | Currently sees the player; chases the observed position | up to 2 tiles |
 | Search | Lost sight; travels to the last known position, then looks around | up to 2 tiles |
-| Incapacitated *(M3)* | Takes no action; recovers after a set number of enemy phases | 0 |
+| Incapacitated | Stunned or taken down: no action, vision, hearing or reports; still blocks its tile (§7.4) | 0 |
 
 Transitions:
 - **Any → Pursue:** the guard sees the player (immediately; no suspicion stage). This is a *new detection* whenever the guard did not see the player at its previous perception check.
@@ -149,10 +149,10 @@ Transitions:
 - **Search/Investigate → Pursue:** sight reacquired. This is a new detection, so it grants a new reaction opportunity before capture. Retained provisionally [D-25]: repeated line-of-sight breaking is a known potential exploit to be balanced.
 - **Patrol/Search/Investigate → Investigate:** hears noise or receives a sighting report with newer information.
 - **Investigate/Search → Patrol:** after reaching the destination, the guard looks around for **3 activations** (Investigate uses the same budget, D-26) (rotating 90° clockwise each activation, `search_budget`). If the player is not seen, it resumes its patrol route.
-- **Unreachable destination (bounded fallback):** an Investigate/Search guard that makes no progress for **3 consecutive activations** (`max_stalled_activations`) abandons the destination and resumes patrol. A patrolling guard stalled for 3 activations skips to its next waypoint.
+- **Unreachable destination (bounded fallback):** an Investigate/Search guard that makes no progress for **3 consecutive activations** (`max_stalled_activations`) abandons the destination and resumes patrol (approved in the M2 review). A patrolling guard stalled for 3 activations skips to its next waypoint.
 - A destination occupied by another guard counts as reached once the guard is orthogonally adjacent to it.
 - Pursuing guards stop when orthogonally adjacent to the observed position and turn to face it.
-- Incapacitation transitions arrive in M3 [D-11].
+- **Active → Incapacitated:** stunned or taken down (§7). **Incapacitated → Search:** after the duration, searching its own tile (§7.4).
 
 ### 6.3 Perception (D-04)
 
@@ -170,13 +170,13 @@ Transitions:
 - Among equally short paths, each step prefers the direction pointing most directly at the destination, then the fixed order Up, Right, Down, Left. This keeps a pursuing guard facing its target.
 - Guards never share a tile with the player or another guard. If the next step is occupied by another guard, the guard re-plans once around guards; if no step is available, it waits this activation (counts toward the stall limit).
 - A guard planning only from its knowledge may step toward the player's actual tile without knowing it is occupied. This is a **physical collision**: the guard does not move and instead turns to face that tile (which re-evaluates perception).
-- A guard stops moving for the rest of its activation when its state changes.
+- A guard stops moving for the rest of its activation when its state changes (approved in the M2 review).
 
 ### 6.5 Hearing (D-02)
 
 - Noise propagates by **shortest traversable grid distance**: walls and other non-walkable tiles obstruct it; actors do not.
 - A guard hears a noise if its tile is within the noise radius. Radius 0 produces no noise.
-- Default radii: walk 1, quiet move 0, sprint 4, terminal interaction 1. Equipment, door and decoy noise: M3.
+- Default radii: walk 1, quiet move 0, sprint 4, terminal interaction 1, decoy 5, stun 2, takedown 0 (equipment noise is emitted at the target tile). Door noise: M3B.
 - Hearing reveals the **disturbance location only**, never the player's later position. A guard that currently sees the player ignores noise.
 
 ### 6.6 Capture (D-05)
@@ -201,36 +201,51 @@ Moving adjacent to a guard never causes an immediate capture: capture is only ch
 
 ---
 
-## 7. Equipment
+## 7. Equipment and abilities (M3A)
 
-All equipment uses AP from the current player phase. Charges do not regenerate during a mission.
+All equipment uses AP from the current player phase. Charges do not regenerate during a mission. Every use is **fully validated before any effect**; a rejected use costs neither AP nor charges. Validation order: player phase → charges → AP → target. Values are configurable defaults (`GameRules`).
 
-### 7.1 Noise decoy
+| Item | Start | Cost | Target | Effect | Noise (D-32) |
+|---|---|---|---|---|---|
+| Noise decoy | 2 charges | 1 AP | Walkable, unoccupied tile at Manhattan distance 1–4, with clear line of sight | Noise event at the target tile | radius 5 at the target |
+| Stun device | 1 charge | 2 AP | Any active (not incapacitated) guard at Manhattan distance 1–2, with clear line of sight | Incapacitated for **2** enemy phases | radius 2 at the target |
+| Nonlethal takedown | unlimited | 2 AP | A guard whose **rear tile** (the tile opposite its facing) the player occupies, that is **patrolling** and **not currently aware** of the player | Incapacitated for **3** enemy phases | none (radius 0) |
 
-- Charges: **2**. Cost: **1 AP**. Targeting range: **4 tiles**.
-- Creates a noise event at the target tile that guards can investigate.
-- Distance metric (Manhattan vs path), LOS requirement and valid target tiles: [D-07].
+### 7.1 Noise decoy (D-07)
 
-### 7.2 Stun device
+- Line of sight uses the same symmetric line rule as guard vision (§6.3), traced from the player's tile; the player has no facing or cone.
+- "Valid floor tile" means any walkable tile (floor or extraction) that is not the player's tile and holds no guard.
+- Guards hear the decoy through the normal noise system (§6.5) and investigate the **decoy tile**. A decoy is never a sighting: it does not set Pursue, enable capture or reveal the player's position.
 
-- Charges: **1**. Cost: **2 AP**. Range: **2 tiles**. Requires **line of sight** to the target.
-- Incapacitates the target guard for **2 enemy phases**.
-- Restrictions on target awareness state: [D-07].
+### 7.2 Stun device (D-07)
 
-### 7.3 Nonlethal takedown
+- Works against every active guard state: Patrol, Investigate, Pursue and Search.
+- The target is incapacitated first, then the noise is emitted, so the target itself does not hear it. Other guards within 2 path tiles investigate the target tile. (Discovering the incapacitated guard there is M3B.)
 
-- Cost: **2 AP**. No charges (unlimited uses).
-- Target: an **orthogonally adjacent** (as defined for capture, D-05), **unaware** guard **facing away** from the player [D-06].
-- Incapacitates the target for **3 enemy phases**.
+### 7.3 Nonlethal takedown (D-06)
 
-### 7.4 Incapacitation and recovery
+- Requires orthogonal rear adjacency: the player stands on `guard tile − guard facing`. Side, front, diagonal or distant positions are rejected.
+- Eligible only against a guard in **Patrol** that does not currently see the player. Investigating, searching, pursuing or aware guards are rejected.
+- Silent: no noise event.
 
-- Incapacitated guards eventually recover. Post-recovery state and behavior: [D-11].
-- A guard or camera that **discovers an incapacitated guard** generates a security event that can escalate the alert level (§8). Discovery rules: [D-11].
+### 7.4 Incapacitation and recovery (D-11)
 
-### 7.5 Nonlethal-free completion
+- **Incapacitated** guards cannot move, see, hear, investigate, receive or send reports, or capture. They **keep occupying their tile**, which blocks the player and other guards. They cannot be targeted by another stun or takedown. Their knowledge is frozen.
+- **Duration** counts complete enemy phases. Timers advance at the **end** of each enemy phase, after every guard has activated. A guard disabled for N phases therefore skips exactly N activations, and recovery never grants a move or capture within the final disabled phase.
+- **Recovery:** the guard enters **Search** centred on **its own tile** (look-around budget, then patrol). It gains no knowledge of the player. Perception is re-evaluated immediately: if the player is in view, this is a new detection dated to that turn, so capture still requires the player to have had a turn (§6.6).
+- The HUD shows the remaining enemy phases ("KO n") and a crossed-out marker.
+- **M3B:** discovery of incapacitated guards by other guards or cameras, and the resulting security events and alert changes.
 
-The mission must be completable without using the stun device or takedowns. This is a level-design invariant verified by automated tests (see [TESTING.md](TESTING.md)). Since M2 a stronger property is tested: the greybox mission can be completed **without any detection** (reference route in `tests/stealth_route.gd`).
+### 7.5 Targeting controls (D-31)
+
+- Selecting equipment (keys **F** decoy, **G** stun, **T** takedown, or HUD buttons) enters a targeting mode if the item is available and has at least one valid target; otherwise the reason is shown and nothing changes.
+- Valid targets are highlighted, nearest first. **Tab / Shift+Tab**, arrow keys or WASD cycle the selection; a **mouse click** on a highlighted tile selects it. **Enter** confirms, and **Esc** cancels without spending anything.
+- While targeting, movement, End Turn and terminal interaction are disabled, so Enter can only confirm a target. Restart remains available and exits targeting.
+- Mouse-based player movement remains deferred to M5 (D-24); the mouse is used only to select targets.
+
+### 7.6 Nonlethal-free completion
+
+The mission must be completable without using the stun device or takedowns. Since M2 a stronger property is tested: the greybox mission can be completed **without any detection and without any equipment** (reference route in `tests/stealth_route.gd`).
 
 ---
 

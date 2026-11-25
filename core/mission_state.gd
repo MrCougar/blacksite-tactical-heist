@@ -17,12 +17,17 @@ var guards: Array[Guard] = []
 var events: Array[Dictionary] = []
 ## Global monotonic counter ordering all guard information (D-21).
 var info_seq: int = 0
+## Equipment inventory (D-07). Set from GameRules on reset.
+var decoy_charges: int = 0
+var stun_charges: int = 0
 
 
-## Resets player and mission fields. Guards are re-spawned by GuardSystem.
-func reset(spawn: Vector2i, starting_ap: int) -> void:
+## Resets player, inventory and mission fields. Guards are re-spawned by GuardSystem.
+func reset(spawn: Vector2i, starting_ap: int, decoys: int = 0, stuns: int = 0) -> void:
 	player_pos = spawn
 	ap = starting_ap
+	decoy_charges = decoys
+	stun_charges = stuns
 	turn = 1
 	phase = Phase.PLAYER
 	files_acquired = false
@@ -49,4 +54,6 @@ func to_dict() -> Dictionary:
 		"guards": guard_dicts,
 		"events": events.duplicate(true),
 		"info_seq": info_seq,
+		"decoy_charges": decoy_charges,
+		"stun_charges": stun_charges,
 	}
