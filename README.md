@@ -9,14 +9,16 @@ A single-player, turn-based tactical stealth game in 2D top-down view. Infiltrat
 
 ## Status
 
-**Milestone M1 (core gameplay greybox): implemented, with all automated tests passing.** The prototype is playable: grid movement, action points, turns, the terminal objective, extraction and restart. There are no guards yet; they arrive in M2. See [docs/PROGRESS.md](docs/PROGRESS.md) for verification details and open decisions.
+**Milestone M2 (traditional enemy AI): complete.** Next: M3A (equipment and incapacitation). The greybox prototype has grid movement with walk/quiet/sprint modes, action points and turns, two patrolling guards with vision cones, hearing, pursuit, search, sighting reports and capture, plus the terminal objective, extraction and restart. See [docs/PROGRESS.md](docs/PROGRESS.md) for verification details and open decisions.
 
 | Milestone | Scope |
 |---|---|
 | M0 | Pre-production and project foundation |
 | M1 | Grid, movement, action points, turns, objectives, extraction, restart |
 | M2 | Guards, pathfinding, vision, detection, pursuit, capture |
-| M3 | Equipment, nonlethal combat, doors, cameras, security escalation |
+| M3A | Equipment, player abilities, incapacitation and recovery |
+| M3B | Cameras, doors, facility alert levels, security events |
+| M3C | 20 × 16 map, difficulty adjustment, preliminary balancing |
 | M4 | AI security commander, backend integration, validation, offline fallback |
 | M5 | Visual assets, animation, audio, interface, balancing |
 | M6 | Regression testing, documentation, Windows export, release |
@@ -62,12 +64,13 @@ $env:GODOT_BIN = "C:\path\to\Godot_v4.7.2-stable_win64_console.exe"
 
 | Input | Action |
 |---|---|
-| WASD / arrow keys | Move one tile (1 AP) |
-| E or *Access Terminal* | Use the terminal from a directly adjacent tile, no diagonals (2 AP) |
+| WASD / arrow keys | Move in the selected mode |
+| 1 / 2 / 3 or mode buttons | Walk (1 AP/tile, noise 1) / Quiet (2 AP/tile, silent) / Sprint (2 AP for up to 3 tiles in a line, noise 4). Press 3 again to change the sprint length |
+| E or *Access Terminal* | Use the terminal from a directly adjacent tile, no diagonals (2 AP, noise 1) |
 | Enter or *End Turn* | End the turn; unused AP is lost |
 | R or *Restart* | Restart the mission |
 
-Goal: reach the terminal (**TERM**), take the files, then reach extraction (**LOCK** changes to **EXIT**).
+Goal: reach the terminal (**TERM**), take the files, then reach extraction (**LOCK** changes to **EXIT**) without being captured. Guards (numbered squares, wedge = facing) see 5 tiles in a 90° cone. Their state shows as PAT / INV / PUR / SRCH, and their cones are plain, dotted or hatched. A guard that has spotted you can capture you if it starts its move next to you after you've had a turn to react.
 
 ## Run tests
 

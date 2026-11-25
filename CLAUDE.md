@@ -28,7 +28,8 @@ Project-specific instructions only. General engineering rules come from the user
 - Commands return an `ActionResult`; validate fully before mutating, so rejected commands change nothing.
 - Core must stay deterministic: no unseeded randomness, wall-clock time, or frame timing in rules.
 - Balance values come from configuration resources, never literals in logic.
-- Guard and commander logic must never read the player's unperceived position.
+- Guard and commander logic must never read the player's unperceived position (see GuardSystem header for the two sanctioned reads).
+- If the greybox layout, guard routes or detection rules change, regenerate `tests/stealth_route.gd` with `tools/find_stealth_route.gd` and keep the undetected-route test passing.
 
 ## AI commander / backend
 - API keys only in backend environment variables; never in the Godot project, logs, client requests or commits. Commit `.env.example` only.

@@ -1,0 +1,51 @@
+extends RefCounted
+## Guard data: position, facing, behaviour state and *knowledge*. A guard's knowledge holds only
+## observed or reported information (GDD §6.1); it never stores the player's hidden position.
+
+enum State { PATROL, INVESTIGATE, PURSUE, SEARCH }
+
+const STATE_NAMES := {
+	State.PATROL: "PATROL",
+	State.INVESTIGATE: "INVESTIGATE",
+	State.PURSUE: "PURSUE",
+	State.SEARCH: "SEARCH",
+}
+
+var id: int
+var pos: Vector2i
+var facing: Vector2i
+var state: State = State.PATROL
+var route: Array[Vector2i] = []
+var route_index: int = 0
+
+## True if the guard saw the player at its most recent perception check.
+var sees_player: bool = false
+## Destination from knowledge: last observed player position, heard noise or received report.
+var target: Vector2i
+var has_target: bool = false
+## Recency of `target` (turn and global sequence number); older information never overwrites newer.
+var info_turn: int = -1
+var info_seq: int = -1
+## Turn of the most recent new detection; capture requires state.turn > detection_turn (D-05).
+var detection_turn: int = -1
+## Remaining look-around activations once a destination is reached; -1 while approaching.
+var sweep_remaining: int = -1
+## Consecutive activations without movement progress (bounded fallback, D-03).
+var stalled: int = 0
+
+
+func label() -> String:
+	return "G%d" % id
+
+
+func state_name() -> String:
+	return STATE_NAMES[state]
+
+
+func to_dict() -> Dictionary:
+	return {
+		"id": id, "pos": pos, "facing": facing, "state": state, "route_index": route_index,
+		"sees_player": sees_player, "target": target, "has_target": has_target,
+		"info_turn": info_turn, "info_seq": info_seq, "detection_turn": detection_turn,
+		"sweep_remaining": sweep_remaining, "stalled": stalled,
+	}

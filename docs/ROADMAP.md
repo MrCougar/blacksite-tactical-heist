@@ -1,6 +1,6 @@
 # Blacksite: Tactical Heist — Roadmap
 
-Status: M0 and M1 complete (2026-11-25). No fixed release deadline; priority is a complete, reliable game with steady progress.
+Status: M0, M1 and M2 complete (2026-11-25). M3 split into M3A, M3B and M3C after the M2 review. No fixed release deadline; priority is a complete, reliable game with steady progress.
 
 Each milestone must be **independently testable**: its acceptance criteria are verified by automated headless tests where possible and by the manual checklists in [TESTING.md](TESTING.md). A milestone is not complete until its criteria pass, [PROGRESS.md](PROGRESS.md) and [CHANGELOG.md](../CHANGELOG.md) are updated, and any rule changes are in [GDD.md](GDD.md).
 
@@ -11,17 +11,19 @@ Decisions marked [D-xx] (see PROGRESS.md) listed under a milestone must be resol
 ## Dependency overview
 
 ```
-M0 ─► M1 ─► M2 ─► M3 ─► M4 ─► M5 ─► M6
-                    └──────────────►┘   (M5 art/audio can start in parallel after M3 rules stabilize)
+M0 ─► M1 ─► M2 ─► M3A ─► M3B ─► M3C ─► M4 ─► M5 ─► M6
+                                  └──────────────────►┘   (M5 art/audio can start after M3B rules stabilize)
 ```
 
 | Milestone | Depends on | Blocking decisions |
 |---|---|---|
 | M1 | M0 | D-01, D-18, D-19, D-20, D-22 (all resolved) |
-| M2 | M1 | D-02 (player noise), D-03, D-04, D-05, D-14, D-21, D-23 |
-| M3 | M2 | D-06, D-07, D-08, D-09, D-10, D-11 |
-| M4 | M3 | D-15, D-16, D-17 |
-| M5 | M3 (rules), M4 (commander UI) | D-12, D-13 |
+| M2 | M1 | D-02, D-03, D-04, D-05, D-14, D-21, D-23 (all resolved) |
+| M3A | M2 | D-06, D-07, D-11 (recovery part), D-31, D-32 |
+| M3B | M3A | D-08, D-09, D-10, D-11 (discovery part) |
+| M3C | M3B | D-27, D-28, D-29, D-30 |
+| M4 | M3C | D-15, D-16, D-17 |
+| M5 | M3C (rules), M4 (commander UI) | D-12, D-13, D-25 |
 | M6 | M5 | — |
 
 ---
@@ -64,35 +66,71 @@ Acceptance criteria (A = automated test, M = manual/graphical check):
 
 ## M2 — Guards, pathfinding, vision, detection, pursuit, capture
 
-**Scope:** Pathfinder, Perception, GuardAI (patrol, investigate, pursue, search), NoiseSystem for player actions, **quiet movement and sprint (moved from M1)**, guard activation in enemy phase, capture, vision-cone rendering with non-color indicators.
+**Scope:** Pathfinder, Perception, GuardAI (patrol, investigate, pursue, search), NoiseSystem for player actions, **quiet movement and sprint (moved from M1)**, guard activation in the enemy phase, sighting reports, capture and defeat, vision-cone rendering with non-color indicators, event-log feedback. Two guards added to the greybox level; layout unchanged.
 
-Acceptance criteria:
-0. Quiet move costs 2 AP/tile and sprint 2 AP for 1–3 tiles; both are rejected on insufficient AP without state change; a 3-tile sprint runs the per-step detection check exactly 3 times.
-1. Pathfinder returns shortest 4-directional paths and respects walls, closed doors and occupancy (table-driven tests).
-2. Vision tests: range 5 and FOV 90° defaults honored; walls and closed doors block LOS; configuration changes alter results.
-3. Detection is evaluated after each player movement step, including each sprint step (test: player crossing a cone mid-sprint is detected at the correct step).
-4. Information-hiding test: guard decisions are identical whether or not the player's true (unperceived) position changes.
-5. Guards move 1 tile normally and up to 2 tiles when alert; never overlap the player or other guards.
-6. Capture occurs only when a pursuing guard starts its activation adjacent to a visible player, and never on the same cycle the guard first detected the player (dedicated tests for each condition).
-7. Guard behavior is deterministic across repeated runs (replay hash test).
-8. Each guard state is distinguishable without color (manual checklist).
+Acceptance criteria (A = automated test, M = manual check). Test file in brackets.
+1. All M1 tests still pass, unmodified. (A: the 31 M1 tests)
+2. Guards follow deterministic patrol routes. (A: `test_guards` exact position sequence)
+3. Guards respect obstacles, map boundaries and actor occupancy. (A: `test_guards` 48-phase invariants, corridor head-on test, `test_movement_modes` player blocked by guard)
+4. Vision range, cone boundaries and occlusion behave correctly. (A: `test_perception`, including symmetry over all floor pairs and overlay = detection)
+5. Visual detection initiates pursuit. (A: `test_guards`)
+6. Noise initiates investigation without revealing hidden player movement. (A: `test_noise`)
+7. Quiet movement generates no noise. (A: `test_noise`)
+8. Sprint costs 2 AP for 1–3 tiles and stops when newly detected, without refund. (A: `test_movement_modes`)
+9. Guards pursue observed positions and search last known positions. (A: `test_guards`)
+10. Searches terminate, including for unreachable destinations. (A: `test_guards`)
+11. Shared sightings do not grant omniscient tracking; older information never overwrites newer. (A: `test_guards`, including the hidden-position test)
+12. Capture respects adjacency, visibility and the player's reaction opportunity. (A: `test_capture`)
+13. Moving adjacent does not cause immediate capture. (A: `test_capture`)
+14. Capture triggers defeat and locks gameplay. (A: `test_capture`, `test_main_scene`)
+15. Restart restores every relevant system. (A: `test_stealth_and_replay`, `test_main_scene`)
+16. Identical action sequences produce identical outcomes. (A: `test_stealth_and_replay`, two sequences, full state and event log)
+17. The mission is completable without detection. (A: `test_stealth_and_replay` reference route)
+18. Guard facing, vision, states and feedback are readable, and distinguishable without color. (M: TESTING.md §4, M2 checklist)
 
 ---
 
-## M3 — Equipment, nonlethal combat, doors, cameras, security escalation
+## M3 — Split into M3A, M3B and M3C (revised after M2 review)
 
-**Scope:** decoy, stun device, takedown, incapacitation/recovery, doors (open/close/locked), cameras, alert levels 0–2, security events, discovery of incapacitated guards, event log HUD.
+M3 is delivered as three independently testable sub-milestones, in order. Each closes with its own manual verification and commit.
+
+### M3A — Equipment, player abilities, incapacitation and recovery
+
+**Scope:** noise decoy, stun device, nonlethal takedown, charges and targeting, incapacitated guard state and recovery, equipment HUD. Developed and tested on the greybox map and on test fixtures.
 
 Acceptance criteria:
-1. Decoy: 2 charges, 1 AP, range 4; out-of-range/no-charge use rejected; guards investigate the decoy location.
-2. Stun: 1 charge, 2 AP, range 2, LOS required; target incapacitated for exactly 2 enemy phases.
-3. Takedown: 2 AP, adjacent unaware guard facing away only; incapacitated for exactly 3 enemy phases; invalid targets rejected.
-4. Incapacitated guards recover after their duration; discovery generates an event and can raise the alert level.
-5. Door interaction costs 1 AP; closed doors block movement and vision.
-6. Cameras detect via shared perception rules and emit security events.
-7. Alert level transitions follow the resolved D-08 rules (table-driven tests).
-8. **Solvability test:** an automated search finds a winning command sequence for the mission map without using stun or takedown.
-9. Event log shows all security events in order with text labels.
+1. Decoy: 2 charges, 1 AP, range 4; out-of-range, invalid-target and no-charge uses are rejected without cost; guards in hearing range investigate the decoy tile, not the player.
+2. Stun: 1 charge, 2 AP, range 2, line of sight required (same rule as D-04); target incapacitated for exactly 2 enemy phases.
+3. Takedown: 2 AP, orthogonally adjacent, unaware guard facing away (per D-06) only; incapacitated for exactly 3 enemy phases; every invalid target rejected without cost.
+4. Incapacitated guards take no actions, have no vision, still occupy their tile, and recover after their duration into the state defined by D-11.
+5. Equipment noise follows the resolved radii (D-32).
+6. Targeting works with keyboard and HUD controls (D-31); charges and costs are shown in the HUD with text.
+7. All M1 and M2 tests still pass; the undetected-route test still passes without equipment use.
+
+### M3B — Cameras, doors, facility alert levels and security events
+
+**Scope:** doors (open/close, locked per D-10), cameras (D-09), facility alert levels 0–2 (D-08), discovery of incapacitated guards, camera and alert reporting to guards (extends D-21), security event types, top-HUD alert indicator.
+
+Acceptance criteria:
+1. Door interaction costs 1 AP; closed doors block movement, vision and noise as resolved; guard pathfinding respects doors per D-10.
+2. Cameras use the shared perception rule and emit sighting events; they never capture.
+3. Alert-level transitions follow the resolved D-08 rules (table-driven tests), shown in the HUD with text plus icon.
+4. Discovering an incapacitated guard emits a security event and escalates the alert level as specified.
+5. Older information never overwrites newer, including camera reports.
+6. Solvability: an automated search finds a winning sequence without stun or takedown on every shipped map.
+7. All earlier tests still pass.
+
+### M3C — Level expansion, difficulty adjustment and preliminary balancing
+
+**Scope:** new handcrafted **20 × 16** mission map with guards, cameras, doors and terminal/extraction placement; difficulty and balance pass using M2 playtest feedback (difficulty, quiet-move cost, patrol readability); presentation scaling for the larger map. The **12 × 10 greybox stays as a test fixture**; its tests and reference route are kept.
+
+Acceptance criteria:
+1. The 20 × 16 map loads, validates, and fits the 1280 × 720 baseline per D-28 without clipping the HUD.
+2. Undetected-route search succeeds on the new map, and its reference route is stored as a regression test; the search also confirms no trivially short route exists (threshold per D-30).
+3. Balance changes are made only through configuration resources and recorded in the CHANGELOG with their reasons.
+4. The difficulty targets defined in D-30 are met and the results are recorded in PROGRESS.md.
+5. A playtest checklist is completed and its feedback recorded.
+6. All tests pass, including greybox-fixture tests.
 
 ---
 

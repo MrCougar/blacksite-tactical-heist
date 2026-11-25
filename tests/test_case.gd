@@ -4,6 +4,45 @@ extends RefCounted
 
 const Mission = preload("res://core/mission.gd")
 const MissionMap = preload("res://core/mission_map.gd")
+const ActionSystem = preload("res://core/action_system.gd")
+const Guard = preload("res://core/guard.gd")
+const Perception = preload("res://core/perception.gd")
+
+## Open 7 x 5 interior room for guard and noise scenarios.
+const ROOM: Array[String] = [
+	"#########",
+	"#S......#",
+	"#.......#",
+	"#.......#",
+	"#.......#",
+	"#T.....E#",
+	"#########",
+]
+
+const WALK := ActionSystem.MoveMode.WALK
+const QUIET := ActionSystem.MoveMode.QUIET
+
+
+## Level-style guard spec. An empty route makes a stationary guard.
+static func guard_spec(id: int, pos: Vector2i, facing: Vector2i, route: Array = []) -> Dictionary:
+	return {"id": id, "pos": pos, "facing": facing, "route": route}
+
+
+## ROOM with the spawn moved to `spawn` and the given guards.
+static func room_mission(spawn: Vector2i, guards: Array) -> Mission:
+	var rows := ROOM.duplicate()
+	rows[1] = "#.......#"
+	var row: String = rows[spawn.y]
+	rows[spawn.y] = row.substr(0, spawn.x) + "S" + row.substr(spawn.x + 1)
+	return Mission.new(rows, null, guards)
+
+
+func count_events(mission: Mission, kind: String) -> int:
+	var n := 0
+	for e in mission.state.events:
+		if e["kind"] == kind:
+			n += 1
+	return n
 
 var tree: SceneTree
 var failures: PackedStringArray = []

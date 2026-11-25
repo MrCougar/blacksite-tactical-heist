@@ -100,3 +100,52 @@ func test_victory_shown_and_input_locked() -> void:
 	assert_eq(m.state.player_pos, pos, "movement locked after victory")
 	main.queue_free()
 	await tree.process_frame
+
+
+func test_movement_mode_controls() -> void:
+	var main := _launch()
+	var m = main.mission
+	assert_true(main._mode_label.text.contains("WALK"), "walk mode by default")
+	_key(main, KEY_2)
+	assert_true(main._mode_label.text.contains("QUIET"), "2 selects quiet")
+	assert_true(main._mode_buttons[1].button_pressed, "quiet button shown as selected")
+	_key(main, KEY_D)
+	assert_eq(m.state.ap, 1, "quiet move via keyboard costs 2 AP")
+	main._on_end_turn_pressed()
+	_key(main, KEY_3)
+	assert_true(main._mode_label.text.contains("SPRINT 3 tiles"), "3 selects sprint (3 tiles)")
+	_key(main, KEY_3)
+	assert_true(main._mode_label.text.contains("SPRINT 2 tiles"), "pressing 3 again shortens the sprint")
+	_key(main, KEY_D)
+	assert_eq(m.state.player_pos, Vector2i(4, 1), "sprinted 2 tiles from (2,1)")
+	assert_eq(m.state.ap, 1, "sprint costs 2 AP")
+	_key(main, KEY_1)
+	assert_true(main._mode_label.text.contains("WALK"), "1 returns to walk")
+	main._on_restart_pressed()
+	_key(main, KEY_3)
+	assert_true(main._mode_label.text.contains("SPRINT 3 tiles"), "restart resets sprint length")
+	main.queue_free()
+	await tree.process_frame
+
+
+func test_guard_status_and_capture_presentation() -> void:
+	var main := _launch()
+	var m = main.mission
+	assert_true(main._guards_label.text.contains("G1  PATROL"), "guard states listed as text")
+	# Deterministic capture on the greybox: walk toward G1 until spotted, then wait.
+	var StealthTest := preload("res://tests/test_stealth_and_replay.gd")
+	var helper = StealthTest.new()
+	assert_true(helper.provoke_capture(m), "capture sequence")
+	assert_true(main._status_label.text.contains("CAPTURED"), "defeat banner shown")
+	assert_true(main._objective_label.text.contains("Failed"), "objective shows failure")
+	assert_true(main._log_label.text.contains("captured you"), "capture in event log")
+	var pos: Vector2i = m.state.player_pos
+	_key(main, KEY_UP)
+	_key(main, KEY_DOWN)
+	assert_eq(m.state.player_pos, pos, "movement locked after capture")
+	_key(main, KEY_R)
+	assert_true(not m.state.mission_failed, "R restarts after capture")
+	assert_eq(main._status_label.text, "", "banner cleared")
+	assert_true(main._guards_label.text.contains("G2  PATROL"), "guards reset")
+	main.queue_free()
+	await tree.process_frame

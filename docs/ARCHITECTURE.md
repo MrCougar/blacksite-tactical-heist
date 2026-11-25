@@ -1,6 +1,6 @@
 # Blacksite: Tactical Heist — Architecture
 
-Status: **Proposed**; M1 portion implemented (2026-11-25). Components are implemented in the milestone that needs them; no empty modules are created ahead of time. Gameplay rules live in [GDD.md](GDD.md); this document describes structure, responsibilities and data flow only.
+Status: **Proposed**; M1 and M2 portions implemented (2026-11-25). Components are implemented in the milestone that needs them; no empty modules are created ahead of time. Gameplay rules live in [GDD.md](GDD.md); this document describes structure, responsibilities and data flow only.
 
 ---
 
@@ -103,7 +103,7 @@ Gameplay never awaits the response; if none is ready at the application point, t
 ## 5. Configuration and balance
 
 - Balance values (AP, costs, ranges, FOV, durations, charges, noise radii, alert thresholds, commander cadence) live in a typed Godot `Resource` script (`core/game_rules.gd`) whose exported defaults are the configurable defaults. A `.tres` override is added when a balance pass needs one (M5).
-- Implemented in M1: `ap_per_turn`, `walk_cost`, `terminal_cost`.
+- Implemented: `ap_per_turn`, `walk_cost`, `terminal_cost` (M1); `quiet_cost`, `sprint_cost`, `sprint_max_tiles`, noise radii, `vision_range`, `vision_fov_degrees`, per-state guard movement, `search_budget`, `max_stalled_activations` (M2).
 - Core classes receive configuration by injection, so tests can use custom values.
 - Level definitions (layout, patrol routes, cameras, authorized security doors, terminal, extraction) are data, loadable headless.
 
@@ -126,26 +126,33 @@ blacksite/                 Godot project root = repository root
 └─ backend/                Python/Flask AI service (with .gdignore) — M4 (planned)
 ```
 
-### 6.1 As implemented in M1
+### 6.1 As implemented (M1–M2)
 
-| File | Role |
-|---|---|
-| `core/mission.gd` | Facade: owns map, rules, state and components; commands `move`, `interact_terminal`, `end_turn`, `run_enemy_phase`, `restart`; emits `changed`. |
-| `core/mission_map.gd` | Parses text layouts; validates exactly one spawn/terminal/extraction; walkability and adjacency. |
-| `core/mission_state.gd` | Mutable state (position, AP, turn, phase, files, complete) plus a `to_dict()` snapshot. |
-| `core/action_system.gd` | Validates, then applies, walk and terminal actions. Validation finishes before any mutation. |
-| `core/turn_manager.gd` | Phase gating, AP spending (clamped ≥ 0), end turn (discards AP), enemy phase → next player turn. |
-| `core/mission_rules.gd` | Terminal reach, objective acquisition, win evaluation. |
-| `core/action_result.gd` | `ok`, `code`, `message` for every command. |
-| `core/game_rules.gd` | Configurable defaults. |
-| `levels/greybox_facility.gd` | 12 × 10 layout data. |
-| `scenes/main.tscn`, `main.gd` | HUD layout, keyboard/button input, enemy-phase transition delay. |
-| `scenes/map_view.gd`, `palette.gd` | Placeholder grid drawing; GDD palette. |
+| File | Role | Since |
+|---|---|---|
+| `core/mission.gd` | Facade: owns map, rules, state and components; commands `move(dir, mode)`, `sprint`, `interact_terminal`, `end_turn`, `run_enemy_phase`, `restart`; `visible_tiles(guard)` for the overlay; emits `changed`. | M1 |
+| `core/mission_map.gd` | Parses text layouts; validates exactly one spawn/terminal/extraction; walkability and adjacency. | M1 |
+| `core/mission_state.gd` | Mutable state: player, AP, turn, phase, objective, win/fail, guards, event log, information sequence counter; `to_dict()` snapshot. | M1 |
+| `core/action_system.gd` | Validates, then applies, walk / quiet move / sprint / terminal. After each step: noise → perception → win check. | M1 |
+| `core/turn_manager.gd` | Phase gating, AP spending (clamped ≥ 0), end turn (discards AP), next player turn. | M1 |
+| `core/mission_rules.gd` | Terminal reach, objective acquisition, win and fail evaluation. | M1 |
+| `core/action_result.gd` | `ok`, `code`, `message` for every command. | M1 |
+| `core/game_rules.gd` | Configurable defaults (AP, costs, noise radii, vision, guard movement, search budget, stall limit). | M1 |
+| `core/guard.gd` | Guard data: position, facing, state, route progress, knowledge record, detection turn, sweep/stall counters. | M2 |
+| `core/guard_system.gd` | Guard AI (§3 *GuardAI* + *NoiseSystem*): spawn from level specs, perception updates, hearing, sighting reports, enemy-phase activation, capture check. | M2 |
+| `core/perception.gd` | Vision rule (§3 *Perception*): range, cone, symmetric supercover line of sight; `visible_tiles` for the overlay. | M2 |
+| `core/grid_nav.gd` | §3 *Pathfinder*: deterministic shortest paths (goal-aligned tie-break) and noise distances. | M2 |
+| `levels/greybox_facility.gd` | 12 × 10 layout data and guard specs. | M1 |
+| `scenes/main.tscn`, `main.gd` | HUD layout, keyboard/button input, movement modes, guard list, event feed, enemy-phase transition delay, win/defeat banners. | M1 |
+| `scenes/map_view.gd`, `palette.gd` | Placeholder grid, guards, vision overlays and targets; GDD palette. | M1 |
+| `tools/find_stealth_route.gd` | Developer tool: breadth-first search for an undetected winning route. | M2 |
 
-Conventions adopted in M1:
+Conventions:
 - Scripts reference each other through `preload` constants rather than `class_name`, so headless runs never depend on the editor's global class cache.
 - The enemy phase is two explicit steps (`end_turn` → `run_enemy_phase`). The presentation inserts a short visible delay between them. The core rejects player commands during that window, and a restart cancels a pending transition.
-- In M1, GridMap from §3 is `MissionMap`, and the `GameSession` role is split between `core/mission.gd` (simulation facade) and `scenes/main.gd` (presentation).
+- GridMap from §3 is `MissionMap`. The `GameSession` role is split between `core/mission.gd` (simulation facade) and `scenes/main.gd` (presentation).
+- **Information hiding (M2):** `GuardSystem` reads the player's true position in exactly two places: the vision check (which yields an *observed* position) and physical collision in `_step_toward` (the guard only turns toward the blocked tile). Movement planning, hearing and reports use guard knowledge only. A test verifies that guard decisions are identical for different hidden player positions.
+- Simulation events (noise heard, sightings, reports, lost sight, search end, abandon, capture) are appended to `MissionState.events`. The HUD renders them; the simulation never reads them back.
 
 `backend/` will contain a `.gdignore` so Godot does not import it, and its own `requirements.txt` and `.env.example` (never a real `.env`).
 

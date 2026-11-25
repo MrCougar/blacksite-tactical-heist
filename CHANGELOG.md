@@ -4,6 +4,25 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added — M2 traditional enemy AI
+- Guards (`core/guard.gd`, `core/guard_system.gd`): deterministic patrol, investigate, pursue and search states; activation in guard-ID order; look-around search budget; bounded fallback for unreachable or blocked destinations; capture with adjacency, visibility and reaction-opportunity rules; defeat.
+- Perception (`core/perception.gd`): Euclidean 5-tile range, 90° cone with inclusive boundary, symmetric supercover line of sight with solid corners. Shared by detection and the vision overlay.
+- Pathfinding and noise distance (`core/grid_nav.gd`): deterministic shortest paths with a goal-aligned tie-break; noise propagates by traversable distance and walls obstruct it.
+- Quiet movement (2 AP, silent) and sprint (2 AP, 1–3 tiles in one direction, validated before charging, stops on new detection).
+- Noise: walk 1, quiet 0, sprint 4, terminal 1; hearing reveals the disturbance location only.
+- Sighting reports broadcast to other guards, with recency ordering; no omniscient tracking.
+- Greybox level: two guards with patrol routes (layout unchanged).
+- Presentation: guard markers with facing wedge and state tags, state-patterned vision cones, search-target markers, movement-mode controls, guard status list, event-log feed for noise, sightings, reports, searches and capture, plus a defeat banner.
+- 41 new automated tests (72 total); `tools/find_stealth_route.gd` finds the undetected reference route in `tests/stealth_route.gd`.
+
+### Changed — M2
+- M2 review: the eight implementation decisions from the completion report approved; D-26 resolved; D-25 retained provisionally (potential exploit noted); playtest feedback recorded in PROGRESS.md.
+- ROADMAP: M3 split into M3A (equipment, abilities, incapacitation), M3B (cameras, doors, alert levels, security events) and M3C (20 × 16 map, difficulty, preliminary balancing); greybox retained as a test fixture. New decisions D-27 – D-32.
+- `GameRules` extended with movement, noise, vision, guard movement and search defaults.
+- `MissionState` tracks guards, the event log, the information sequence and mission failure; restart resets all of them.
+- Turn manager split so the mission facade resolves guards between end of turn and the next player turn.
+- Resolved D-02, D-03, D-04, D-05, D-14, D-21, D-23; added D-25 and D-26. GDD §3.1 and §4–§6 rewritten to match.
+
 ### Added — M1 core gameplay greybox
 - Simulation core (`core/`): mission map parsing and validation, mission state, action validation (walk, terminal), turn manager with a distinct enemy phase, mission rules (objective, extraction win, post-victory lock), restart, configurable `GameRules` defaults.
 - Handcrafted 12 × 10 greybox facility (`levels/greybox_facility.gd`).
@@ -16,6 +35,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 - Quiet movement and sprint moved from M1 to M2 (introduced with the noise system).
 - GDD: terminal is impassable; standing on extraction without files is allowed but does not win; no automatic end of turn.
 - Machine-specific Godot path removed from `CLAUDE.md` and `docs/PROGRESS.md`; `GODOT_BIN` is used instead. The M0 commit was amended (`2613962` → `6c7d9ab`) so the path never appears in history.
+- Repository history: M0 and M1 commit messages re-created without co-author attribution trailers (now `8434ce6`, `52ed6b0`); file contents and authorship unchanged.
 - M1 review: approved impassable terminal, extraction-without-files allowed without victory, explicit turn end. D-24 resolved: mouse-based movement deferred to M5.
 
 ### Added — M0

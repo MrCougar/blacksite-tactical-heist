@@ -1,12 +1,20 @@
 extends Control
 ## Draws the facility grid from authoritative mission state using placeholder shapes.
-## Every element carries a shape or text label in addition to color (GDD §10.4).
+## Every element carries a shape, pattern or text label in addition to color (GDD §10.4).
+## Vision overlays come from Mission.visible_tiles(), the same rule used for detection.
 
+const Guard = preload("res://core/guard.gd")
 const Mission = preload("res://core/mission.gd")
 const MissionMap = preload("res://core/mission_map.gd")
 const Palette = preload("res://scenes/palette.gd")
 
 const TILE_SIZE := 48
+const STATE_TAGS := {
+	Guard.State.PATROL: "PAT",
+	Guard.State.INVESTIGATE: "INV",
+	Guard.State.PURSUE: "PUR",
+	Guard.State.SEARCH: "SRCH",
+}
 
 var mission: Mission
 
@@ -17,6 +25,15 @@ func setup(p_mission: Mission) -> void:
 	queue_redraw()
 
 
+static func state_color(state: Guard.State) -> Color:
+	match state:
+		Guard.State.PURSUE:
+			return Palette.DANGER
+		Guard.State.INVESTIGATE, Guard.State.SEARCH:
+			return Palette.SUSPICION
+	return Palette.TEXT
+
+
 func _draw() -> void:
 	if mission == null:
 		return
@@ -25,17 +42,65 @@ func _draw() -> void:
 	for y in map.height:
 		for x in map.width:
 			var pos := Vector2i(x, y)
-			var rect := Rect2(Vector2(pos) * TILE_SIZE, Vector2(TILE_SIZE, TILE_SIZE))
-			match map.tile_at(pos):
-				MissionMap.Tile.WALL:
-					draw_rect(rect, Palette.WALL)
-					draw_rect(rect.grow(-3), Palette.WALL.darkened(0.25), false, 2.0)
-				_:
-					draw_rect(rect, Palette.FLOOR)
-					draw_rect(rect, Palette.BACKGROUND, false, 1.0)
+			var rect := _tile_rect(pos)
+			if map.tile_at(pos) == MissionMap.Tile.WALL:
+				draw_rect(rect, Palette.WALL)
+				draw_rect(rect.grow(-3), Palette.WALL.darkened(0.25), false, 2.0)
+			else:
+				draw_rect(rect, Palette.FLOOR)
+				draw_rect(rect, Palette.BACKGROUND, false, 1.0)
+	for g in mission.state.guards:
+		_draw_vision(g)
 	_draw_terminal(map, font)
 	_draw_extraction(map, font)
+	for g in mission.state.guards:
+		_draw_target(g, font)
+	for g in mission.state.guards:
+		_draw_guard(g, font)
 	_draw_player(font)
+
+
+## Tint plus a state-specific pattern: patrol = plain, investigate/search = dots, pursue = hatching.
+func _draw_vision(g: Guard) -> void:
+	var color := state_color(g.state)
+	for tile in mission.visible_tiles(g):
+		var rect := _tile_rect(tile)
+		draw_rect(rect.grow(-1), Color(color, 0.2 if g.state == Guard.State.PATROL else 0.24))
+		draw_rect(rect.grow(-2), Color(color, 0.35), false, 1.0)
+		match g.state:
+			Guard.State.PURSUE:
+				for i in 3:
+					var o := TILE_SIZE * (0.25 + 0.25 * i)
+					draw_line(rect.position + Vector2(o, 0), rect.position + Vector2(0, o), Color(color, 0.5), 1.5)
+			Guard.State.INVESTIGATE, Guard.State.SEARCH:
+				draw_circle(rect.get_center(), 2.5, Color(color, 0.6))
+
+
+## Investigation/search destination: dashed amber frame with "?".
+func _draw_target(g: Guard, font: Font) -> void:
+	if not g.has_target or g.state == Guard.State.PATROL or g.state == Guard.State.PURSUE:
+		return
+	var rect := _tile_rect(g.target).grow(-8)
+	var corners := PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)])
+	for i in 4:
+		draw_dashed_line(corners[i], corners[(i + 1) % 4], Palette.SUSPICION, 2.0, 4.0)
+	_draw_label(font, rect, "?", Palette.SUSPICION, 18)
+
+
+## Guard: square body with id, a facing wedge, and a state tag at the top of the tile.
+func _draw_guard(g: Guard, font: Font) -> void:
+	var rect := _tile_rect(g.pos)
+	var center := rect.get_center()
+	var color := state_color(g.state)
+	var body := Rect2(center - Vector2(13, 13), Vector2(26, 26))
+	draw_rect(body, Palette.BACKGROUND)
+	draw_rect(body, color, false, 2.5)
+	var f := Vector2(g.facing)
+	var side := Vector2(-f.y, f.x)
+	var tip := center + f * 22.0
+	draw_colored_polygon(PackedVector2Array([tip, center + f * 14.0 + side * 7.0, center + f * 14.0 - side * 7.0]), color)
+	_draw_label(font, body, str(g.id), color, 15)
+	_draw_label(font, Rect2(rect.position, Vector2(TILE_SIZE, 12)), STATE_TAGS[g.state], color, 9)
 
 
 func _draw_terminal(map: MissionMap, font: Font) -> void:
@@ -63,17 +128,19 @@ func _draw_extraction(map: MissionMap, font: Font) -> void:
 
 func _draw_player(font: Font) -> void:
 	var rect := _tile_rect(mission.state.player_pos)
-	draw_circle(rect.get_center(), TILE_SIZE * 0.34, Palette.PLAYER)
+	var color := Palette.DANGER if mission.state.mission_failed else Palette.PLAYER
+	draw_circle(rect.get_center(), TILE_SIZE * 0.34, color)
 	draw_arc(rect.get_center(), TILE_SIZE * 0.34, 0.0, TAU, 32, Palette.BACKGROUND, 2.0)
-	_draw_label(font, rect, "P", Palette.BACKGROUND)
+	_draw_label(font, rect, "X" if mission.state.mission_failed else "P", Palette.BACKGROUND)
 
 
 func _tile_rect(pos: Vector2i) -> Rect2:
 	return Rect2(Vector2(pos) * TILE_SIZE, Vector2(TILE_SIZE, TILE_SIZE))
 
 
-func _draw_label(font: Font, rect: Rect2, text: String, color: Color) -> void:
-	var font_size := 12 if text.length() > 2 else 18
+func _draw_label(font: Font, rect: Rect2, text: String, color: Color, font_size: int = -1) -> void:
+	if font_size < 0:
+		font_size = 12 if text.length() > 2 else 18
 	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 	var baseline := rect.get_center() + Vector2(-text_size.x / 2.0, font.get_ascent(font_size) / 2.0 - 1.0)
 	draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)

@@ -1,6 +1,6 @@
 # Blacksite: Tactical Heist — Game Design Document
 
-Status: **Authoritative gameplay specification.** Version 0.2 (M1, 2026-11-25).
+Status: **Authoritative gameplay specification.** Version 0.3.1 (M2 closed, 2026-11-25).
 
 Rules in this document take precedence over other docs. Any feature added, removed or changed must be reflected here in the same change. Items marked **[D-xx]** are unresolved decisions tracked in [PROGRESS.md](PROGRESS.md#unresolved-decisions); they must not be filled in with invented mechanics during implementation. Resolve them by updating this document first.
 
@@ -36,8 +36,8 @@ The player infiltrates a research facility, retrieves classified files from a te
 - **Objective:** retrieve the research files by interacting with the terminal (§5.2). The objective can be acquired only once.
 - **Win:** the player occupies the extraction tile while holding the files. Win is evaluated after every state change. Standing on the extraction tile without the files is allowed but does not complete the mission.
 - **After the mission ends,** all gameplay actions (move, interact, end turn) are rejected until restart.
-- **Loss:** the player is captured (§6.6, from M2). Other loss conditions (turn limit, etc.) are not specified. [D-12]
-- **Restart:** the player can restart the mission at any time, including after win/loss. Restart restores the exact initial state (position, AP, turn counter, objective).
+- **Loss:** the player is captured (§6.6). Other loss conditions (turn limit, etc.) are not specified. [D-12]
+- **Restart:** the player can restart the mission at any time, including after win/loss. Restart restores the exact initial state: player position, AP, turn counter, objective, every guard (position, facing, state, route progress, knowledge), event log and information counters.
 - Scoring/rating is not specified. [D-12]
 
 ---
@@ -50,8 +50,21 @@ The player infiltrates a research facility, retrieves classified files from a te
 - The **terminal tile is impassable**; it is used from an orthogonally adjacent tile. The extraction tile is walkable.
 - Movement is **four-directional** (no diagonal steps).
 - **Occupancy:** a tile holds at most one character (player or guard). Player and guard tiles can never overlap. Incapacitated guards still occupy their tile. [D-11]
-- Walls are impassable and block vision and are treated as blocking noise only if the noise model says so. [D-02]
+- Walls are impassable and block both vision (§6.3) and noise propagation (§6.5).
 - Closed doors block movement and vision. Open doors do neither.
+
+### 3.1 Greybox mission (M1–M2)
+
+Layout data: `levels/greybox_facility.gd`. The M1 layout is unchanged in M2; only guards were added.
+
+| Guard | Start | Facing | Patrol route (looping) |
+|---|---|---|---|
+| G1 | (6, 1) | Right | Clockwise loop around the terminal room: (10,1) → (10,3) → (6,3) → (6,1) |
+| G2 | (8, 6) | Left | Back and forth in the lower east corridor: (6,6) ↔ (10,6) |
+
+An undetected route exists (29 commands, 9 turns; `tests/stealth_route.gd`, found by `tools/find_stealth_route.gd`).
+
+**Planned (M3C):** the release mission moves to a new handcrafted **20 × 16** map (presentation scaling: D-28). The 12 × 10 greybox is retained as a test fixture with its tests and reference route.
 
 ---
 
@@ -60,7 +73,7 @@ The player infiltrates a research facility, retrieves classified files from a te
 The game alternates between a **player phase** and an **enemy phase**.
 
 1. **Player phase.** The player has **3 AP** and performs any sequence of legal actions. The phase ends only when the player chooses End Turn; there is no automatic end. At 0 AP the player can still end the turn but cannot take AP-consuming actions. **Unused AP is discarded when the turn ends and never carries over** (D-01).
-2. **Enemy phase.** A distinct phase in which all player actions are rejected. In M1 it contains no enemies and resolves immediately (the prototype shows it briefly). From M2: guards activate one at a time in a deterministic order [D-14]; cameras update; security events are processed; the security commander's latest validated directive, if any, is applied (§9).
+2. **Enemy phase.** A distinct phase in which all player actions are rejected. Guards activate one at a time in ascending guard-ID order (D-14); each activation begins with the capture check (§6.6). From M3: cameras update and security events are processed; from M4: the security commander's latest validated directive, if any, is applied (§9).
 3. Win/loss is evaluated after every state change that could affect it (each movement step, each guard activation).
 
 After the enemy phase, AP is replenished to the per-turn amount and the next player phase begins. A **turn counter** starts at 1 and increments by one at the start of each subsequent player phase.
@@ -71,26 +84,25 @@ After the enemy phase, AP is replenished to the per-turn amount and the next pla
 
 ### 5.1 Actions
 
-| Action | AP cost | Effect | Noise |
+| Action | AP cost | Effect | Noise radius (D-02) |
 |---|---|---|---|
-| Walk | 1 per tile | Move 1 tile orthogonally | Normal [D-02] |
-| Quiet move *(from M2)* | 2 per tile | Move 1 tile orthogonally | Reduced [D-02] |
-| Sprint *(from M2)* | 2 total | Move **1–3** tiles orthogonally in one action | Generates noise [D-02] |
-| Door interaction *(from M3)* | 1 | Open or close an adjacent door [D-10] | [D-02] |
-| Terminal interaction | 2 | Retrieve the research files (§5.2) | [D-02] |
-| Noise decoy | 1 | See §7.1 | Decoy noise at target |
-| Stun device | 2 | See §7.2 | [D-02] |
-| Nonlethal takedown | 2 | See §7.3 | [D-02] |
+| Walk | 1 per tile | Move 1 tile orthogonally | 1, after each step |
+| Quiet move | 2 per tile | Move 1 tile orthogonally | 0 (silent) |
+| Sprint | 2 total | Move **1–3** tiles in **one** orthogonal direction (D-23) | 4, after each step |
+| Door interaction *(from M3)* | 1 | Open or close an adjacent door [D-10] | M3 |
+| Terminal interaction | 2 | Retrieve the research files (§5.2) | 1, from the player's tile |
+| Noise decoy *(M3)* | 1 | See §7.1 | M3 |
+| Stun device *(M3)* | 2 | See §7.2 | M3 |
+| Nonlethal takedown *(M3)* | 2 | See §7.3 | M3 |
 | End turn | 0 | Ends the player phase voluntarily | None |
 
 Notes:
-- With 3 AP, quiet movement allows one quiet tile per turn (leaving 1 AP). This is an accepted consequence of the defaults, flagged for balance review in M5.
+- With 3 AP, quiet movement allows one quiet tile per turn (leaving 1 AP). M2 playtesting flagged this cost as a rebalancing candidate [D-27, M3C].
 - An action is only legal during the player phase, with enough AP, and when all its preconditions hold. Illegal actions are rejected without changing any state and never consume AP. AP can never become negative.
-- Movement targets must be inside the grid and walkable (floor or extraction). Walls, the terminal and out-of-bounds tiles are rejected.
+- Movement targets must be inside the grid, walkable (floor or extraction) and not occupied by a guard. Walls, the terminal, guards and out-of-bounds tiles are rejected.
+- **Sprint** (D-23): the player chooses a direction and a distance of 1–3 tiles. The entire path is validated (bounds, walls, guards) **before** AP is charged; an invalid path is rejected at no cost. Guards do not move during the player phase, so a validated path stays valid.
 - Each input produces at most one action; held-key repeats do not generate extra moves.
-- Input: keyboard movement (WASD/arrows) and HUD controls. Mouse-based movement is deferred to M5 (D-24).
-- Quiet movement and sprint are deferred to M2 because their only distinction from walking is noise, which arrives with the noise system.
-- A sprint path is chosen tile-by-tile; each tile must be a legal step.
+- Input: keyboard movement (WASD/arrows), movement-mode keys 1/2/3 (Walk/Quiet/Sprint; pressing 3 again cycles the sprint distance 3 → 2 → 1) and HUD controls. Mouse-based movement is deferred to M5 (D-24).
 
 ### 5.2 Terminal interaction
 
@@ -98,10 +110,17 @@ Resolved by D-22:
 - Requires the player to be **orthogonally adjacent** to the terminal (diagonal does not count) and to **explicitly initiate** the interaction (key or button; never automatic).
 - Costs **2 AP**. Fails without cost if not adjacent, AP is insufficient, or the files were already acquired.
 - Acquires the research files once. Repeated interaction has no effect and costs nothing.
+- Emits noise of radius 1 from the player's tile.
 
-### 5.3 Detection timing
+### 5.3 Step resolution and detection timing
 
-*(From M2.)* Detection checks run **after each individual movement step**, including every step of a sprint and every quiet step. If the player is detected mid-sprint, the sprint stops at that tile [proposed default; confirm with D-03] and the remaining AP of that action is still spent.
+After **each completed movement step** (walk, quiet move, every tile of a sprint), in order:
+1. the player's position updates;
+2. noise is emitted at the new tile, if the mode makes noise (§6.5);
+3. every guard's perception is re-evaluated (§6.3);
+4. win/loss is evaluated.
+
+If a guard **newly** detects the player during a sprint, the sprint stops on that tile and the sprint's AP is not refunded (D-03).
 
 ---
 
@@ -109,59 +128,76 @@ Resolved by D-22:
 
 ### 6.1 General rules
 
-- Guard behavior is **deterministic**: identical state and inputs always produce identical decisions.
-- Guards act **only on observed or reported information** — their own perception, camera reports, security events, alert level and commander directives. Guard logic must never read the player's true position unless the player is currently perceived by that guard.
-- How information is reported between guards/cameras: [D-21].
+- Guard behavior is **deterministic**: identical state and inputs always produce identical decisions. No randomness is used.
+- Guards act **only on observed or reported information**: their own vision, noise they hear, and sighting reports (§6.7). Later milestones add camera reports, alert level and commander directives. Guard movement planning never uses the player's hidden position.
+- Each guard holds a **knowledge record**: a destination tile (last observed position, heard disturbance, or reported location) with its turn and a global sequence number. Older information never overwrites newer information.
+- Level data configures each guard's ID, starting tile, facing and patrol route (waypoints visited in order, looping).
 
-### 6.2 States
+### 6.2 States and transitions (D-03, D-14)
 
-| State | Summary | Movement per enemy phase |
+| State | Meaning | Movement per activation |
 |---|---|---|
-| Patrol | Follows an assigned patrol route | 1 tile |
-| Investigate | Moves to a reported/heard location to check it | 1 or 2 tiles [D-14] |
-| Pursue | Chases a perceived or last-known player position | Up to 2 tiles (alert) |
-| Search | Searches around the last-known position after losing contact | 1 or 2 tiles [D-14] |
-| Incapacitated | Takes no action; recovers after a set number of enemy phases | 0 |
+| Patrol | Follows its patrol route | 1 tile |
+| Investigate | Travels to a heard or reported location, then looks around | 1 tile |
+| Pursue | Currently sees the player; chases the observed position | up to 2 tiles |
+| Search | Lost sight; travels to the last known position, then looks around | up to 2 tiles |
+| Incapacitated *(M3)* | Takes no action; recovers after a set number of enemy phases | 0 |
 
-"Alert movement" (up to 2 tiles) applies at least to Pursue. Whether Investigate and Search are alert states: [D-14].
+Transitions:
+- **Any → Pursue:** the guard sees the player (immediately; no suspicion stage). This is a *new detection* whenever the guard did not see the player at its previous perception check.
+- **Pursue → Search:** the guard no longer sees the player. The search target is the last observed position.
+- **Search/Investigate → Pursue:** sight reacquired. This is a new detection, so it grants a new reaction opportunity before capture. Retained provisionally [D-25]: repeated line-of-sight breaking is a known potential exploit to be balanced.
+- **Patrol/Search/Investigate → Investigate:** hears noise or receives a sighting report with newer information.
+- **Investigate/Search → Patrol:** after reaching the destination, the guard looks around for **3 activations** (Investigate uses the same budget, D-26) (rotating 90° clockwise each activation, `search_budget`). If the player is not seen, it resumes its patrol route.
+- **Unreachable destination (bounded fallback):** an Investigate/Search guard that makes no progress for **3 consecutive activations** (`max_stalled_activations`) abandons the destination and resumes patrol. A patrolling guard stalled for 3 activations skips to its next waypoint.
+- A destination occupied by another guard counts as reached once the guard is orthogonally adjacent to it.
+- Pursuing guards stop when orthogonally adjacent to the observed position and turn to face it.
+- Incapacitation transitions arrive in M3 [D-11].
 
-State transitions (triggers and exit conditions) are specified at the level below; exact thresholds belong to [D-03], [D-08] and [D-11]:
+### 6.3 Perception (D-04)
 
-- Patrol → Investigate: hears noise, receives a report, or receives an investigate directive.
-- Any non-incapacitated → Pursue: perceives the player (immediately or after a suspicion stage, [D-03]).
-- Pursue → Search: loses sight of the player and reaches the last-known position.
-- Investigate/Search → Patrol: finds nothing within the search budget. Budget: [D-08].
-- Any → Incapacitated: stunned or taken down.
-- Incapacitated → (recovered state): after the incapacitation duration elapses. [D-11]
+- Vision range: **5 tiles**, Euclidean distance between tile centres, inclusive.
+- Field of view: **90°** centred on the facing direction; the cone boundary (exactly 45°) is **included**.
+- Line of sight: a symmetric supercover line between tile centres. Any opaque tile it touches blocks sight; where the line passes exactly through a tile corner, **both** side tiles count, so solid corners block. Walls are opaque; the terminal is not. Closed doors become opaque in M3.
+- Actors (player, guards) do not block sight.
+- Facing: guards face their last movement direction; looking around and collisions (§6.4) rotate them.
+- Perception is re-evaluated after every player movement step and after every guard step or rotation.
+- The displayed vision overlay uses exactly the same calculation as detection.
 
-### 6.3 Perception
+### 6.4 Movement and pathfinding (D-14)
 
-- Vision range: **5 tiles** (default).
-- Field of view: **90°** centered on facing direction (default).
-- Walls and closed doors obstruct vision. Line-of-sight algorithm and edge handling: [D-04].
-- Facing: guards face their last movement direction unless a rule turns them.
-- Whether checks also run after each guard step during the enemy phase: proposed yes, confirm under [D-03].
+- Four-directional shortest paths over walkable tiles; walls, the terminal and map bounds are never entered.
+- Among equally short paths, each step prefers the direction pointing most directly at the destination, then the fixed order Up, Right, Down, Left. This keeps a pursuing guard facing its target.
+- Guards never share a tile with the player or another guard. If the next step is occupied by another guard, the guard re-plans once around guards; if no step is available, it waits this activation (counts toward the stall limit).
+- A guard planning only from its knowledge may step toward the player's actual tile without knowing it is occupied. This is a **physical collision**: the guard does not move and instead turns to face that tile (which re-evaluates perception).
+- A guard stops moving for the rest of its activation when its state changes.
 
-### 6.4 Movement
+### 6.5 Hearing (D-02)
 
-- Pathfinding is grid-based, four-directional, and respects walls, closed/locked doors [D-10] and occupancy.
-- Normal movement: 1 tile per enemy phase. Alert movement: up to 2 tiles per enemy phase.
-- Guards cannot enter the player's tile or another guard's tile.
+- Noise propagates by **shortest traversable grid distance**: walls and other non-walkable tiles obstruct it; actors do not.
+- A guard hears a noise if its tile is within the noise radius. Radius 0 produces no noise.
+- Default radii: walk 1, quiet move 0, sprint 4, terminal interaction 1. Equipment, door and decoy noise: M3.
+- Hearing reveals the **disturbance location only**, never the player's later position. A guard that currently sees the player ignores noise.
 
-### 6.5 Hearing
+### 6.6 Capture (D-05)
 
-Guards respond to noise from player actions and decoys. Noise radii, propagation (straight distance vs path distance; walls) and whether walking produces any noise: [D-02].
-
-### 6.6 Capture
-
-A guard captures the player only when **all** hold:
+A guard captures the player only when **all** hold at the **start of that guard's activation**:
 
 1. The guard is in **Pursue**.
-2. At the **start of that guard's activation**, the guard is **adjacent** to the player [D-05].
-3. The player is **visible** to that guard at that moment.
-4. The player has had **at least one player phase since that guard first detected the player** (a guard newly detecting the player cannot capture until the player has received another turn).
+2. The guard is **orthogonally adjacent** to the player.
+3. The player is **visible** to the guard (same perception rule).
+4. The player has had **at least one player phase since that guard's most recent new detection** (implemented as `detection_turn < current turn`).
 
-Capture ends the mission (loss).
+Moving adjacent to a guard never causes an immediate capture: capture is only checked at guard activation. Capture ends the mission (loss); all gameplay actions are rejected until restart.
+
+### 6.7 Information sharing (D-21)
+
+- Noise is **local**: only guards within the noise radius hear it.
+- A **new detection** broadcasts a sighting report (observed tile, turn number, sequence number) to every other active guard that does not currently see the player. Receivers investigate the reported tile.
+- Receiving a report is **not** a detection: it never sets Pursue, never enables capture, and the receiver does not track the player afterwards.
+- Continuous observation by the spotter updates only the spotter's own knowledge; it does not re-broadcast.
+- Older reports never overwrite newer knowledge.
+- Camera reporting is deferred to M3.
 
 ---
 
@@ -184,7 +220,7 @@ All equipment uses AP from the current player phase. Charges do not regenerate d
 ### 7.3 Nonlethal takedown
 
 - Cost: **2 AP**. No charges (unlimited uses).
-- Target: an **adjacent** [D-05], **unaware** guard **facing away** from the player [D-06].
+- Target: an **orthogonally adjacent** (as defined for capture, D-05), **unaware** guard **facing away** from the player [D-06].
 - Incapacitates the target for **3 enemy phases**.
 
 ### 7.4 Incapacitation and recovery
@@ -194,7 +230,7 @@ All equipment uses AP from the current player phase. Charges do not regenerate d
 
 ### 7.5 Nonlethal-free completion
 
-The mission must be completable without using the stun device or takedowns. This is a level-design invariant verified by automated tests (see [TESTING.md](TESTING.md)).
+The mission must be completable without using the stun device or takedowns. This is a level-design invariant verified by automated tests (see [TESTING.md](TESTING.md)). Since M2 a stronger property is tested: the greybox mission can be completed **without any detection** (reference route in `tests/stealth_route.gd`).
 
 ---
 

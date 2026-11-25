@@ -4,19 +4,29 @@ Last updated: 2026-11-25
 
 ## Current milestone
 
-**M1 — Core gameplay greybox: complete.** Automated tests pass; manual verification performed and M1 approved by the project owner (2026-11-25).
-Next: **M2**, not started. It is blocked on decisions D-02, D-03, D-04, D-05, D-14 and D-21.
+**M2 — Traditional enemy AI: complete.** Automated tests pass; manual gameplay verification performed and M2 approved by the project owner (2026-11-25).
+Next: **M3A** (equipment, abilities, incapacitation), not started. M3 is now split into M3A/M3B/M3C (ROADMAP). M3A is blocked on D-06, D-07, D-11, D-31, D-32.
+
+### M2 verification (2026-11-25)
+
+| Check | Type | Result |
+|---|---|---|
+| Headless suite (`tools/run_tests.ps1`) | Automated | **72 passed, 0 failed** (31 M1 tests unmodified + 41 new), no script errors, exit 0 |
+| Mutation checks (rule deliberately broken, then restored) | Automated | 3 of 4 mutations caught. The 4th is behavior-equivalent (see TESTING.md §2.1.2) |
+| Undetected route search (`tools/find_stealth_route.gd`) | Automated | Route found: 29 commands, 9 turns |
+| Windowed launch, Compatibility renderer; scripted screenshots of start, mid-mission and pursuit states | Semi-automated | HUD, guard markers, state tags, patrol/search/pursuit cone patterns and event log render correctly. Screenshots revealed a pursuit-pathing problem that was then fixed (see Design notes) |
+| Interactive play (TESTING.md §4, M2 checklist) | Manual | **Passed**, as reported by the project owner; playtest feedback recorded below |
 
 ### M1 verification (2026-11-25)
 
 | Check | Type | Result |
 |---|---|---|
-| Headless suite (`tools/run_tests.ps1`) | Automated | **31 passed, 0 failed**, no script errors, exit 0 |
+| Headless suite | Automated | 31 passed, 0 failed |
 | Runner self-check (deliberate assertion failure + runtime error) | Automated | Both reported as FAIL, exit 1 |
-| Windowed launch, Compatibility renderer (OpenGL 3.3, NVIDIA) | Semi-automated | Launched; 5 frames captured with `--write-movie`. Frame inspected: HUD layout, map, labels and palette render correctly. Exit 0 |
-| Interactive play (manual checklist in TESTING.md §4, M1) | Manual | **Passed**, as reported by the project owner |
+| Windowed launch | Semi-automated | Frame inspected; correct |
+| Interactive play (TESTING.md §4, M1) | Manual | **Passed**, as reported by the project owner |
 
-Acceptance criteria mapping is in [ROADMAP.md](ROADMAP.md#m1--grid-movement-ap-turns-objectives-extraction-restart) and [TESTING.md](TESTING.md#211-m1-suites).
+Acceptance criteria mapping is in [ROADMAP.md](ROADMAP.md) and [TESTING.md](TESTING.md).
 
 ---
 
@@ -27,29 +37,71 @@ Acceptance criteria mapping is in [ROADMAP.md](ROADMAP.md#m1--grid-movement-ap-t
 | Godot executable | Official 4.7.2 win64 console build in a user folder (machine-specific path deliberately not recorded). **Not on PATH**; referenced via `GODOT_BIN`. | File search |
 | Engine version | `4.7.2.stable.official.ed1daf0bf` | `--version` |
 | Project features | `config/features = ("4.7", "GL Compatibility")` | `project.godot` |
-| Renderer | `gl_compatibility` (desktop and mobile) | `project.godot` + runtime `ProjectSettings` probe |
-| Headless script execution | Works, exit 0 | `--headless --path . --script <probe>` |
-| Headless project run | M0: failed as expected (no main scene). M1: main scene `res://scenes/main.tscn` set and launches | `--headless --path . --quit`, test suite |
+| Renderer | `gl_compatibility` (desktop and mobile); OpenGL 3.3 at runtime | `project.godot`, runtime log |
+| Headless script execution | Works, exit 0 | test suite |
+| Main scene | `res://scenes/main.tscn` launches | test suite, windowed run |
 | Git | 2.56.0.windows.4; global `user.name` and `user.email` set | `git --version`, `git config` |
-| Git repository | Initialized at `blacksite/` on branch `main` (M1). One commit: M0 foundation `6c7d9ab` (amended from `2613962` to remove a machine-specific path; verified absent from the tree). No remote configured. | `git init`, `git log`, `git grep` |
+| Git repository | `blacksite/`, branch `main`, tracking `origin/main` (private GitHub repo `MrCougar/blacksite-tactical-heist`). Commits: `8434ce6` M0, `52ed6b0` M1. History rewritten twice, both before M2: the M0 commit was amended (`2613962` → `6c7d9ab`) to remove a machine-specific path, then M0 and M1 were re-created without co-author attribution trailers (`6c7d9ab` → `8434ce6`, `e77dbf6` → `52ed6b0`; identical trees and authorship) and pushed with `--force-with-lease`. Temporary recovery branch `backup/pre-attribution-rewrite` deleted after verification. No reflog expiry or gc. | `git log`, `git ls-remote` |
 | Python | 3.14.6, `venv` available; Flask and Gemini SDK **not installed** (expected until M4) | `pip show`, import probe |
 
 ### Project configuration notes
 
-- M1 changes to `project.godot`: `config/name = "Blacksite: Tactical Heist"` (D-20), `run/main_scene`, and window size 1280 × 720, resizable (D-19). Other values are as generated.
-- Godot 4.4+ creates `*.uid` files beside scripts when the editor first opens the project. They were not generated by the headless runs; the editor created them, and they are committed with M1 because they belong in version control.
-- `rendering_device/driver.windows = "d3d12"` applies only to Forward+/Mobile renderers; no effect under Compatibility. Harmless, left as generated.
-- `3d/physics_engine = "Jolt Physics"` is a 4.x default; unused by a 2D game. Left as generated.
-- Existing `.gitattributes` (`* text=auto eol=lf`) and `.editorconfig` (utf-8) kept.
-- `.gitignore` extended for local environment files, credentials, Python artifacts and build output.
+- M1 changes to `project.godot`: `config/name = "Blacksite: Tactical Heist"` (D-20), `run/main_scene`, and window size 1280 × 720, resizable (D-19). M2 made no project-setting changes.
+- Godot 4.4+ creates `*.uid` files beside scripts when the editor opens the project; headless runs do not. The M1 UID files are committed. The **new M2 scripts have no `.uid` files yet**; they will appear after the editor next opens the project and should be committed with M2.
+- `rendering_device/driver.windows = "d3d12"` and `3d/physics_engine = "Jolt Physics"` are generated defaults with no effect on this 2D Compatibility project.
+
+---
+
+## Design notes: M2 implementation interpretations
+
+These details were not fixed by the approved decisions. Each was resolved conservatively and recorded in the GDD. **M2 review (2026-11-25):** the eight decisions listed in the M2 completion report were approved; they correspond to items 1, 2, 4, 6, 7, 8, 9, 11 and 12 below (the report merged items 1 and 2). Item 3 is D-25 (retained provisionally). Items 5 (stop moving on state change) and 10 (bounded fallbacks) are implemented as described but were not listed separately in the report; flag them if they need review.
+
+1. **Investigate also uses the 3-activation look-around** on arrival, like Search, before returning to patrol (GDD §6.2).
+2. **Look-around** rotates the guard 90° clockwise once per activation, with no movement.
+3. **New detection** means the guard did not see the player at its previous perception check, so reacquiring sight after a loss is a new detection and grants a new reaction opportunity before capture (D-25).
+4. **Reports** are broadcast only on a new detection. Continuous observation updates only the spotter (GDD §6.7).
+5. A guard **stops moving for the rest of its activation** when its state changes.
+6. **Physical collision:** a guard whose planned step is the player's (unknown) tile turns to face it instead of moving. Planning never routes around the hidden player (GDD §6.4).
+7. **Pathfinding tie-break:** among equal shortest paths, prefer the step pointing most directly at the goal. This was added after screenshots showed a pursuing guard stepping sideways, losing sight of a stationary player, and dropping into Search (GDD §6.4; regression test added).
+8. The **terminal** blocks movement and noise propagation but **not** vision.
+9. Guards that currently see the player **ignore noise**.
+10. **Bounded fallbacks:** 3 activations without progress make an Investigate/Search guard abandon its destination; a patrolling guard instead skips to its next waypoint. A destination occupied by another guard counts as reached once adjacent.
+11. **Sprint distance UI:** pressing 3 while in Sprint mode cycles 3 → 2 → 1. Direction keys then sprint exactly that distance.
+12. Win is evaluated after every step. Reaching extraction with the files wins even if a guard spots the player on that same step, because capture only happens at guard activation.
+
+No approved decision was changed. The greybox layout is unchanged; only guards were added (GDD §3.1).
 
 ---
 
 ## Pending work
 
-- [ ] Create the private GitHub remote `blacksite-tactical-heist` and push (requires approval).
+- [x] Manual M2 play-through (TESTING.md §4, M2 checklist): passed.
+- [x] M2 commit `feat: implement M2 traditional enemy AI` (with editor-generated `.uid` files), pushed to `origin/main` (approved 2026-11-25).
+- [x] Private GitHub repo `blacksite-tactical-heist` created and M0 + M1 pushed (approved 2026-11-25). Future pushes still require approval.
 - [ ] Set `GODOT_BIN` persistently on each development machine (README).
-- [ ] Resolve M2-blocking decisions: D-02, D-03, D-04, D-05, D-14, D-21.
+- [x] D-25 retained provisionally; D-26 approved.
+- [ ] Resolve M3A-blocking decisions: D-06, D-07, D-11, D-31, D-32. Then M3B: D-08, D-09, D-10. Then M3C: D-27 – D-30.
+
+### M2 playtest feedback (project owner, 2026-11-25)
+
+| Observation | Follow-up |
+|---|---|
+| Difficulty feels slightly too easy. | M3C difficulty adjustment (D-30); reassess after equipment and security systems exist. |
+| Quiet movement at 2 AP per tile may need rebalancing. | D-27 (M3C). Until then the cost stays 2 AP. |
+| Guard behavior is generally fair, but patrol prediction could be improved. | D-29 (M3C): readability aids for patrol routes. |
+| The current 12 × 10 map feels too small. | M3C: new 20 × 16 map (D-28); the greybox stays as a test fixture. |
+| The HUD has enough information but needs substantial visual polish. | M5 visual/interface pass. |
+| Gameplay depth to be reassessed after tactical equipment and security systems. | Review at the end of M3B and again in M3C. |
+
+Potential exploit (D-25): repeatedly breaking line of sight grants a new reaction turn each time and can delay capture indefinitely. Retained provisionally; must be addressed or accepted in balancing (M3C/M5).
+
+### Known issues and limitations (carried forward from M2)
+
+- The `?` destination marker is drawn under the player when a guard's destination is the player's current tile. (M5 HUD polish)
+- The event log shows only the latest 6 lines; there is no scrollback. (M5 HUD polish)
+- After a search, a guard walks back to the patrol waypoint it was heading to, which can be a long walk. This is deterministic but may look indirect.
+- `tools/find_stealth_route.gd` takes about 45 s. It is a developer tool and is not part of the test suite.
+- The capture helper used by `test_main_scene.gd` lives in `test_stealth_and_replay.gd` and is reused by instantiating that test script.
 
 ---
 
@@ -60,29 +112,37 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | ID | Decision | Proposed default | Needed by |
 |---|---|---|---|
 | ~~D-01~~ | **Resolved (M1):** unused AP does not carry over between turns. | — | — |
-| D-02 | Noise model: radii per action (walk, quiet, sprint, door, terminal, equipment, decoy); does walking make noise; propagation metric; do walls attenuate? | Path-distance radius; walking makes small noise; quiet smaller | M2 (decoy M3) |
-| D-03 | Detection: instant pursue on sight vs suspicion stage; does a sprint stop when detected; checks after guard steps and camera updates? | Suspicion stage at range edge, instant at close range; sprint stops; check after every guard step | M2 |
-| D-04 | Line-of-sight algorithm and FOV edge/corner rules | Symmetric tile-center raycast; corners block | M2 |
-| D-05 | "Adjacent" for capture and takedown | Orthogonal (4-neighbour), consistent with movement | M2 |
-| D-06 | Takedown "facing away" and "unaware" definitions | Player outside guard FOV and on the tile behind; guard in Patrol or Investigate without having perceived the player | M3 |
-| D-07 | Decoy: distance metric, LOS requirement, valid tiles. Stun: may it target aware/pursuing guards? | Decoy: Manhattan ≤4, any visible floor tile; Stun: any guard state | M3 |
-| D-08 | Alert level triggers, thresholds, decay, per-level effects, search budgets | — (needs design) | M3 |
-| D-09 | Cameras: fixed vs sweeping, range/FOV, disable-able? | Fixed or scripted sweep, guard vision rules, not disable-able | M3 |
-| D-10 | Doors: do guards open/close doors? Locked-door rules; can the player unlock? | Guards open and pass; locked doors only via level setup or validated directive; player cannot unlock | M3 |
-| D-11 | Recovered-guard behavior; discovery rules for incapacitated guards; does an incapacitated guard block a tile? | Recovers into Search; discovery when seen by guard/camera; occupies tile | M3 |
+| ~~D-02~~ | **Resolved (M2):** shortest traversable distance, walls obstruct; radii walk 1, quiet 0, sprint 4, terminal 1; noise per completed step; hearing reveals location only. Equipment/door/decoy noise: M3. | — | — |
+| ~~D-03~~ | **Resolved (M2):** hearing → investigate; sight → pursue immediately; lost sight → search last known position; reacquire → pursue; 3-activation search budget; bounded fallback for unreachable destinations; detection after every player step and guard step/rotation; sprint stops on new detection without refund. | — | — |
+| ~~D-04~~ | **Resolved (M2):** range 5 (Euclidean), FOV 90° with boundaries included, symmetric tile-centre occlusion, solid corners block, the same calculation for detection and overlay. | — | — |
+| ~~D-05~~ | **Resolved (M2):** capture requires a pursuing guard, orthogonal adjacency at activation start, visibility, and a player phase since the newest detection; moving adjacent never captures immediately; capture ends and locks the mission. | — | — |
+| D-06 | Takedown "facing away" and "unaware" definitions | Player outside guard FOV and on the tile behind; guard in Patrol or Investigate without having perceived the player | M3A |
+| D-07 | Decoy: distance metric, LOS requirement, valid tiles. Stun: may it target aware/pursuing guards? | Decoy: Manhattan ≤4, any visible floor tile; Stun: any guard state | M3A |
+| D-08 | Alert level triggers, thresholds, decay, per-level effects | — (needs design) | M3B |
+| D-09 | Cameras: fixed vs sweeping, range/FOV, disable-able? | Fixed or scripted sweep, guard vision rules, not disable-able | M3B |
+| D-10 | Doors: do guards open/close doors? Locked-door rules; can the player unlock? | Guards open and pass; locked doors only via level setup or validated directive; player cannot unlock | M3B |
+| D-11 | Recovered-guard behavior; discovery rules for incapacitated guards; does an incapacitated guard block a tile? | Recovers into Search; discovery when seen by guard/camera; occupies tile | M3A (recovery), M3B (discovery) |
 | D-12 | Loss conditions beyond capture; mission scoring/rating | Capture only; no score | M5 |
 | D-13 | Replayability mechanism within a single mission | Seeded variants of patrol routes/camera timing, deterministic per seed | M5 (map data may need it earlier) |
-| D-14 | Guard activation order; which states use alert movement (2 tiles) | Fixed ID order; Pursue and Search alert, Investigate normal | M2 |
+| ~~D-14~~ | **Resolved (M2):** sequential activation in stable ID order; patrol 1, investigate 1, pursue up to 2, search up to 2 tiles; no overlapping actors; deterministic blocked-path handling with bounded retries. | — | — |
 | D-15 | Commander cadence and timing; directive parameter schema; reinforcement source (reassign vs spawn) | Request on alert change or ≥N new events, min interval 3 turns; reassign existing guards only | M4 |
 | D-16 | Backend deployment for release (local Flask process vs hosted service) and key custody | Release ships offline-only; backend optional for developers/advanced users | M4 |
 | D-17 | Gemini model and SDK version | Choose at M4 start from current models; structured JSON output | M4 |
 | ~~D-18~~ | **Resolved (M1):** lightweight, dependency-free Godot headless runner. | — | — |
 | ~~D-19~~ | **Resolved (M1):** 12 × 10 map, 48 px tiles, resizable 1280 × 720 baseline window. | — | — |
-| ~~D-20~~ | **Resolved (M1):** display name "Blacksite: Tactical Heist"; `blacksite/` is the repository root; GitHub repo `blacksite-tactical-heist`, private (not yet created). | — | — |
-| D-21 | Information sharing: how guards receive reports (radio range, alert-wide broadcast, cameras → guards) | Cameras and alert changes broadcast last-known position to all guards | M2 |
+| ~~D-20~~ | **Resolved (M1):** display name "Blacksite: Tactical Heist"; `blacksite/` is the repository root; GitHub repo `blacksite-tactical-heist`, private (created 2026-11-25). | — | — |
+| ~~D-21~~ | **Resolved (M2):** noise is local; confirmed sightings broadcast location and turn to active guards; a report is not detection and receivers investigate; no hidden coordinates in planning; older reports never overwrite newer. Cameras: M3. | — | — |
 | ~~D-22~~ | **Resolved (M1):** orthogonal adjacency, explicit initiation, 2 AP, single action, acquired once. Terminal tile is impassable. | — | — |
-| D-23 | Should quiet move/sprint (deferred from M1) be usable before guards exist, or only once noise has an effect? | Introduce together with noise in M2 | M2 |
+| ~~D-23~~ | **Resolved (M2):** walk 1 AP/1 tile; quiet 2 AP/1 tile; sprint 2 AP for up to 3 tiles in one direction; validated before charging; per-step collision, noise and detection; explicit mode controls. | — | — |
 | ~~D-24~~ | **Resolved (M1 review):** keyboard movement and HUD controls are sufficient for M1; mouse-based movement is deferred to M5. | — | — |
+| D-25 | **Provisionally retained (M2 review):** reacquiring sight grants a fresh reaction turn before capture. Recorded as a potential exploit (repeated line-of-sight breaking delays capture) requiring balancing. | Final decision in balancing | M3C / M5 |
+| ~~D-26~~ | **Resolved (M2 review):** Investigate uses the same 3-activation look-around budget as Search. | — | — |
+| D-27 | Quiet movement cost (currently 2 AP/tile; playtest: may need rebalancing) | Evaluate 1 AP + reduced radius vs. 2 AP; decide with M3C data | M3C |
+| D-28 | Presentation of the 20 × 16 map: at 48 px tiles the map is 960 × 768 and exceeds the 720 px baseline. Smaller tiles, scaling, or a scrolling camera? | Fit to the available map area by scaling the tile size (about 36 px) — no scrolling | M3C |
+| D-29 | Patrol predictability aids (playtest feedback) | Show the selected guard's route and next waypoint on hover/toggle | M3C (could slip to M5) |
+| D-30 | Measurable difficulty targets for preliminary balancing | Minimum undetected-route length in turns, number of distinct undetected routes, and capture rate in scripted playtests; values agreed before M3C | M3C |
+| D-31 | Equipment targeting input while mouse movement is deferred (D-24): keyboard tile cursor, cycle valid targets, or mouse targeting only for equipment? | Cycle through valid targets with Tab, confirm with Enter; mouse click as an optional extra | M3A |
+| D-32 | Equipment noise: decoy radius; do stun and takedown make noise? | Decoy radius 4 at the target tile; stun 1; takedown 0 | M3A |
 
 ### Approved in M1 review (2026-11-25)
 
@@ -92,7 +152,7 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | Entering extraction before acquiring the objective is permitted but does not trigger victory. | GDD §2 |
 | Turns end explicitly, never automatically. | GDD §4 |
 | Keyboard movement and HUD controls are sufficient for M1; mouse-based movement deferred to M5 (D-24). | GDD §5.1, ROADMAP M5 |
-| Quiet movement and sprint stay deferred until M2's noise system (timing detail remains D-23). | GDD §5.1, ROADMAP M2 |
+| Quiet movement and sprint deferred until M2's noise system (D-23). | GDD §5.1 |
 
 ---
 
@@ -100,5 +160,6 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 
 | Milestone | Status | Date |
 |---|---|---|
-| M0 | Complete; committed `6c7d9ab` (`chore: initialize Blacksite project and design documentation`) | 2026-11-25 |
-| M1 | Complete; manual verification passed; committed (`feat: implement M1 core gameplay greybox`) | 2026-11-25 |
+| M0 | Complete; committed `8434ce6` (`chore: initialize Blacksite project and design documentation`) | 2026-11-25 |
+| M1 | Complete; manual verification passed; committed `52ed6b0` (`feat: implement M1 core gameplay greybox`) | 2026-11-25 |
+| M2 | Complete; 72/72 automated tests; manual verification passed; committed and pushed (`feat: implement M2 traditional enemy AI`) | 2026-11-25 |

@@ -23,6 +23,13 @@ func check_player_phase() -> ActionResult:
 	return null
 
 
+## Returns null when the enemy phase may be resolved now, otherwise the rejection.
+func check_enemy_phase() -> ActionResult:
+	if _state.phase != MissionState.Phase.ENEMY:
+		return ActionResult.new(false, ActionResult.Code.NOT_ENEMY_PHASE, "Not in the enemy phase.")
+	return null
+
+
 ## Returns null when `cost` AP can be spent, otherwise the rejection.
 func check_ap(cost: int) -> ActionResult:
 	if _state.ap < cost:
@@ -45,10 +52,8 @@ func end_turn() -> ActionResult:
 	return ActionResult.new(true, ActionResult.Code.OK, "Turn ended. Enemy phase.")
 
 
-## Resolves the enemy phase (no enemies in M1) and starts the next player turn.
-func run_enemy_phase() -> ActionResult:
-	if _state.phase != MissionState.Phase.ENEMY:
-		return ActionResult.new(false, ActionResult.Code.NOT_ENEMY_PHASE, "Not in the enemy phase.")
+## Called after the enemy phase resolved without ending the mission.
+func begin_player_turn() -> ActionResult:
 	_state.turn += 1
 	_state.ap = _rules.ap_per_turn
 	_state.phase = MissionState.Phase.PLAYER
