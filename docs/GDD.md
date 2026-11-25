@@ -1,6 +1,6 @@
 # Blacksite: Tactical Heist — Game Design Document
 
-Status: **Authoritative gameplay specification.** Version 0.4 (M3A, 2026-11-25).
+Status: **Authoritative gameplay specification.** Version 0.5 (M3A.1, 2026-11-25).
 
 Rules in this document take precedence over other docs. Any feature added, removed or changed must be reflected here in the same change. Items marked **[D-xx]** are unresolved decisions tracked in [PROGRESS.md](PROGRESS.md#unresolved-decisions); they must not be filled in with invented mechanics during implementation. Resolve them by updating this document first.
 
@@ -72,7 +72,7 @@ An undetected route exists (29 commands, 9 turns; `tests/stealth_route.gd`, foun
 
 The game alternates between a **player phase** and an **enemy phase**.
 
-1. **Player phase.** The player has **3 AP** and performs any sequence of legal actions. The phase ends only when the player chooses End Turn; there is no automatic end. At 0 AP the player can still end the turn but cannot take AP-consuming actions. **Unused AP is discarded when the turn ends and never carries over** (D-01).
+1. **Player phase.** The player has **4 AP** (configurable; raised from 3 in M3A.1, D-33) and performs any sequence of legal actions. The phase ends only when the player chooses End Turn; there is no automatic end. At 0 AP the player can still end the turn but cannot take AP-consuming actions. **Unused AP is discarded when the turn ends and never carries over** (D-01).
 2. **Enemy phase.** A distinct phase in which all player actions are rejected. Guards activate one at a time in ascending guard-ID order (D-14); each activation begins with the capture check (§6.6). From M3: cameras update and security events are processed; from M4: the security commander's latest validated directive, if any, is applied (§9).
 3. Win/loss is evaluated after every state change that could affect it (each movement step, each guard activation).
 
@@ -97,7 +97,7 @@ After the enemy phase, AP is replenished to the per-turn amount and the next pla
 | End turn | 0 | Ends the player phase voluntarily | None |
 
 Notes:
-- With 3 AP, quiet movement allows one quiet tile per turn (leaving 1 AP). M2 playtesting flagged this cost as a rebalancing candidate [D-27, M3C].
+- Quiet movement costs 2 AP per tile, so a 4 AP turn allows two quiet tiles. Playtesting flagged the cost for re-evaluation [D-27, M3C]; it is unchanged.
 - An action is only legal during the player phase, with enough AP, and when all its preconditions hold. Illegal actions are rejected without changing any state and never consume AP. AP can never become negative.
 - Movement targets must be inside the grid, walkable (floor or extraction) and not occupied by a guard. Walls, the terminal, guards and out-of-bounds tiles are rejected.
 - **Sprint** (D-23): the player chooses a direction and a distance of 1–3 tiles. The entire path is validated (bounds, walls, guards) **before** AP is charged; an invalid path is rejected at no cost. Guards do not move during the player phase, so a validated path stays valid.
@@ -121,6 +121,31 @@ After **each completed movement step** (walk, quiet move, every tile of a sprint
 4. win/loss is evaluated.
 
 If a guard **newly** detects the player during a sprint, the sprint stops on that tile and the sprint's AP is not refunded (D-03).
+
+### 5.4 Movement rollback (M3A.1, D-34)
+
+During the player phase, the player may undo recent **safe** movements, most recent first.
+
+- **Eligible actions:** walk, quiet move, and sprint. A sprint is undone as one complete action.
+- **Effect:** undo restores the exact pre-action position and AP. A safe movement changed nothing else, so nothing else needs restoring.
+- **Safe** means the movement changed no authoritative state other than the player's position and AP. The engine compares snapshots of guard state and knowledge, security communications, mission state and inventory taken before and after the movement. Any difference makes the movement **irreversible**. Eligibility never depends on log text or visuals.
+- **Irreversible boundaries:** an irreversible action is committed and clears all earlier undo history; undo never crosses it. These include:
+  - a confirmed sighting;
+  - any update to a guard's knowledge of the player (including an ongoing pursuit tracking the new position);
+  - any guard noise response or behaviour change;
+  - any change to security communications;
+  - equipment use or inventory consumption;
+  - acquiring the objective;
+  - completing or failing the mission;
+  - ending the turn.
+- If an irreversible event happens during any step of a sprint, the **whole** sprint is committed.
+- Safe movements made **after** a boundary can still be undone, back to that boundary.
+- Undo is unavailable during equipment targeting, the enemy phase, and after victory or defeat. Restart clears all history.
+- Undo never creates AP beyond the turn's budget and never refunds equipment, objectives or guard consequences.
+- Walking back is a normal action that costs AP; it is not an undo.
+- **Hidden-information rule for future systems:** there is no fog of war yet. Any future system that can reveal previously hidden information (fog of war, camera feeds, intel pickups and similar) must treat a revealing movement as an irreversible boundary, through the irreversibility probe or explicit commit described in ARCHITECTURE.md §6.1.
+- Controls: **Ctrl+Z** or the *Undo Move* button. The HUD shows how many moves can be undone, or why earlier movement is locked.
+
 
 ---
 
@@ -209,7 +234,7 @@ All equipment uses AP from the current player phase. Charges do not regenerate d
 |---|---|---|---|---|---|
 | Noise decoy | 2 charges | 1 AP | Walkable, unoccupied tile at Manhattan distance 1–4, with clear line of sight | Noise event at the target tile | radius 5 at the target |
 | Stun device | 1 charge | 2 AP | Any active (not incapacitated) guard at Manhattan distance 1–2, with clear line of sight | Incapacitated for **2** enemy phases | radius 2 at the target |
-| Nonlethal takedown | unlimited | 2 AP | A guard whose **rear tile** (the tile opposite its facing) the player occupies, that is **patrolling** and **not currently aware** of the player | Incapacitated for **3** enemy phases | none (radius 0) |
+| Nonlethal takedown | unlimited | 2 AP | A guard in **Patrol, Investigate or Search** whose **rear tile** (the tile opposite its facing) the player occupies, with the player **outside its current vision cone** | Incapacitated for **3** enemy phases | none (radius 0) |
 
 ### 7.1 Noise decoy (D-07)
 
@@ -222,11 +247,14 @@ All equipment uses AP from the current player phase. Charges do not regenerate d
 - Works against every active guard state: Patrol, Investigate, Pursue and Search.
 - The target is incapacitated first, then the noise is emitted, so the target itself does not hear it. Other guards within 2 path tiles investigate the target tile. (Discovering the incapacitated guard there is M3B.)
 
-### 7.3 Nonlethal takedown (D-06)
+### 7.3 Nonlethal takedown (D-06, revised in M3A.1)
 
 - Requires orthogonal rear adjacency: the player stands on `guard tile − guard facing`. Side, front, diagonal or distant positions are rejected.
-- Eligible only against a guard in **Patrol** that does not currently see the player. Investigating, searching, pursuing or aware guards are rejected.
-- Silent: no noise event.
+- The player must be **outside the guard's current vision cone**, checked with the detection rule (§6.3) at the moment of the takedown, not a remembered flag.
+- Eligible guard states: **Patrol, Investigate, Search**. A guard is not rejected merely for being suspicious or for having seen the player earlier. **Pursue** and **Incapacitated** guards are ineligible.
+- Silent (no noise event), 2 AP, 3 enemy phases, unlimited uses. Invalid attempts cost nothing.
+- A takedown is an irreversible action for movement rollback (§5.4).
+- *History:* M3A allowed only unaware patrolling guards; M3A playtesting found opportunities too rare, so M3A.1 widened eligibility.
 
 ### 7.4 Incapacitation and recovery (D-11)
 

@@ -5,7 +5,7 @@ extends "res://tests/test_case.gd"
 func test_player_spawns_at_spawn_tile_with_full_ap() -> void:
 	var m := Mission.new()
 	assert_eq(m.state.player_pos, m.map.spawn, "player at spawn")
-	assert_eq(m.state.ap, 3, "starting AP")
+	assert_eq(m.state.ap, m.rules.ap_per_turn, "starting AP is the full budget")
 	assert_eq(m.state.turn, 1, "starting turn")
 
 
@@ -14,9 +14,9 @@ func test_valid_move_costs_exactly_one_ap() -> void:
 	var result := m.move(Vector2i.RIGHT)
 	assert_true(result.ok, "move right from spawn succeeds")
 	assert_eq(m.state.player_pos, Vector2i(2, 1), "position updated")
-	assert_eq(m.state.ap, 2, "AP reduced by 1")
+	assert_eq(m.state.ap, m.rules.ap_per_turn - 1, "AP reduced by 1")
 	m.move(Vector2i.DOWN)
-	assert_eq(m.state.ap, 1, "second move costs 1")
+	assert_eq(m.state.ap, m.rules.ap_per_turn - 2, "second move costs 1")
 
 
 func test_move_into_wall_rejected_without_cost() -> void:

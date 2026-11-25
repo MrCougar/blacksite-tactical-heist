@@ -5,7 +5,7 @@ const ActionResult = preload("res://core/action_result.gd")
 
 
 func test_quiet_move_costs_two_ap_and_rejects_without_cost() -> void:
-	var m := room_mission(Vector2i(1, 1), [])
+	var m := room_mission(Vector2i(1, 1), [], rules_with_ap(LEGACY_AP)) # leaves exactly 1 AP after one quiet move
 	assert_true(m.move(Vector2i.RIGHT, QUIET).ok, "quiet move accepted")
 	assert_eq(m.state.player_pos, Vector2i(2, 1), "moved one tile")
 	assert_eq(m.state.ap, 1, "2 AP spent")
@@ -19,11 +19,11 @@ func test_sprint_costs_flat_two_ap_for_one_to_three_tiles() -> void:
 		var m := room_mission(Vector2i(1, 1), [])
 		assert_true(m.sprint(Vector2i.RIGHT, tiles).ok, "sprint %d accepted" % tiles)
 		assert_eq(m.state.player_pos, Vector2i(1 + tiles, 1), "sprint %d distance" % tiles)
-		assert_eq(m.state.ap, 1, "sprint %d costs 2 AP" % tiles)
+		assert_eq(m.state.ap, m.rules.ap_per_turn - 2, "sprint %d costs 2 AP" % tiles)
 
 
 func test_invalid_sprints_rejected_without_cost() -> void:
-	var m := room_mission(Vector2i(1, 1), [guard_spec(1, Vector2i(3, 2), Vector2i.DOWN)])
+	var m := room_mission(Vector2i(1, 1), [guard_spec(1, Vector2i(3, 2), Vector2i.DOWN)], rules_with_ap(LEGACY_AP)) # two walks leave 1 AP
 	var before := m.state.to_dict()
 	assert_eq(m.sprint(Vector2i.RIGHT, 0).code, ActionResult.Code.INVALID_DISTANCE, "0 tiles rejected")
 	assert_eq(m.sprint(Vector2i.RIGHT, 4).code, ActionResult.Code.INVALID_DISTANCE, "4 tiles rejected")
@@ -56,7 +56,7 @@ func test_sprint_stops_on_new_detection_without_refund() -> void:
 	var result := m.sprint(Vector2i.RIGHT, 3)
 	assert_true(result.ok, "sprint accepted")
 	assert_eq(m.state.player_pos, Vector2i(3, 1), "sprint stopped at the step where detection occurred")
-	assert_eq(m.state.ap, 1, "full sprint cost charged, no refund")
+	assert_eq(m.state.ap, m.rules.ap_per_turn - 2, "full sprint cost charged, no refund")
 	assert_eq(g.state, Guard.State.PURSUE, "guard pursuing")
 	assert_eq(count_events(m, "spotted"), 1, "one detection event")
 	assert_true(result.message.contains("spotted"), "feedback mentions detection")

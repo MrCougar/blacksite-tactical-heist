@@ -22,10 +22,11 @@ const ROUTE: Array[String] = [
 const DIRS := {"U": Vector2i.UP, "D": Vector2i.DOWN, "L": Vector2i.LEFT, "R": Vector2i.RIGHT}
 
 
-## Applies `count` commands (all if -1). Returns the index of the first rejected command, or -1.
-static func play(mission: Mission, count: int = -1) -> int:
-	var n := ROUTE.size() if count < 0 else count
-	for i in n:
+## Applies commands [start, start + count) (to the end if count is -1).
+## Returns the index of the first rejected command, or -1.
+static func play(mission: Mission, count: int = -1, start: int = 0) -> int:
+	var stop := ROUTE.size() if count < 0 else start + count
+	for i in range(start, stop):
 		var command := ROUTE[i]
 		var ok := false
 		match command[0]:

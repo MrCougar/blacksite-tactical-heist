@@ -4,12 +4,13 @@ A single-player, turn-based tactical stealth game in 2D top-down view. Infiltrat
 
 - **Engine:** Godot 4.7 (Compatibility renderer), GDScript
 - **Platform:** Windows
+- **Turn budget:** 4 action points per turn.
 - **Optional AI:** Python/Flask backend using the Gemini API acts as a security commander. The game is fully playable offline with a deterministic fallback.
 - **Visual direction:** dark cyberpunk atmosphere, minimalist tactical visuals
 
 ## Status
 
-**Milestone M3A (tactical equipment): complete.** Next: M3B (cameras, doors, alert levels). The greybox prototype has grid movement with walk/quiet/sprint modes, action points and turns, two patrolling guards with vision cones, hearing, pursuit, search, sighting reports and capture, plus the terminal objective, extraction and restart. See [docs/PROGRESS.md](docs/PROGRESS.md) for verification details and open decisions.
+**Milestone M3A.1 (4 AP budget, movement undo, wider takedown eligibility): complete.** Next: M3B (cameras, doors, alert levels). The greybox prototype has grid movement with walk/quiet/sprint modes, action points and turns, two patrolling guards with vision cones, hearing, pursuit, search, sighting reports and capture, plus the terminal objective, extraction and restart. See [docs/PROGRESS.md](docs/PROGRESS.md) for verification details and open decisions.
 
 | Milestone | Scope |
 |---|---|
@@ -67,9 +68,10 @@ $env:GODOT_BIN = "C:\path\to\Godot_v4.7.2-stable_win64_console.exe"
 | WASD / arrow keys | Move in the selected mode |
 | 1 / 2 / 3 or mode buttons | Walk (1 AP/tile, noise 1) / Quiet (2 AP/tile, silent) / Sprint (2 AP for up to 3 tiles in a line, noise 4). Press 3 again to change the sprint length |
 | E or *Access Terminal* | Use the terminal from a directly adjacent tile, no diagonals (2 AP, noise 1) |
-| F / G / T or equipment buttons | Decoy (1 AP, 2 charges, range 4, noise 5 at the target) / Stun (2 AP, 1 charge, range 2, guard out 2 enemy phases) / Takedown (2 AP, from directly behind an unaware patrolling guard, out 3 phases, silent) |
+| F / G / T or equipment buttons | Decoy (1 AP, 2 charges, range 4, noise 5 at the target) / Stun (2 AP, 1 charge, range 2, guard out 2 enemy phases) / Takedown (2 AP, from directly behind a guard that is not pursuing you and cannot see you, out 3 phases, silent) |
 | While targeting | Tab / Shift+Tab, arrows or WASD cycle targets; click a highlighted tile to select; Enter confirms; Esc cancels (nothing spent) |
 | Enter or *End Turn* | End the turn; unused AP is lost |
+| Ctrl+Z or *Undo Move* | Undo the last safe movement this turn (walk, quiet move or whole sprint). Movement that alerted a guard, or anything before using equipment, the terminal or ending the turn, is locked in |
 | R or *Restart* | Restart the mission |
 
 Goal: reach the terminal (**TERM**), take the files, then reach extraction (**LOCK** changes to **EXIT**) without being captured. Guards (numbered squares, wedge = facing) see 5 tiles in a 90° cone. Their state shows as PAT / INV / PUR / SRCH, and their cones are plain, dotted or hatched. A guard that has spotted you can capture you if it starts its move next to you after you've had a turn to react.

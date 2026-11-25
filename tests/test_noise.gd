@@ -33,7 +33,7 @@ func test_quiet_movement_is_silent() -> void:
 	assert_true(m.move(Vector2i.RIGHT, QUIET).ok, "quiet move to (4,1), adjacent to the guard")
 	assert_eq(g.state, Guard.State.PATROL, "guard did not hear quiet movement")
 	assert_eq(count_events(m, "info"), 0, "no noise event")
-	assert_eq(m.state.ap, 1, "quiet move cost 2 AP")
+	assert_eq(m.state.ap, m.rules.ap_per_turn - 2, "quiet move cost 2 AP")
 
 
 func test_terminal_noise_radius_one() -> void:

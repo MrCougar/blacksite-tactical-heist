@@ -1,7 +1,8 @@
 # Runs the headless Godot test suite.
 # Requires GODOT_BIN to point at the Godot 4.7 console executable (see README).
-# Fails if the runner reports failures or if Godot prints any script error, since a GDScript
-# runtime error aborts a test function without raising in the runner.
+# Fails if the runner reports failures, if Godot prints any script error (a GDScript runtime
+# error aborts a test function without raising in the runner), or if objects or resources leak
+# at exit (for example a reference cycle).
 $ErrorActionPreference = 'Stop'
 
 if (-not $env:GODOT_BIN -or -not (Test-Path -LiteralPath $env:GODOT_BIN -PathType Leaf)) {
@@ -16,9 +17,9 @@ $output = & $env:GODOT_BIN --headless --path $projectRoot --script res://tests/r
 $exitCode = $LASTEXITCODE
 $output | ForEach-Object { Write-Host $_ }
 
-$scriptErrors = @($output | Where-Object { $_ -match 'SCRIPT ERROR|Parse Error|Failed to load script' })
+$scriptErrors = @($output | Where-Object { $_ -match 'SCRIPT ERROR|Parse Error|Failed to load script|instances were leaked|resources still in use' })
 if ($scriptErrors.Count -gt 0) {
-    Write-Host "`nDetected $($scriptErrors.Count) script error line(s); treating run as failed."
+    Write-Host "`nDetected $($scriptErrors.Count) script error or leak line(s); treating run as failed."
     if ($exitCode -eq 0) { $exitCode = 1 }
 }
 exit $exitCode

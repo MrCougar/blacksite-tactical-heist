@@ -4,6 +4,21 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added — M3A.1 four-AP budget and movement rollback
+- Turn-local movement undo (`core/movement_history.gd`) for walk, quiet move and sprint (whole action), restoring exact position and AP. Irreversible boundaries are detected from authoritative state (guard state and knowledge, security communications, mission state, inventory) and explicit commits (equipment, objective, end turn, restart). There is an extension point for future irreversible systems.
+- Undo Move button, Ctrl+Z, and an UNDO status line explaining availability or why movement is locked.
+- 30 new tests (133 total, including the takedown amendment); test wrapper now fails on leaked objects or resources at exit.
+
+### Changed — M3A.1
+- M3A.1 review: four-AP budget, movement rollback, revised takedown eligibility and six implementation decisions approved; quiet movement kept at 2 AP pending M3C (D-27).
+- Takedown eligibility widened (D-06 revised): Patrol, Investigate and Search guards from the rear tile with the player outside the vision cone; Pursue and Incapacitated remain ineligible; cost, duration, silence and unlimited uses unchanged.
+- Default AP per turn 3 → 4 (D-33); all individual costs and other balance values unchanged.
+- 26 existing tests adapted to the 4 AP default without weakening assertions (see TESTING.md §2.1.4).
+- Resolved D-33 and D-34.
+
+### Fixed — M3A.1
+- Reference cycle in the first rollback implementation that leaked every Mission object (found by the new leak check before completion).
+
 ### Added — M3A tactical equipment and player abilities
 - Noise decoy (2 charges, 1 AP, Manhattan range 4, line of sight, noise radius 5 at the target), stun device (1 charge, 2 AP, range 2, line of sight, any active guard, 2 enemy phases, noise radius 2), nonlethal takedown (2 AP, rear adjacency, unaware patrolling guard, 3 enemy phases, silent). All values configurable in `GameRules`.
 - Incapacitated guard state: no movement, vision, hearing, reports or capture; still blocks its tile; timers advance at the end of each enemy phase; recovery into Search of its own tile without hidden information.
@@ -12,6 +27,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 - 31 new automated tests (103 total).
 
 ### Changed — M3A
+- M3A review: approved; playtest feedback recorded (takedowns hard to find, 3 AP restrictive, need to reconsider movement, quiet movement to evaluate).
 - M3A review: the seven implementation decisions from the completion report approved; playtest feedback recorded in PROGRESS.md.
 - Resolved D-06, D-07, D-31, D-32 and the recovery part of D-11; recorded the two approved M2 clarifications (stop moving on state change; abandon unreachable targets after three activations).
 - Controls help text condensed so the bottom panel fits at 1280 × 720.

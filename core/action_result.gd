@@ -18,6 +18,7 @@ enum Code {
 	INVALID_TARGET,
 	NO_LINE_OF_SIGHT,
 	NOT_ELIGIBLE,
+	NOTHING_TO_UNDO,
 }
 
 var ok: bool

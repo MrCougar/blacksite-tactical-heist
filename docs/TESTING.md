@@ -59,6 +59,26 @@ Status: M1 runner and suites implemented (2026-11-25). Later sections remain pro
 
 **Mutation checks (M3A):** recovery ticking before activations (1 test failed), takedown ignoring awareness (1 failed), decoy without line of sight (1 failed), incapacitated guards still hearing/receiving reports (6 failed). Each was reverted; 103/103 pass.
 
+### 2.1.4 M3A.1 suites and test changes
+
+| File | Covers (ROADMAP M3A.1 criteria) |
+|---|---|
+| `test_undo.gd` | 1–19: budget and costs, configurable 3 AP, safe/sequential/quiet/sprint undo, backward walk vs undo, extraction without files, every irreversible boundary, post-boundary undo, turn end, invalid actions, AP bound, restart, victory/defeat, determinism |
+| `test_undo_ui.gd` | 18 and HUD: Ctrl+Z and button, plain Z ignored, status text, targeting, equipment lock reason, enemy phase, restart, defeat |
+| `test_equipment.gd` (amendment) | 21: takedown eligibility checked separately for Patrol, Investigate, Search (accepted) and Pursue, Incapacitated (rejected, no AP), earlier awareness, vision-cone requirement (360° cone) |
+| `test_undo.gd` (amendment) | 21: a takedown locks the preceding (silent) approach |
+
+**Existing tests modified for the 4 AP default: 26**, in three categories. No assertion was removed or weakened.
+1. **Cost arithmetic (14 tests).** Expected remaining AP was hard-coded as `3 − cost`. It is now `rules.ap_per_turn − cost`, which checks the same cost at any budget. Affected: `test_turns` (2), `test_movement` (2), `test_movement_modes` (2), `test_noise` (1), `test_equipment` (3), `test_main_scene` (3), `test_targeting_ui` (1).
+2. **AP-exhaustion setups (5 tests).** These scenarios drain AP to an exact remainder (0 or 1) with a fixed number of actions. They now run on an explicit 3 AP budget (`rules_with_ap(LEGACY_AP)`), keeping the scenario identical and providing configurable 3 AP coverage. The scene test drains any budget with a loop instead. Affected: `test_turns` (1), `test_movement_modes` (2), `test_equipment` (1), `test_targeting_ui` (1).
+3. **Greybox scenarios verified at 3 AP pacing (7 tests).** Scripted walks through the guarded greybox were timed against patrols at 3 AP; at 4 AP the same path meets the guards at different moments. The `test_mission_rules` helper and restart baseline now use an explicit 3 AP budget (6 tests). The scene victory test now follows the reference stealth route, whose turn boundaries are budget-independent, and still uses the E key for the terminal (1 test). The helper change also reaches `test_actions_rejected_after_victory`. Its code is unchanged and it passes under both budgets, so it is not counted.
+
+**Takedown amendment test change:** `test_takedown_rejects_aware_or_alert_guards` asserted the old rule (Investigate, Search and aware guards rejected). It was replaced by four tests that encode the revised D-06; the Pursue rejection it covered is kept.
+
+**Mutation checks (M3A.1):** every movement recorded regardless of probes (4 tests failed); undo restoring position but not AP (8 failed); equipment not committing a boundary (3 failed); end turn keeping history (1 failed); takedown without the vision-cone check (1 failed); takedown allowed on pursuing guards (1 failed). All were reverted; 133/133 pass.
+
+**Leak detection (added in M3A.1):** `tools/run_tests.ps1` now also fails on `ObjectDB instances were leaked` or `resources still in use` at exit. This was prompted by a reference cycle found during M3A.1 and fixed before completion. A deliberate leaking test confirmed the wrapper exits 1.
+
 Fixtures: `tests/test_case.gd` provides `ROOM`, `room_mission()`, `guard_spec()` and event counting. `tests/stealth_route.gd` holds the reference route; if the level or guard routes change, regenerate it with `"$GODOT_BIN" --headless --path . --script res://tools/find_stealth_route.gd` (about 45 s).
 
 **Mutation checks (M2):** to confirm the suite detects rule breakage, these deliberate code mutations were applied temporarily and reverted:
@@ -134,10 +154,23 @@ Checklists are kept per milestone and recorded in [PROGRESS.md](PROGRESS.md) wit
   4. While targeting, WASD/arrows never move the player, End Turn and Terminal are disabled, and Enter only confirms. **Esc** cancels and AP and charges are unchanged.
   5. A decoy costs 1 AP and 1 charge. Guards within 5 path tiles log `heard a noise` and walk to the decoy tile, not to you.
   6. **G** stun on a guard within 2 grid tiles with line of sight: 2 AP, the guard shows a crossed-out grey marker with "KO 2", its cone disappears, and nearby guards (within 2) investigate the spot.
-  7. **T** takedown works only from the tile directly behind a patrolling guard that has not seen you: 2 AP, silent, "KO 3". From the side or front, or against an alerted guard, it is refused with a reason.
+  7. **T** takedown works only from the tile directly behind the guard (M3A rule: patrolling and unaware; widened in M3A.1, see below): 2 AP, silent, "KO 3". From the side or front it is refused with a reason.
   8. Incapacitated guards never move, see or capture, and block your path. The KO count drops by one per enemy phase; after the last phase the guard turns to SRCH without heading toward you.
   9. Pressing equipment keys with no valid target or not enough AP shows a `[DENIED]` reason and spends nothing.
   10. Restart during targeting or after using equipment restores 2/2 decoys, 1/1 stun and all guards.
+- **M3A.1:** launch as before, then check:
+  1. The HUD shows `AP 4 / 4` at the start of every turn; costs on the buttons are unchanged.
+  2. Walk two tiles away from any guard, then press **Ctrl+Z** twice (or the *Undo Move* button): you step back tile by tile and AP returns to 4. The UNDO line counts the undoable moves.
+  3. A quiet move undoes back to +2 AP; a sprint undoes as one action back to its start.
+  4. Walk right behind a guard (it hears you): the log shows `(Locked in: G… reacted …)`, the button disables, and the UNDO line says why. Earlier moves this turn are locked too.
+  5. Step into a vision cone: `Locked in: G… spotted you`; undo is refused with that reason.
+  6. Use a decoy, then walk: only the walk after the decoy can be undone, and the decoy charge is not refunded.
+  7. Access the terminal: the movement before it cannot be undone.
+  8. Undo is disabled while targeting (F), during the enemy phase, and after victory or capture. **Z** alone does nothing.
+  9. End the turn, then try Ctrl+Z: nothing to undo. Restart clears the UNDO line.
+  10. Walking back by hand still costs AP; only undo refunds.
+  11. Takedown (amendment): from the tile directly behind a patrolling, investigating (e.g. after hearing a noise) or searching guard, **T** works: silent, 2 AP, "KO 3". It is refused with a reason against a pursuing guard or from any other tile, and spends nothing. After a takedown, the movement before it cannot be undone.
+  12. Tip for finding takedowns: make a noise (or throw a decoy) so a guard investigates, then quietly approach its back.
 - **M3:** equipment targeting previews; event log text; alert indicator includes text/icon.
 - **M4:** play with backend off, on, and killed mid-mission — no stalls or errors.
 - **M5:** accessibility pass (grayscale screenshot review), audio levels, full playtests.

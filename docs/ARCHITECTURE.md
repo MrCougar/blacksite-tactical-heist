@@ -138,6 +138,7 @@ blacksite/                 Godot project root = repository root
 | `core/mission_rules.gd` | Terminal reach, objective acquisition, win and fail evaluation. | M1 |
 | `core/action_result.gd` | `ok`, `code`, `message` for every command. | M1 |
 | `core/game_rules.gd` | Configurable defaults (AP, costs, noise radii, vision, guard movement, search budget, stall limit). | M1 |
+| `core/movement_history.gd` | Turn-local movement rollback (M3A.1): undo entries `{pos, ap, action}`, irreversibility probes, `commit(reason)` boundaries. Not a save-state system. | M3A.1 |
 | `core/guard.gd` | Guard data: position, facing, state (incl. Incapacitated), route progress, knowledge record, detection turn, sweep/stall counters, incapacitation timer. | M2 |
 | `core/guard_system.gd` | Guard AI (§3 *GuardAI* + *NoiseSystem*): spawn from level specs, perception updates, hearing, sighting reports, enemy-phase activation, capture check; incapacitation and end-of-phase recovery (M3A). | M2 |
 | `core/perception.gd` | Vision rule (§3 *Perception*): range, cone, symmetric supercover line of sight; `visible_tiles` for the overlay. | M2 |
@@ -153,6 +154,13 @@ Conventions:
 - GridMap from §3 is `MissionMap`. The `GameSession` role is split between `core/mission.gd` (simulation facade) and `scenes/main.gd` (presentation).
 - **Information hiding (M2):** `GuardSystem` reads the player's true position in exactly two places: the vision check (which yields an *observed* position) and physical collision in `_step_toward` (the guard only turns toward the blocked tile). Movement planning, hearing and reports use guard knowledge only. A test verifies that guard decisions are identical for different hidden player positions.
 - Simulation events (noise heard, sightings, reports, lost sight, search end, abandon, capture) are appended to `MissionState.events`. The HUD renders them; the simulation never reads them back.
+- **Movement rollback (M3A.1).** `Mission` wraps each walk, quiet move or sprint as follows:
+  1. capture probe snapshots;
+  2. execute the action through `ActionSystem` (unchanged);
+  3. on success, compare the snapshots. Equal snapshots record an undo entry; any difference commits a boundary.
+  Equipment, objective, end turn and restart commit or clear explicitly. `undo_move()` restores only position and AP, after validating the phase, AP bounds and tile occupancy.
+- **Irreversibility extension point.** Probes (`MovementHistory.register_probe(name, snapshot, describe)`) currently cover guards (full state and knowledge), the information sequence counter, mission flags/phase and inventory. Future cameras, doors, facility alerts, AI-commander directives and any hidden-information reveal must either register a probe over their authoritative state or call `commit(reason)` for explicit irreversible actions.
+- **No reference cycles in probes.** Probe lambdas are built in a static function and capture only `MissionState`, never the `Mission`. A cycle would leak every Mission, and the test wrapper now fails on leaked objects at exit.
 
 `backend/` will contain a `.gdignore` so Godot does not import it, and its own `requirements.txt` and `.env.example` (never a real `.env`).
 

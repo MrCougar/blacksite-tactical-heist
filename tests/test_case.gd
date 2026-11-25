@@ -7,6 +7,11 @@ const MissionMap = preload("res://core/mission_map.gd")
 const ActionSystem = preload("res://core/action_system.gd")
 const Guard = preload("res://core/guard.gd")
 const Perception = preload("res://core/perception.gd")
+const GameRules = preload("res://core/game_rules.gd")
+
+## Pre-M3A.1 default budget. Scenarios whose setup drains AP to an exact remainder, or whose
+## guard pacing was verified at 3 AP, run on this explicit configuration (configurable-budget coverage).
+const LEGACY_AP := 3
 
 ## Open 7 x 5 interior room for guard and noise scenarios.
 const ROOM: Array[String] = [
@@ -28,13 +33,20 @@ static func guard_spec(id: int, pos: Vector2i, facing: Vector2i, route: Array = 
 	return {"id": id, "pos": pos, "facing": facing, "route": route}
 
 
+## Default rules with a different AP budget.
+static func rules_with_ap(ap: int) -> GameRules:
+	var rules := GameRules.new()
+	rules.ap_per_turn = ap
+	return rules
+
+
 ## ROOM with the spawn moved to `spawn` and the given guards.
-static func room_mission(spawn: Vector2i, guards: Array) -> Mission:
+static func room_mission(spawn: Vector2i, guards: Array, rules: GameRules = null) -> Mission:
 	var rows := ROOM.duplicate()
 	rows[1] = "#.......#"
 	var row: String = rows[spawn.y]
 	rows[spawn.y] = row.substr(0, spawn.x) + "S" + row.substr(spawn.x + 1)
-	return Mission.new(rows, null, guards)
+	return Mission.new(rows, rules, guards)
 
 
 func count_events(mission: Mission, kind: String) -> int:

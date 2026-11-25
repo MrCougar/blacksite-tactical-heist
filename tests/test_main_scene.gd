@@ -27,7 +27,7 @@ func _key(main: Control, keycode: Key, echo := false) -> void:
 func _hud_matches_state(main: Control, context: String) -> void:
 	var s = main.mission.state
 	assert_eq(main._turn_label.text, "TURN  %d" % s.turn, context + ": turn label")
-	assert_true(main._ap_label.text.begins_with("AP  %d / 3" % s.ap), context + ": AP label '%s'" % main._ap_label.text)
+	assert_true(main._ap_label.text.begins_with("AP  %d / %d" % [s.ap, main.mission.rules.ap_per_turn]), context + ": AP label '%s'" % main._ap_label.text)
 	var files_text: String = "FILES  ACQUIRED" if s.files_acquired else "FILES  NOT ACQUIRED"
 	assert_eq(main._files_label.text, files_text, context + ": files label")
 
@@ -45,7 +45,7 @@ func test_main_scene_launches_and_hud_tracks_state() -> void:
 	_hud_matches_state(main, "after move")
 
 	_key(main, KEY_W) # wall above
-	assert_eq(main.mission.state.ap, 2, "wall bump costs nothing")
+	assert_eq(main.mission.state.ap, main.mission.rules.ap_per_turn - 1, "wall bump costs nothing")
 	assert_true(main._log_label.text.contains("[DENIED]"), "invalid action feedback shown")
 
 	_key(main, KEY_ENTER)
@@ -65,7 +65,7 @@ func test_echo_key_events_do_not_move() -> void:
 	_key(main, KEY_RIGHT, true)
 	_key(main, KEY_RIGHT, true)
 	assert_eq(main.mission.state.player_pos, Vector2i(2, 1), "held-key repeats ignored")
-	assert_eq(main.mission.state.ap, 2, "only one AP spent")
+	assert_eq(main.mission.state.ap, main.mission.rules.ap_per_turn - 1, "only one AP spent")
 	main.queue_free()
 	await tree.process_frame
 
@@ -87,12 +87,15 @@ func test_end_turn_button_disabled_outside_player_phase() -> void:
 func test_victory_shown_and_input_locked() -> void:
 	var main := _launch()
 	var m = main.mission
-	walk_to(m, terminal_access_tile(m))
-	cycle_turn(m)
+	# Reference route (same turn boundaries at any AP budget) up to the terminal command,
+	# then the terminal is accessed with the E key.
+	var StealthRoute := preload("res://tests/stealth_route.gd")
+	var terminal_index := StealthRoute.ROUTE.find("T")
+	assert_eq(StealthRoute.play(m, terminal_index), -1, "route to the terminal accepted")
 	_key(main, KEY_E)
 	assert_true(m.state.files_acquired, "E accesses terminal")
 	_hud_matches_state(main, "after terminal")
-	walk_to(m, m.map.extraction)
+	assert_eq(StealthRoute.play(m, -1, terminal_index + 1), -1, "rest of the route accepted")
 	assert_true(m.state.mission_complete, "mission complete")
 	assert_true(main._status_label.text.contains("MISSION COMPLETE"), "victory banner shown")
 	var pos: Vector2i = m.state.player_pos
@@ -110,7 +113,7 @@ func test_movement_mode_controls() -> void:
 	assert_true(main._mode_label.text.contains("QUIET"), "2 selects quiet")
 	assert_true(main._mode_buttons[1].button_pressed, "quiet button shown as selected")
 	_key(main, KEY_D)
-	assert_eq(m.state.ap, 1, "quiet move via keyboard costs 2 AP")
+	assert_eq(m.state.ap, m.rules.ap_per_turn - 2, "quiet move via keyboard costs 2 AP")
 	main._on_end_turn_pressed()
 	_key(main, KEY_3)
 	assert_true(main._mode_label.text.contains("SPRINT 3 tiles"), "3 selects sprint (3 tiles)")
@@ -118,7 +121,7 @@ func test_movement_mode_controls() -> void:
 	assert_true(main._mode_label.text.contains("SPRINT 2 tiles"), "pressing 3 again shortens the sprint")
 	_key(main, KEY_D)
 	assert_eq(m.state.player_pos, Vector2i(4, 1), "sprinted 2 tiles from (2,1)")
-	assert_eq(m.state.ap, 1, "sprint costs 2 AP")
+	assert_eq(m.state.ap, m.rules.ap_per_turn - 2, "sprint costs 2 AP")
 	_key(main, KEY_1)
 	assert_true(main._mode_label.text.contains("WALK"), "1 returns to walk")
 	main._on_restart_pressed()

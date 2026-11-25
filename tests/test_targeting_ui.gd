@@ -52,7 +52,7 @@ func test_targeting_blocks_movement_and_turn_end() -> void:
 	_key(main, KEY_D)
 	_key(main, KEY_S)
 	assert_eq(m.state.player_pos, pos, "movement keys cycle targets instead of moving")
-	assert_eq(m.state.ap, 3, "no AP spent")
+	assert_eq(m.state.ap, m.rules.ap_per_turn, "no AP spent")
 	assert_true(main._end_turn_button.disabled, "End Turn disabled while targeting")
 	main._on_end_turn_pressed()
 	_key(main, KEY_E)
@@ -61,7 +61,7 @@ func test_targeting_blocks_movement_and_turn_end() -> void:
 	_key(main, KEY_ENTER) # confirms the decoy, never ends the turn
 	assert_eq(m.state.phase, MissionState.Phase.PLAYER, "Enter confirmed the target, turn continues")
 	assert_eq(m.state.decoy_charges, 1, "decoy used")
-	assert_eq(m.state.ap, 2, "1 AP spent")
+	assert_eq(m.state.ap, m.rules.ap_per_turn - 1, "1 AP spent")
 	assert_eq(main._targeting, main.NOT_TARGETING, "targeting closed after use")
 	assert_true(not main._end_turn_button.disabled, "End Turn available again")
 	await _close(main)
@@ -114,9 +114,10 @@ func test_unavailable_equipment_is_rejected() -> void:
 	assert_true(main._log_label.text.contains("STUN: no valid target"), "reason shown")
 	_key(main, KEY_T)
 	assert_true(main._log_label.text.contains("TAKEDOWN: no valid target"), "takedown reason shown")
-	_key(main, KEY_D)
-	_key(main, KEY_A)
-	_key(main, KEY_D)
+	var step := 0
+	while m.state.ap > 0: # drain any budget by walking back and forth
+		_key(main, KEY_D if step % 2 == 0 else KEY_A)
+		step += 1
 	assert_eq(m.state.ap, 0, "AP spent by moving")
 	_key(main, KEY_F)
 	assert_eq(main._targeting, main.NOT_TARGETING, "no targeting without AP")

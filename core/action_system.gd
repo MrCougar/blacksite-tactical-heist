@@ -213,8 +213,9 @@ func _check_stun_target(target: Vector2i) -> ActionResult:
 	return null
 
 
-## Takedown (D-06): orthogonally adjacent, directly behind the guard (the tile opposite its facing),
-## and the guard is patrolling and not currently aware of the player.
+## Takedown (D-06, revised in M3A.1): the player stands directly behind the guard (the tile
+## opposite its facing) and outside its current vision cone; the guard is in Patrol, Investigate
+## or Search. Pursuing and incapacitated guards are ineligible. Earlier awareness does not matter.
 func _check_takedown_target(target: Vector2i) -> ActionResult:
 	var g := _guards.guard_at(target)
 	if g == null:
@@ -223,8 +224,11 @@ func _check_takedown_target(target: Vector2i) -> ActionResult:
 		return ActionResult.new(false, ActionResult.Code.INVALID_TARGET, "%s is already incapacitated." % g.label())
 	if _state.player_pos != g.pos - g.facing:
 		return ActionResult.new(false, ActionResult.Code.NOT_ELIGIBLE, "Takedown requires standing directly behind %s." % g.label())
-	if g.state != Guard.State.PATROL or g.sees_player:
-		return ActionResult.new(false, ActionResult.Code.NOT_ELIGIBLE, "%s is alert: only an unaware, patrolling guard can be taken down." % g.label())
+	if g.state == Guard.State.PURSUE:
+		return ActionResult.new(false, ActionResult.Code.NOT_ELIGIBLE, "%s is pursuing you and cannot be taken down." % g.label())
+	# Same vision rule as detection, evaluated now (not a cached flag).
+	if Perception.can_see(_map, g.pos, g.facing, _state.player_pos, _rules.vision_range, _rules.vision_fov_degrees):
+		return ActionResult.new(false, ActionResult.Code.NOT_ELIGIBLE, "%s can see you: stay outside its vision cone." % g.label())
 	return null
 
 

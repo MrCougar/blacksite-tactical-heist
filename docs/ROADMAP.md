@@ -1,6 +1,6 @@
 # Blacksite: Tactical Heist — Roadmap
 
-Status: M0, M1, M2 and M3A complete (2026-11-25). M3 is split into M3A, M3B and M3C. No fixed release deadline; priority is a complete, reliable game with steady progress.
+Status: M0, M1, M2, M3A and M3A.1 complete (2026-11-25). Next: M3B. M3 is split into M3A, M3A.1, M3B and M3C. No fixed release deadline; priority is a complete, reliable game with steady progress.
 
 Each milestone must be **independently testable**: its acceptance criteria are verified by automated headless tests where possible and by the manual checklists in [TESTING.md](TESTING.md). A milestone is not complete until its criteria pass, [PROGRESS.md](PROGRESS.md) and [CHANGELOG.md](../CHANGELOG.md) are updated, and any rule changes are in [GDD.md](GDD.md).
 
@@ -11,7 +11,7 @@ Decisions marked [D-xx] (see PROGRESS.md) listed under a milestone must be resol
 ## Dependency overview
 
 ```
-M0 ─► M1 ─► M2 ─► M3A ─► M3B ─► M3C ─► M4 ─► M5 ─► M6
+M0 ─► M1 ─► M2 ─► M3A ─► M3A.1 ─► M3B ─► M3C ─► M4 ─► M5 ─► M6
                                   └──────────────────►┘   (M5 art/audio can start after M3B rules stabilize)
 ```
 
@@ -20,7 +20,8 @@ M0 ─► M1 ─► M2 ─► M3A ─► M3B ─► M3C ─► M4 ─► M5 ─�
 | M1 | M0 | D-01, D-18, D-19, D-20, D-22 (all resolved) |
 | M2 | M1 | D-02, D-03, D-04, D-05, D-14, D-21, D-23 (all resolved) |
 | M3A | M2 | D-06, D-07, D-11 (recovery part), D-31, D-32 (all resolved) |
-| M3B | M3A | D-08, D-09, D-10, D-11 (discovery part) |
+| M3A.1 | M3A | D-33, D-34 (resolved) |
+| M3B | M3A.1 | D-08, D-09, D-10, D-11 (discovery part) |
 | M3C | M3B | D-27, D-28, D-29, D-30 |
 | M4 | M3C | D-15, D-16, D-17 |
 | M5 | M3C (rules), M4 (commander UI) | D-12, D-13, D-25 |
@@ -119,6 +120,35 @@ Acceptance criteria (A = automated test, M = manual check):
 16. Equipment remains optional for mission completion. (A: reference route uses none)
 17. Identical action sequences produce identical outcomes. (A: `test_incapacitation`)
 18. Targeting, equipment HUD and incapacitated guards are readable and usable by keyboard and mouse. (M: TESTING.md §4, M3A checklist)
+
+### M3A.1 — Four-AP budget and restricted movement rollback
+
+**Status:** complete (2026-11-25); manual verification passed.
+
+**Scope:** default AP 3 → 4 (configurable; all other costs and values unchanged); turn-local undo of safe walk/quiet/sprint movements, with irreversible boundaries determined from authoritative state; Undo Move button, Ctrl+Z and status text; an extension point for future irreversible systems. **Amendment:** takedown eligibility widened (D-06 revised). No other balance changes.
+
+Acceptance criteria (A = automated, M = manual). Tests in `test_undo.gd` / `test_undo_ui.gd` unless noted.
+1. Default starting and replenished AP is 4. (A)
+2. Individual action costs are unchanged. (A)
+3. Safe walking can be undone. (A)
+4. Multiple safe movements undo sequentially. (A)
+5. Quiet movement undo restores 2 AP. (A)
+6. Sprint undo restores the whole action and its 2 AP. (A)
+7. Detection-producing movement cannot be undone. (A)
+8. Noise-triggered guard responses cannot be undone. (A)
+9. Movement that updates an existing pursuit's player-location information cannot be undone. (A)
+10. Equipment use prevents undoing preceding movement. (A)
+11. Objective acquisition prevents undoing preceding movement. (A)
+12. Safe movement after a boundary remains reversible, back to the boundary only. (A)
+13. Ending the turn clears undo history. (A)
+14. Invalid actions create no undo entries. (A)
+15. Undo cannot exceed the AP budget. (A)
+16. Undo cannot duplicate inventory or erase committed security consequences. (A)
+17. Restart clears all rollback state. (A)
+18. Undo is unavailable during targeting, enemy phases, victory and defeat. (A)
+19. Identical action-and-undo sequences produce identical outcomes. (A)
+20. Existing gameplay remains functional. (A: full regression suite; M: TESTING.md §4, M3A.1 checklist)
+21. Takedown amendment: eligible against Patrol, Investigate and Search guards from the rear tile outside the vision cone; Pursue and Incapacitated rejected; earlier awareness irrelevant; invalid attempts cost nothing; cost, duration, silence and irreversibility unchanged. (A: `test_equipment`, `test_undo`)
 
 ### M3B — Cameras, doors, facility alert levels and security events
 

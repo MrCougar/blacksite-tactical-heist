@@ -4,8 +4,41 @@ Last updated: 2026-11-25
 
 ## Current milestone
 
-**M3A — Tactical equipment and player abilities: complete.** Automated tests pass; manual gameplay verification performed and M3A approved by the project owner (2026-11-25).
-Previous: M2 complete (`d5ba7f9`). Next: **M3B** (cameras, doors, alert levels, security events), blocked on D-08, D-09, D-10 and the discovery part of D-11.
+**M3A.1 — Four-AP budget and movement rollback: complete.** Automated tests pass; manual gameplay verification performed (positive feedback) and M3A.1 approved by the project owner (2026-11-25).
+Previous: M3A complete (`61c7313`). Next: **M3B** (cameras, doors, alert levels, security events), blocked on D-08, D-09, D-10 and the discovery part of D-11.
+
+### M3A.1 verification (2026-11-25)
+
+| Check | Type | Result |
+|---|---|---|
+| Headless suite (`tools/run_tests.ps1`, now including leak detection) | Automated | **133 passed, 0 failed** (103 earlier tests, 26 of them adapted to the 4 AP default and 1 replaced by the takedown amendment, + 30 new), no script errors, no leaks, exit 0 |
+| Mutation checks | Automated | 6 of 6 caught (4 rollback, 2 takedown amendment; see TESTING.md §2.1.4) |
+| Leak check self-test (deliberate reference cycle) | Automated | Wrapper failed the run, exit 1 |
+| Windowed launch; screenshots of undo available and locked by equipment | Semi-automated | AP 4/4, Undo Move button, UNDO status line and log render correctly; panel fits at 1280 × 720 |
+| Interactive play (TESTING.md §4, M3A.1 checklist) | Manual | **Passed**: positive feedback from the project owner |
+
+### M3A.1 design notes
+
+**M3A.1 review (2026-11-25):** approved the four-AP budget (D-33), the restricted movement rollback (D-34), the revised takedown eligibility (D-06), and the six additional implementation decisions listed in the completion report (items 1–5 and 8 below). Quiet movement stays at 2 AP pending M3C balancing (D-27).
+
+1. **Eligibility from authoritative snapshots:** the guards' full state and knowledge, the information sequence counter, mission flags/phase and inventory, compared before and after each movement. Any difference locks the movement. This is deliberately conservative: hearing the same noise twice also locks.
+2. The irreversible movement itself is committed (not undoable) along with everything before it.
+3. Undo restores position and AP only and writes no simulation event; the HUD logs it. It re-validates the phase, AP bounds and tile occupancy before applying.
+4. Stepping onto extraction without the files is reversible; with the files it completes the mission and is not.
+5. Only **Ctrl+Z** undoes; plain Z does nothing. The Undo Move button sits beside Restart.
+6. **Defect found and fixed during M3A.1:** the first rollback version created a reference cycle (Mission → history → probe lambdas → Mission) that leaked every Mission object. Probes are now built statically and capture only `MissionState`, and the test wrapper fails on leaks.
+7. The reference stealth route (found at 3 AP) remains valid at 4 AP because its turn boundaries are explicit. A shorter 4 AP route may exist; the route tool was not re-run.
+8. **Takedown amendment (D-06 revised):** eligibility = rear tile + player outside the guard's vision cone right now + guard in Patrol, Investigate or Search. The vision check calls the same `Perception.can_see` used for detection rather than the cached `sees_player` flag, so a stale flag can neither block nor allow a takedown. With the default 90° cone the rear tile is always outside it; the check matters for configured wider cones.
+
+### Movement rollback limitations
+
+- Only movement can be undone. Equipment, terminal and end turn never can, by design.
+- No redo.
+- Future hidden-information systems must register an irreversibility probe or commit explicitly (GDD §5.4, ARCHITECTURE §6.1). This is the documented information-revelation restriction.
+
+### M3A closure
+
+**M3A — Tactical equipment and player abilities: complete** (committed `61c7313`). Automated tests passed (103); manual gameplay verification performed and M3A approved by the project owner (2026-11-25).
 
 ### M3A verification (2026-11-25)
 
@@ -33,9 +66,9 @@ Where the approved decisions were silent, these choices were made and recorded i
 | Observation | Follow-up |
 |---|---|
 | Equipment, inventory consumption, targeting restrictions and incapacitation work correctly. | None |
-| Takedown opportunities were difficult to find during manual play. | M3C level design and balance (D-30); takedown eligibility unchanged |
-| 3 AP per turn feels restrictive. | M3A.1: default raised to 4 AP |
-| Players need to reconsider safe movement before ending the turn. | M3A.1: restricted movement rollback (undo) |
+| Takedown opportunities were difficult to find during manual play. | M3A.1 amendment: D-06 widened to Patrol/Investigate/Search guards; M3C level design may add more opportunities |
+| 3 AP per turn feels restrictive. | M3A.1: default raised to 4 AP (D-33) |
+| Players need to reconsider safe movement before ending the turn. | M3A.1: restricted movement rollback (D-34) |
 | Quiet movement needs further evaluation. | D-27 stays open (M3C); cost unchanged at 2 AP |
 
 ### M2 closure clarifications (approved 2026-11-25)
@@ -116,7 +149,8 @@ No approved decision was changed. The greybox layout is unchanged; only guards w
 - [x] Private GitHub repo `blacksite-tactical-heist` created and M0 + M1 pushed (approved 2026-11-25). Future pushes still require approval.
 - [ ] Set `GODOT_BIN` persistently on each development machine (README).
 - [x] D-25 retained provisionally; D-26 approved.
-- [x] Manual M3A play-through passed; M3A committed and pushed (`feat: implement M3A tactical equipment and abilities`).
+- [x] Manual M3A play-through passed; M3A committed `61c7313` and pushed.
+- [x] Manual M3A.1 play-through passed; M3A.1 committed and pushed (`feat: implement M3A.1 four-AP budget and movement rollback`).
 - [ ] Resolve M3B-blocking decisions: D-08, D-09, D-10, D-11 (discovery). Then M3C: D-27 – D-30.
 
 ### M2 playtest feedback (project owner, 2026-11-25)
@@ -159,7 +193,7 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | ~~D-03~~ | **Resolved (M2):** hearing → investigate; sight → pursue immediately; lost sight → search last known position; reacquire → pursue; 3-activation search budget; bounded fallback for unreachable destinations; detection after every player step and guard step/rotation; sprint stops on new detection without refund. | — | — |
 | ~~D-04~~ | **Resolved (M2):** range 5 (Euclidean), FOV 90° with boundaries included, symmetric tile-centre occlusion, solid corners block, the same calculation for detection and overlay. | — | — |
 | ~~D-05~~ | **Resolved (M2):** capture requires a pursuing guard, orthogonal adjacency at activation start, visibility, and a player phase since the newest detection; moving adjacent never captures immediately; capture ends and locks the mission. | — | — |
-| ~~D-06~~ | **Resolved (M3A):** takedown 2 AP, 3 enemy phases, unlimited; orthogonal rear adjacency (tile opposite facing); only a patrolling guard not currently aware of the player; silent; invalid attempts cost nothing. | — | — |
+| ~~D-06~~ | **Resolved (M3A), revised (M3A.1):** takedown 2 AP, 3 enemy phases, unlimited, silent; orthogonal rear adjacency (tile opposite facing) with the player outside the guard's current vision cone; eligible against Patrol, Investigate and Search guards (earlier awareness or suspicion does not matter); Pursue and Incapacitated guards ineligible; invalid attempts cost nothing; irreversible for movement rollback. *(M3A version: only unaware patrolling guards.)* | — | — |
 | ~~D-07~~ | **Resolved (M3A):** decoy 2 charges, 1 AP, Manhattan 4, line of sight to a valid unoccupied floor tile, noise radius 5 at the target; stun 1 charge, 2 AP, Manhattan 2, line of sight, any active guard state, 2 enemy phases, noise radius 2 at the target; equipment noise is never a sighting. | — | — |
 | D-08 | Alert level triggers, thresholds, decay, per-level effects | — (needs design) | M3B |
 | D-09 | Cameras: fixed vs sweeping, range/FOV, disable-able? | Fixed or scripted sweep, guard vision rules, not disable-able | M3B |
@@ -180,12 +214,14 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | ~~D-24~~ | **Resolved (M1 review):** keyboard movement and HUD controls are sufficient for M1; mouse-based movement is deferred to M5. | — | — |
 | D-25 | **Provisionally retained (M2 review):** reacquiring sight grants a fresh reaction turn before capture. Recorded as a potential exploit (repeated line-of-sight breaking delays capture) requiring balancing. | Final decision in balancing | M3C / M5 |
 | ~~D-26~~ | **Resolved (M2 review):** Investigate uses the same 3-activation look-around budget as Search. | — | — |
-| D-27 | Quiet movement cost (currently 2 AP/tile; playtest: may need rebalancing) | Evaluate 1 AP + reduced radius vs. 2 AP; decide with M3C data | M3C |
+| D-27 | Quiet movement cost (currently 2 AP/tile; playtest: may need rebalancing; kept at 2 AP in the M3A.1 review pending M3C balancing) | Evaluate 1 AP + reduced radius vs. 2 AP; decide with M3C data | M3C |
 | D-28 | Presentation of the 20 × 16 map: at 48 px tiles the map is 960 × 768 and exceeds the 720 px baseline. Smaller tiles, scaling, or a scrolling camera? | Fit to the available map area by scaling the tile size (about 36 px) — no scrolling | M3C |
 | D-29 | Patrol predictability aids (playtest feedback) | Show the selected guard's route and next waypoint on hover/toggle | M3C (could slip to M5) |
 | D-30 | Measurable difficulty targets for preliminary balancing | Minimum undetected-route length in turns, number of distinct undetected routes, and capture rate in scripted playtests; values agreed before M3C | M3C |
 | ~~D-31~~ | **Resolved (M3A):** dedicated targeting mode; HUD buttons and keyboard shortcuts; valid targets highlighted; keyboard cycling and mouse selection; Enter confirms, Esc cancels at no cost; movement and turn end blocked while targeting; costs, inventory and restrictions shown. Mouse movement still deferred to M5. | — | — |
 | ~~D-32~~ | **Resolved (M3A):** decoy radius 5 and stun radius 2, both emitted at the target tile; takedown radius 0. All configurable. | — | — |
+| ~~D-33~~ | **Resolved (M3A.1):** default AP per turn raised from 3 to 4 (configurable); every individual action cost, guard movement, detection range, inventory and duration unchanged. | — | — |
+| ~~D-34~~ | **Resolved (M3A.1):** turn-local undo of safe walk/quiet/sprint movements in reverse order; irreversible boundaries (sighting, guard knowledge or noise response, security communications, information reveal, equipment, objective, mission end, end turn) commit and clear history; a sprint is committed whole; Ctrl+Z and HUD button; unavailable while targeting, in the enemy phase and after the mission ends. | — | — |
 
 ### Approved in M1 review (2026-11-25)
 
@@ -206,4 +242,5 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | M0 | Complete; committed `8434ce6` (`chore: initialize Blacksite project and design documentation`) | 2026-11-25 |
 | M1 | Complete; manual verification passed; committed `52ed6b0` (`feat: implement M1 core gameplay greybox`) | 2026-11-25 |
 | M2 | Complete; 72/72 automated tests; manual verification passed; committed `d5ba7f9` and pushed (`feat: implement M2 traditional enemy AI`) | 2026-11-25 |
-| M3A | Complete; 103/103 automated tests; manual verification passed; committed and pushed (`feat: implement M3A tactical equipment and abilities`) | 2026-11-25 |
+| M3A | Complete; 103/103 automated tests; manual verification passed; committed `61c7313` and pushed (`feat: implement M3A tactical equipment and abilities`) | 2026-11-25 |
+| M3A.1 | Complete (incl. takedown amendment); 133/133 automated tests; manual verification passed; committed and pushed (`feat: implement M3A.1 four-AP budget and movement rollback`) | 2026-11-25 |

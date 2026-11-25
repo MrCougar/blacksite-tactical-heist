@@ -38,7 +38,7 @@ const NOT_TARGETING := -1
 const QUIET_RESULTS := ["Moved.", "Moved quietly."]
 const HELP_TEXT := "CONTROLS
 Move: WASD / arrows    Mode: 1 Walk   2 Quiet   3 Sprint (3 again: length)
-E terminal    Enter end turn    R restart
+E terminal    Enter end turn    Ctrl+Z undo safe move    R restart
 Gear: F decoy   G stun   T takedown  -  Tab/arrows/click, Enter, Esc
 LEGEND  P you   1/2 guards (wedge = facing)   PAT INV PUR SRCH KO
 Cones: plain patrol, dots suspicious, hatched pursuing   ? search target"
@@ -62,6 +62,8 @@ var _guards_label: Label
 var _terminal_button: Button
 var _end_turn_button: Button
 var _restart_button: Button
+var _undo_button: Button
+var _undo_label: Label
 var _log_label: Label
 var _log: PackedStringArray = []
 var _events_shown: int = 0
@@ -95,7 +97,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_targeting_input(code, key.shift_pressed)
 		get_viewport().set_input_as_handled()
 		return
-	if EQUIPMENT_KEYS.has(code):
+	if code == KEY_Z and key.ctrl_pressed:
+		_on_undo_pressed()
+	elif EQUIPMENT_KEYS.has(code):
 		_begin_targeting(EQUIPMENT_KEYS[code])
 	elif MOVE_KEYS.has(code):
 		_move(MOVE_KEYS[code])
@@ -229,7 +233,7 @@ func _restriction(item: int) -> String:
 			return "Range 1-%d (grid), line of sight, empty floor. Noise radius %d at the target." % [r.decoy_range, r.decoy_noise]
 		ActionSystem.Equipment.STUN:
 			return "Range 1-%d (grid), line of sight, any active guard. Out %d enemy phases; noise radius %d." % [r.stun_range, r.stun_duration, r.stun_noise]
-	return "Stand directly behind an unaware, patrolling guard. Out %d enemy phases; silent." % r.takedown_duration
+	return "Stand directly behind a guard that is not pursuing you, outside its view. Out %d enemy phases; silent." % r.takedown_duration
 
 
 func _on_end_turn_pressed() -> void:
@@ -251,6 +255,30 @@ func _finish_enemy_phase(transition_id: int) -> void:
 	if transition_id != _transition_id:
 		return
 	_report(mission.run_enemy_phase())
+
+
+## Undo the last safe movement (M3A.1). Unavailable while targeting; the core rejects it outside
+## the player phase and explains locked movement.
+func _on_undo_pressed() -> void:
+	if _targeting != NOT_TARGETING:
+		return
+	_report(mission.undo_move())
+
+
+func _undo_status() -> String:
+	var s := mission.state
+	if s.phase == MissionState.Phase.ENEMY:
+		return "UNDO  unavailable during the enemy phase"
+	if s.phase == MissionState.Phase.ENDED:
+		return "UNDO  unavailable: mission over"
+	if _targeting != NOT_TARGETING:
+		return "UNDO  unavailable while targeting"
+	if mission.can_undo():
+		var n := mission.undo_depth()
+		return "UNDO  %d move%s can be undone" % [n, "" if n == 1 else "s"]
+	if not mission.undo_locked_reason().is_empty():
+		return "UNDO  earlier moves locked: %s" % mission.undo_locked_reason()
+	return "UNDO  no movement to undo this turn"
 
 
 func _on_restart_pressed() -> void:
@@ -331,6 +359,8 @@ func _refresh() -> void:
 	var targeting := _targeting != NOT_TARGETING
 	_end_turn_button.disabled = not player_turn or targeting
 	_terminal_button.disabled = not player_turn or targeting
+	_undo_button.disabled = targeting or not mission.can_undo()
+	_undo_label.text = _undo_status()
 	var r := mission.rules
 	var labels := [
 		"Decoy [F]\n%d AP  %d/%d" % [r.decoy_cost, s.decoy_charges, r.decoy_charges],
@@ -439,7 +469,16 @@ func _build_ui() -> void:
 		_equipment_buttons.append(gear)
 	_terminal_button = _button(right_box, "Access Terminal  [E]  (2 AP)", _on_terminal_pressed)
 	_end_turn_button = _button(right_box, "End Turn  [Enter]", _on_end_turn_pressed)
-	_restart_button = _button(right_box, "Restart  [R]", _on_restart_pressed)
+	var undo_row := HBoxContainer.new()
+	right_box.add_child(undo_row)
+	_undo_button = _button(undo_row, "Undo Move [Ctrl+Z]", _on_undo_pressed)
+	_undo_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_restart_button = _button(undo_row, "Restart [R]", _on_restart_pressed)
+	_restart_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_undo_label = Label.new()
+	_undo_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_undo_label.add_theme_font_size_override("font_size", 12)
+	right_box.add_child(_undo_label)
 	right_box.add_child(HSeparator.new())
 	_guards_label = _stat_label(right_box, 14)
 

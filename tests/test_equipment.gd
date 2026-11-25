@@ -34,7 +34,7 @@ func test_decoy_costs_and_noise_at_target() -> void:
 	var g: Guard = m.state.guards[0]
 	var result := m.use_equipment(DECOY, Vector2i(4, 1))
 	assert_true(result.ok, "decoy accepted")
-	assert_eq(m.state.ap, 2, "1 AP spent")
+	assert_eq(m.state.ap, m.rules.ap_per_turn - 1, "1 AP spent")
 	assert_eq(m.state.decoy_charges, 1, "1 charge spent")
 	assert_eq(g.state, Guard.State.INVESTIGATE, "guard within radius 5 investigates")
 	assert_eq(g.target, Vector2i(4, 1), "investigates the decoy tile")
@@ -82,7 +82,7 @@ func test_decoy_charges_and_ap_exhaustion() -> void:
 	assert_eq(m.use_equipment(DECOY, Vector2i(2, 2)).code, ActionResult.Code.NO_CHARGES, "third decoy rejected")
 	assert_eq(m.valid_targets(DECOY).size(), 0, "no targets offered without charges")
 	assert_eq(m.state.to_dict(), before, "nothing changed")
-	var poor := room_mission(Vector2i(1, 1), [])
+	var poor := room_mission(Vector2i(1, 1), [], rules_with_ap(LEGACY_AP)) # three walks drain the budget
 	poor.move(Vector2i.RIGHT, WALK)
 	poor.move(Vector2i.LEFT, WALK)
 	poor.move(Vector2i.RIGHT, WALK)
@@ -118,7 +118,7 @@ func test_stun_works_against_every_active_state() -> void:
 		assert_eq(g.state, Guard.State.INCAPACITATED, "incapacitated")
 		assert_eq(g.incapacitated_remaining, 2, "for 2 enemy phases")
 		assert_true(not g.sees_player, "no longer sees")
-		assert_eq(m.state.ap, 1, "2 AP spent")
+		assert_eq(m.state.ap, m.rules.ap_per_turn - 2, "2 AP spent")
 		assert_eq(m.state.stun_charges, 0, "charge spent")
 
 
@@ -188,7 +188,7 @@ func test_takedown_from_behind() -> void:
 	assert_true(result.ok, "takedown accepted")
 	assert_eq(g.state, Guard.State.INCAPACITATED, "incapacitated")
 	assert_eq(g.incapacitated_remaining, 3, "for 3 enemy phases")
-	assert_eq(m.state.ap, 1, "2 AP spent")
+	assert_eq(m.state.ap, m.rules.ap_per_turn - 2, "2 AP spent")
 	assert_eq(m.state.guards[1].state, Guard.State.PATROL, "silent: adjacent guard heard nothing")
 	assert_eq(count_events(m, "info"), 0, "no noise event")
 	assert_eq(m.state.decoy_charges + m.state.stun_charges, 3, "no charges used")
@@ -202,19 +202,67 @@ func test_takedown_rejects_wrong_positions() -> void:
 		assert_eq(m.state.to_dict(), before, "nothing changed (%s)" % player)
 
 
-func test_takedown_rejects_aware_or_alert_guards() -> void:
-	for state in [Guard.State.INVESTIGATE, Guard.State.SEARCH, Guard.State.PURSUE]:
-		var m := _takedown_fixture(Vector2i(3, 3))
-		var g: Guard = m.state.guards[0]
+## Eligibility per guard state (D-06 as revised in M3A.1), always from the rear tile.
+func _takedown_in_state(state: Guard.State) -> Mission:
+	var m := _takedown_fixture(Vector2i(3, 3))
+	var g: Guard = m.state.guards[0]
+	if state != Guard.State.PATROL:
 		g.state = state
 		g.target = Vector2i(6, 3)
 		g.has_target = true
-		var before := m.state.to_dict()
-		assert_eq(m.use_equipment(TAKEDOWN, Vector2i(4, 3)).code, ActionResult.Code.NOT_ELIGIBLE, "%s rejected" % Guard.STATE_NAMES[state])
-		assert_eq(m.state.to_dict(), before, "nothing changed")
-	var aware := _takedown_fixture(Vector2i(3, 3))
-	aware.state.guards[0].sees_player = true
-	assert_eq(aware.use_equipment(TAKEDOWN, Vector2i(4, 3)).code, ActionResult.Code.NOT_ELIGIBLE, "patrolling but aware rejected")
+	if state == Guard.State.INCAPACITATED:
+		g.incapacitated_remaining = 2
+	return m
+
+
+func test_takedown_eligible_in_patrol_investigate_and_search() -> void:
+	for state in [Guard.State.PATROL, Guard.State.INVESTIGATE, Guard.State.SEARCH]:
+		var m := _takedown_in_state(state)
+		var g: Guard = m.state.guards[0]
+		var result := m.use_equipment(TAKEDOWN, Vector2i(4, 3))
+		assert_true(result.ok, "%s guard can be taken down from behind" % Guard.STATE_NAMES[state])
+		assert_eq(g.state, Guard.State.INCAPACITATED, "%s: incapacitated" % Guard.STATE_NAMES[state])
+		assert_eq(g.incapacitated_remaining, 3, "%s: 3 enemy phases" % Guard.STATE_NAMES[state])
+		assert_eq(m.state.ap, m.rules.ap_per_turn - 2, "%s: 2 AP" % Guard.STATE_NAMES[state])
+		assert_eq(count_events(m, "info"), 0, "%s: silent" % Guard.STATE_NAMES[state])
+
+
+func test_takedown_rejects_pursuing_and_incapacitated_guards() -> void:
+	var pursuing := _takedown_in_state(Guard.State.PURSUE)
+	var before := pursuing.state.to_dict()
+	assert_eq(pursuing.use_equipment(TAKEDOWN, Vector2i(4, 3)).code, ActionResult.Code.NOT_ELIGIBLE, "PURSUE rejected")
+	assert_eq(pursuing.state.to_dict(), before, "PURSUE: no AP spent, nothing changed")
+	var down := _takedown_in_state(Guard.State.INCAPACITATED)
+	before = down.state.to_dict()
+	assert_eq(down.use_equipment(TAKEDOWN, Vector2i(4, 3)).code, ActionResult.Code.INVALID_TARGET, "INCAPACITATED rejected")
+	assert_eq(down.state.to_dict(), before, "INCAPACITATED: no AP spent, nothing changed")
+
+
+func test_previous_awareness_does_not_block_takedown() -> void:
+	# The guard saw the player earlier (knowledge and detection turn set) but is searching now,
+	# and the player has slipped behind it.
+	var m := _takedown_in_state(Guard.State.SEARCH)
+	var g: Guard = m.state.guards[0]
+	g.detection_turn = 1
+	g.target = Vector2i(5, 3)
+	g.sees_player = true # stale flag from an earlier check; eligibility uses current vision
+	assert_true(m.use_equipment(TAKEDOWN, Vector2i(4, 3)).ok, "earlier awareness does not prevent a takedown")
+
+
+func test_takedown_requires_player_outside_vision_cone() -> void:
+	# With a 360-degree field of view the rear tile is inside the cone.
+	var rules := GameRules.new()
+	rules.vision_fov_degrees = 360.0
+	var m := room_mission(Vector2i(3, 3), [guard_spec(1, Vector2i(4, 3), Vector2i.RIGHT)], rules)
+	# Setup: the 360-degree guard saw the player at spawn and is pursuing; put it in an otherwise
+	# eligible state so that only the vision-cone rule can reject the takedown.
+	m.state.guards[0].state = Guard.State.SEARCH
+	m.state.guards[0].sees_player = false
+	var before := m.state.to_dict()
+	var result := m.use_equipment(TAKEDOWN, Vector2i(4, 3))
+	assert_eq(result.code, ActionResult.Code.NOT_ELIGIBLE, "player inside the vision cone rejected")
+	assert_true(result.message.contains("can see you"), "reason given")
+	assert_eq(m.state.to_dict(), before, "no AP spent, nothing changed")
 
 
 func test_takedown_rejects_other_invalid_cases() -> void:

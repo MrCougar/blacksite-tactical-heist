@@ -3,7 +3,7 @@ extends Resource
 ## Injected into the simulation so tests and future balance passes can override them.
 
 @export_group("Player")
-@export var ap_per_turn: int = 3
+@export var ap_per_turn: int = 4
 @export var walk_cost: int = 1
 @export var quiet_cost: int = 2
 @export var sprint_cost: int = 2

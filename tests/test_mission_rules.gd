@@ -5,8 +5,10 @@ const ActionResult = preload("res://core/action_result.gd")
 const MissionState = preload("res://core/mission_state.gd")
 
 
+## Greybox walk to the terminal. Guard pacing for this scripted path was verified at 3 AP,
+## so it runs on that explicit budget.
 func _at_terminal_with_full_ap() -> Mission:
-	var m := Mission.new()
+	var m := Mission.new([], rules_with_ap(LEGACY_AP))
 	walk_to(m, terminal_access_tile(m))
 	cycle_turn(m)
 	return m
@@ -93,7 +95,7 @@ func test_actions_rejected_after_victory() -> void:
 
 
 func test_restart_restores_initial_state() -> void:
-	var m := Mission.new()
+	var m := Mission.new([], rules_with_ap(LEGACY_AP)) # same budget as the scripted victory below
 	var initial := m.state.to_dict()
 	m.move(Vector2i.RIGHT)
 	cycle_turn(m)

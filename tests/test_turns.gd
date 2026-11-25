@@ -13,22 +13,22 @@ func test_end_turn_enters_enemy_phase_then_replenishes() -> void:
 	assert_eq(m.state.turn, 1, "turn counter unchanged until enemy phase resolves")
 	assert_true(m.run_enemy_phase().ok, "enemy phase resolves")
 	assert_eq(m.state.phase, MissionState.Phase.PLAYER, "back to player phase")
-	assert_eq(m.state.ap, 3, "AP replenished")
+	assert_eq(m.state.ap, m.rules.ap_per_turn, "AP replenished to the full budget")
 	assert_eq(m.state.turn, 2, "turn counter incremented once")
 
 
 func test_unused_ap_does_not_carry_over() -> void:
 	var m := Mission.new()
-	cycle_turn(m) # ended with 3 unused AP
-	assert_eq(m.state.ap, 3, "AP capped at per-turn amount, not 6")
+	cycle_turn(m) # ended with the full budget unused
+	assert_eq(m.state.ap, m.rules.ap_per_turn, "AP capped at the per-turn amount (no carry-over of a full budget)")
 	m.move(Vector2i.RIGHT)
-	cycle_turn(m) # ended with 2 unused AP
-	assert_eq(m.state.ap, 3, "AP reset to 3, not 5")
+	cycle_turn(m) # ended with budget - 1 unused
+	assert_eq(m.state.ap, m.rules.ap_per_turn, "AP reset to the budget (no carry-over of leftover AP)")
 	assert_eq(m.state.turn, 3, "turn counter after two cycles")
 
 
 func test_end_turn_allowed_at_zero_ap() -> void:
-	var m := Mission.new()
+	var m := Mission.new([], rules_with_ap(LEGACY_AP)) # three walks drain a 3 AP budget
 	m.move(Vector2i.RIGHT)
 	m.move(Vector2i.RIGHT)
 	m.move(Vector2i.RIGHT)
