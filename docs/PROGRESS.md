@@ -5,9 +5,9 @@ Last updated: 2026-11-27
 ## Current milestone
 
 **M3C.2 — Gameplay depth: complete.** Automated tests pass; manual verification performed and M3C.2 and its implementation decisions approved by the project owner (2026-11-27).
-Previous: M3C.1 complete (`4520118`). Next: **M3C.3**, rescoped to confirmed gameplay defects and material exploits; **recommended for closure without implementation** (see "M3C.3 review" below), pending approval. Comprehensive balancing moved to **M5E**.
+Previous: M3C.1 complete (`4520118`). **M3C.3 closed without implementation** (approved 2026-11-27; review below). Comprehensive balancing moved to **M5E**. Next: **M4**, being re-planned for a bundled local model (offline, no API fees); its architecture is under review and D-15 – D-17 are being reassessed.
 
-### M3C.3 review (2026-11-27)
+### M3C.3 review and closure (2026-11-27)
 
 Revised scope: confirmed gameplay defects and material exploits only. Outstanding items reviewed:
 
@@ -20,7 +20,7 @@ Revised scope: confirmed gameplay defects and material exploits only. Outstandin
 | Guards converge on the same reported tile | Coordination is commander territory | No | M4 |
 | Performance re-checks on the large map (`valid_targets`, route tool) | Done in M3C.1: research facility measured at about 1 ms | No | None (closed) |
 
-No confirmed gameplay defects and no confirmed material exploits are open. **Recommendation: close M3C.3 without implementation and proceed to M4.**
+No confirmed gameplay defects and no confirmed material exploits are open. **M3C.3 closed without implementation** (approved by the project owner, 2026-11-27). No code changed.
 
 ### M3C.2 verification (2026-11-26)
 
@@ -280,7 +280,8 @@ No approved decision was changed. The greybox layout is unchanged; only guards w
 - [x] M3C.2 decisions D-29 and D-36 – D-40 approved (2026-11-26).
 - [x] Manual M3C.2 play-through passed; M3C.2 committed and pushed (`feat: implement M3C.2 gameplay depth`).
 - [x] Roadmap revised: M3C.3 limited to confirmed defects and material exploits; comprehensive balancing moved to M5E.
-- [ ] Approve closing M3C.3 without implementation (recommended), then start M4 (decisions D-15 – D-17).
+- [x] M3C.3 closed without implementation (approved 2026-11-27).
+- [ ] Approve the M4 architecture (bundled local model, offline) and reassessed decisions D-15 – D-17, then run the proof of concept.
 - [ ] Resolve M3C decisions: D-27 – D-30.
 
 ### M2 playtest feedback (project owner, 2026-11-25)
@@ -405,4 +406,5 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | M3A.1 | Complete (incl. takedown amendment); 133/133 automated tests; manual verification passed; committed `e8322f5` and pushed (`feat: implement M3A.1 four-AP budget and movement rollback`) | 2026-11-25 |
 | M3B | Complete; 181/181 automated tests; manual verification passed; committed `fee7363` and pushed (`feat: implement M3B facility security`) | 2026-11-26 |
 | M3C.1 | Complete; 197/197 automated tests; manual verification passed; committed `4520118` and pushed (`feat: implement M3C.1 facility expansion`) | 2026-11-26 |
-| M3C.2 | Complete; 233/233 automated tests; manual verification passed; committed and pushed (`feat: implement M3C.2 gameplay depth`) | 2026-11-27 |
+| M3C.2 | Complete; 233/233 automated tests; manual verification passed; committed `5137e40` and pushed (`feat: implement M3C.2 gameplay depth`) | 2026-11-27 |
+| M3C.3 | Closed without implementation: no confirmed defects or material exploits; balancing moved to M5E | 2026-11-27 |

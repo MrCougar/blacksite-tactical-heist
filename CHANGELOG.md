@@ -11,6 +11,9 @@ All notable changes to this project are documented here. Format based on [Keep a
 - Optional security intelligence (D-38): cabinet in the Security Office, I / *Intel* for 2 AP, once per mission, irreversible; HUD status, results banner and `[RESULT]` log line.
 - 36 new automated tests (233 total), including a 144-command route that collects the intel and wins.
 
+### Changed — M3C.3
+- M3C.3 closed without implementation (approved): no confirmed gameplay defects or material exploits. M4 to be re-planned for offline play with a bundled local model.
+
 ### Changed — M3C.2
 - M3C.2 review: approved, manual verification passed. Roadmap revised: M3C.3 limited to confirmed defects and material exploits (none open; closure without implementation recommended); comprehensive balancing moved to M5E (D-25, D-27, D-30).
 - CAM2 moved from (0,8) to the Storage / Security Office wall (4,6). Primary reference route regenerated (133 commands).

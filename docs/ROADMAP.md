@@ -1,6 +1,6 @@
 # Blacksite: Tactical Heist — Roadmap
 
-Status: M0, M1, M2, M3A, M3A.1, M3B, M3C.1 and M3C.2 complete (2026-11-27). M3C.3 rescoped to confirmed defects and material exploits and recommended for closure without implementation; comprehensive balancing moved to M5E. Next: M4. M3C is split into M3C.1, M3C.2 and M3C.3. M3 is split into M3A, M3A.1, M3B and M3C. No fixed release deadline; priority is a complete, reliable game with steady progress.
+Status: M0, M1, M2, M3A, M3A.1, M3B, M3C.1 and M3C.2 complete (2026-11-27). M3C.3 closed without implementation (no confirmed defects or material exploits); comprehensive balancing moved to M5E. Next: M4, being re-planned for an offline, bundled local model (architecture review pending approval). M3C is split into M3C.1, M3C.2 and M3C.3. M3 is split into M3A, M3A.1, M3B and M3C. No fixed release deadline; priority is a complete, reliable game with steady progress.
 
 Each milestone must be **independently testable**: its acceptance criteria are verified by automated headless tests where possible and by the manual checklists in [TESTING.md](TESTING.md). A milestone is not complete until its criteria pass, [PROGRESS.md](PROGRESS.md) and [CHANGELOG.md](../CHANGELOG.md) are updated, and any rule changes are in [GDD.md](GDD.md).
 
@@ -24,7 +24,7 @@ M0 ─► M1 ─► M2 ─► M3A ─► M3A.1 ─► M3B ─► M3C.1 ─► M3
 | M3B | M3A.1 | D-08, D-09, D-10, D-11 (all resolved) |
 | M3C.1 | M3B | D-28 (resolved) |
 | M3C.2 | M3C.1 | D-29, D-36, D-37, D-38, D-39, D-40 |
-| M3C.3 | M3C.2 | — (defects and material exploits only; none open) |
+| M3C.3 | M3C.2 | — (closed without implementation) |
 | M4 | M3C.3 | D-15, D-16, D-17 |
 | M5 | M3C.3 (rules), M4 (commander UI) | D-12, D-13; M5E: D-25, D-27, D-30 |
 | M6 | M5 | — |
@@ -235,7 +235,7 @@ Acceptance criteria:
 
 **Scope:** only confirmed gameplay defects and material exploits that should be fixed before M4. Comprehensive balancing moved to M5E.
 
-**Status:** review complete; no confirmed defects or material exploits are open (PROGRESS.md, "M3C.3 review"). **Recommended for closure without implementation**, pending approval.
+**Status:** closed without implementation (2026-11-27): no confirmed defects or material exploits were open (PROGRESS.md, "M3C.3 review and closure").
 
 Acceptance criteria (if reopened): each fix has a reproducing test; all tests pass; the primary undetected route still exists.
 
