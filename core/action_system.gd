@@ -105,6 +105,28 @@ func interact_terminal() -> ActionResult:
 	return ActionResult.new(true, ActionResult.Code.OK, "Research files acquired. Reach the extraction point.")
 
 
+## Optional security intelligence (D-38): explicit, orthogonally adjacent, 2 AP, once per mission.
+func interact_intel() -> ActionResult:
+	var rejection := _turns.check_player_phase()
+	if rejection:
+		return rejection
+	if not _map.has_intel:
+		return ActionResult.new(false, ActionResult.Code.INVALID_TARGET, "There is no intelligence to collect here.")
+	if _state.intel_acquired:
+		return ActionResult.new(false, ActionResult.Code.ALREADY_ACQUIRED, "Security intelligence already collected.")
+	if not _mission_rules.can_reach_intel():
+		return ActionResult.new(false, ActionResult.Code.NOT_ADJACENT, "Stand directly next to the intelligence cabinet (no diagonals).")
+	rejection = _turns.check_ap(_rules.intel_cost)
+	if rejection:
+		return rejection
+	_turns.spend_ap(_rules.intel_cost)
+	_state.intel_acquired = true
+	_guards.log_event("intel", "Security intelligence collected (optional objective).", {"type": "intel", "pos": _map.intel})
+	_guards.emit_noise(_state.player_pos, _rules.intel_noise)
+	_guards.update_perception()
+	return ActionResult.new(true, ActionResult.Code.OK, "Security intelligence collected (optional).")
+
+
 # --- Equipment and abilities (D-06, D-07, D-32) --------------------------------------------
 
 ## Null if `item` can be used now (phase, charges, AP), otherwise the rejection.

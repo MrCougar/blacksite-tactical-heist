@@ -30,7 +30,8 @@ func _init(map: MissionMap, state: MissionState, rules: GameRules) -> void:
 	_rules = rules
 
 
-## Creates cameras from level specs {id, pos, facing, range?, fov?}. Returns an error or "".
+## Creates cameras from level specs {id, pos, facing, range?, fov?, sequence?}. A `sequence` of 2-3
+## cardinal facings makes the camera rotate (D-36); it starts on the first entry. Returns an error or "" on success.
 func spawn_cameras(specs: Array) -> String:
 	_state.cameras.clear()
 	for spec in specs:
@@ -40,6 +41,15 @@ func spawn_cameras(specs: Array) -> String:
 		cam.facing = spec["facing"]
 		cam.vision_range = spec.get("range", _rules.camera_range)
 		cam.fov_degrees = spec.get("fov", _rules.camera_fov_degrees)
+		for d in spec.get("sequence", []):
+			cam.sequence.append(d)
+		if not cam.sequence.is_empty():
+			if cam.sequence.size() < 2 or cam.sequence.size() > 3:
+				return "Camera %s sequence must have 2 or 3 facings." % cam.label()
+			for d in cam.sequence:
+				if not MissionMap.DIRECTIONS.has(d):
+					return "Camera %s sequence has a non-cardinal facing." % cam.label()
+			cam.facing = cam.sequence[0]
 		if not _map.in_bounds(cam.pos) or not MissionMap.DIRECTIONS.has(cam.facing):
 			return "Camera %s has an invalid position or facing." % cam.label()
 		_state.cameras.append(cam)
@@ -50,6 +60,11 @@ func spawn_cameras(specs: Array) -> String:
 ## Coverage overlay: the same rule as camera detection.
 func camera_tiles(cam: Camera) -> Array[Vector2i]:
 	return Perception.visible_tiles(_map, cam.pos, cam.facing, cam.vision_range, cam.fov_degrees)
+
+
+## Coverage after the camera's next rotation (D-36 preview); same as camera_tiles when stationary.
+func camera_next_tiles(cam: Camera) -> Array[Vector2i]:
+	return Perception.visible_tiles(_map, cam.pos, cam.next_facing(), cam.vision_range, cam.fov_degrees)
 
 
 func camera_sees(cam: Camera, target: Vector2i) -> bool:
@@ -78,6 +93,17 @@ func evaluate_cameras() -> Array[Dictionary]:
 		escalate(MissionState.Alert.CONFIRMED, "%s spotted an intruder at %s" % [cam.label(), _fmt(observed)], cam.label(), observed)
 		reports.append({"camera": cam, "pos": observed})
 	return reports
+
+
+## Advances every rotating camera one step (end of the enemy phase, D-36). Returns true if any
+## camera rotated; the caller re-evaluates perception immediately.
+func rotate_cameras() -> bool:
+	var rotated := false
+	for cam in _state.cameras:
+		if cam.is_rotating():
+			cam.rotate()
+			rotated = true
+	return rotated
 
 
 # --- Discovery of incapacitated guards (D-11) ---------------------------------------------------

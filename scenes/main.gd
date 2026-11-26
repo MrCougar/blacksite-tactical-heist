@@ -29,6 +29,7 @@ const EVENT_PREFIX := {
 	"lost": "[COMMS] ", "search_end": "[COMMS] ", "abandon": "[COMMS] ",
 	"gear": "[GEAR] ", "incapacitated": "[GEAR] ", "recover": "[COMMS] ",
 	"camera": "[CAMERA] ", "discovery": "[ALERT] ", "alert": "[SECURITY] ", "door": "[DOOR] ",
+	"intel": "[INTEL] ",
 }
 ## Door interaction reuses the targeting mode (D-10); not an equipment item.
 const DOOR_ACTION := 10
@@ -52,10 +53,10 @@ const NOT_TARGETING := -1
 const QUIET_RESULTS := ["Moved.", "Moved quietly."]
 const HELP_TEXT := "CONTROLS
 Move: WASD / arrows    Mode: 1 Walk   2 Quiet   3 Sprint (3 again: length)
-E terminal    Enter end turn    Ctrl+Z undo safe move    R restart
+E terminal   I intel (optional)   Enter end turn   Ctrl+Z undo   R restart
 Gear: F decoy  G stun  T takedown   Q door  -  Tab/arrows/click, Enter, Esc
-LEGEND  P you  1/2 guards  C1 camera  doors OPEN / SHUT / LOCKED
-Cones: plain patrol, dots suspicious, hatched pursuing, lines camera  ? target"
+P patrol preview: 1-6 next moves, W next waypoint, OFF ROUTE unpredictable
+Cones: plain patrol, dots suspicious, hatched pursuit; ROT cam: hollow = next"
 
 ## Visible pause for the enemy phase. Tests set this to 0 for a synchronous transition.
 var enemy_phase_delay: float = 0.4
@@ -93,6 +94,11 @@ var _equipment_buttons: Array[Button] = []
 var _help_label: Label
 var _alert_label: Label
 var _door_button: Button
+var _intel_button: Button
+var _intel_label: Label
+var _patrols_button: Button
+## The [RESULT] debrief line is logged once per mission end.
+var _result_logged: bool = false
 
 
 func _ready() -> void:
@@ -132,6 +138,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_select_mode(Mode.SPRINT)
 	elif code == KEY_E:
 		_on_terminal_pressed()
+	elif code == KEY_I:
+		_on_intel_pressed()
+	elif code == KEY_P:
+		_on_patrols_toggled()
 	elif code == KEY_ENTER or code == KEY_KP_ENTER:
 		_on_end_turn_pressed()
 	elif code == KEY_R:
@@ -165,6 +175,18 @@ func _on_terminal_pressed() -> void:
 	_report(mission.interact_terminal())
 
 
+func _on_intel_pressed() -> void:
+	if _targeting != NOT_TARGETING:
+		return
+	_report(mission.interact_intel())
+
+
+## Patrol preview (D-29): presentation only, allowed in any phase, also while targeting.
+func _on_patrols_toggled() -> void:
+	_map_view.show_patrols = not _map_view.show_patrols
+	_refresh()
+
+
 # --- Equipment targeting (D-31) ------------------------------------------------------------
 
 func _targeting_input(code: int, shift: bool) -> void:
@@ -183,6 +205,8 @@ func _targeting_input(code: int, shift: bool) -> void:
 			_on_restart_pressed()
 		KEY_Q:
 			_begin_targeting(DOOR_ACTION)
+		KEY_P:
+			_on_patrols_toggled()
 		_:
 			if EQUIPMENT_KEYS.has(code):
 				_begin_targeting(EQUIPMENT_KEYS[code])
@@ -326,6 +350,7 @@ func _on_restart_pressed() -> void:
 	_sprint_tiles = mission.rules.sprint_max_tiles
 	_log.clear()
 	_events_shown = 0
+	_result_logged = false
 	_push_log("Mission restarted.")
 	_refresh()
 
@@ -341,6 +366,21 @@ func _report(result: ActionResult) -> void:
 		prefix = "[FAILED] "
 	_push_log(prefix + result.message)
 	_refresh()
+
+
+## Mission results (D-38): primary outcome plus optional-objective status, logged once.
+func _log_result() -> void:
+	var s := mission.state
+	if _result_logged or s.phase != MissionState.Phase.ENDED:
+		return
+	_result_logged = true
+	_push_log("[RESULT] %s. %s" % ["Files extracted" if s.mission_complete else "Captured", _intel_result()])
+
+
+func _intel_result() -> String:
+	if not mission.map.has_intel:
+		return "No optional objective"
+	return "Optional intel: " + ("collected" if mission.state.intel_acquired else "not collected")
 
 
 ## Appends simulation events (noise, sightings, reports, searches, capture) to the log.
@@ -362,18 +402,21 @@ func _push_log(line: String, turn: int = -1) -> void:
 
 func _refresh() -> void:
 	_flush_events()
+	_log_result()
 	var s := mission.state
 	var rules := mission.rules
 	if s.mission_complete:
 		_objective_label.text = "OBJECTIVE: Complete"
-		_status_label.text = "MISSION COMPLETE - press R or Restart to play again"
+		_status_label.text = "MISSION COMPLETE  (%s) - R to restart" % _intel_short()
 		_status_label.add_theme_color_override("font_color", Palette.OBJECTIVE)
 	elif s.mission_failed:
 		_objective_label.text = "OBJECTIVE: Failed"
-		_status_label.text = "CAPTURED - MISSION FAILED. Press R or Restart"
+		_status_label.text = "CAPTURED - MISSION FAILED  (%s) - R to restart" % _intel_short()
 		_status_label.add_theme_color_override("font_color", Palette.DANGER)
 	else:
 		_objective_label.text = "OBJECTIVE: " + ("Reach extraction (EXIT)" if s.files_acquired else "Retrieve the research files (TERM)")
+		if mission.map.has_intel and not s.intel_acquired:
+			_objective_label.text += "   Optional: INTEL"
 		_status_label.text = "ENEMY PHASE..." if s.phase == MissionState.Phase.ENEMY else ""
 		_status_label.add_theme_color_override("font_color", Palette.SUSPICION)
 	var alert_style: Array = ALERT_STYLE[s.alert_level]
@@ -389,6 +432,9 @@ func _refresh() -> void:
 	_ap_label.text = "AP  %d / %d   [%s]" % [s.ap, rules.ap_per_turn, "#".repeat(s.ap) + "-".repeat(maxi(rules.ap_per_turn - s.ap, 0))]
 	_files_label.text = "FILES  " + ("ACQUIRED" if s.files_acquired else "NOT ACQUIRED")
 	_files_label.add_theme_color_override("font_color", Palette.OBJECTIVE if s.files_acquired else Palette.TEXT)
+	_intel_label.visible = mission.map.has_intel
+	_intel_label.text = "INTEL (optional)  " + ("COLLECTED" if s.intel_acquired else "NOT COLLECTED")
+	_intel_label.add_theme_color_override("font_color", Palette.OBJECTIVE if s.intel_acquired else Palette.TEXT)
 	_mode_label.text = "MODE  " + _mode_description()
 	for i in _mode_buttons.size():
 		_mode_buttons[i].button_pressed = i == _mode
@@ -405,6 +451,9 @@ func _refresh() -> void:
 	_end_turn_button.disabled = not player_turn or targeting
 	_terminal_button.disabled = not player_turn or targeting
 	_door_button.disabled = not player_turn
+	_intel_button.visible = mission.map.has_intel
+	_intel_button.disabled = not player_turn or targeting or s.intel_acquired
+	_patrols_button.button_pressed = _map_view.show_patrols
 	_door_button.button_pressed = _targeting == DOOR_ACTION
 	_undo_button.disabled = targeting or not mission.can_undo()
 	_undo_label.text = _undo_status()
@@ -431,6 +480,12 @@ func _refresh() -> void:
 		_map_view.targets = [] as Array[Vector2i]
 		_map_view.cursor = MapView.NO_TILE
 	_map_view.queue_redraw()
+
+
+func _intel_short() -> String:
+	if not mission.map.has_intel:
+		return "no optional objective"
+	return "intel " + ("collected" if mission.state.intel_acquired else "not collected")
 
 
 func _mode_description() -> String:
@@ -499,7 +554,7 @@ func _build_ui() -> void:
 	_phase_label = _stat_label(right_box)
 	_ap_label = _stat_label(right_box)
 	_files_label = _stat_label(right_box)
-	right_box.add_child(HSeparator.new())
+	_intel_label = _stat_label(right_box, 13)
 	_mode_label = _stat_label(right_box, 14)
 	var mode_row := HBoxContainer.new()
 	right_box.add_child(mode_row)
@@ -518,23 +573,28 @@ func _build_ui() -> void:
 		_equipment_buttons.append(gear)
 	var interact_row := HBoxContainer.new()
 	right_box.add_child(interact_row)
-	_terminal_button = _button(interact_row, "Terminal [E] 2 AP", _on_terminal_pressed)
-	_terminal_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_door_button = _button(interact_row, "Door [Q] 1 AP", _on_equipment_pressed.bind(DOOR_ACTION))
+	_terminal_button = _button(interact_row, "Term [E] %dAP" % mission.rules.terminal_cost, _on_terminal_pressed)
+	_intel_button = _button(interact_row, "Intel [I] %dAP" % mission.rules.intel_cost, _on_intel_pressed)
+	_door_button = _button(interact_row, "Door [Q] %dAP" % mission.rules.door_cost, _on_equipment_pressed.bind(DOOR_ACTION))
 	_door_button.toggle_mode = true
-	_door_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for button in [_terminal_button, _intel_button, _door_button]:
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size", 13)
 	_end_turn_button = _button(right_box, "End Turn  [Enter]", _on_end_turn_pressed)
 	var undo_row := HBoxContainer.new()
 	right_box.add_child(undo_row)
-	_undo_button = _button(undo_row, "Undo Move [Ctrl+Z]", _on_undo_pressed)
-	_undo_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_undo_button = _button(undo_row, "Undo [Ctrl+Z]", _on_undo_pressed)
+	_patrols_button = _button(undo_row, "Patrols [P]", _on_patrols_toggled)
+	_patrols_button.toggle_mode = true
 	_restart_button = _button(undo_row, "Restart [R]", _on_restart_pressed)
-	_restart_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for button in [_undo_button, _patrols_button, _restart_button]:
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size", 13)
 	_undo_label = Label.new()
 	_undo_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_undo_label.add_theme_font_size_override("font_size", 12)
 	right_box.add_child(_undo_label)
-	right_box.add_child(HSeparator.new())
+	# No separators: the M3C.2 intel and preview controls must still fit 1280 x 720.
 	_guards_label = _stat_label(right_box, 14)
 
 	# Bottom: communications / event log (left) and controls (right).

@@ -92,6 +92,23 @@ func use_equipment(item: ActionSystem.Equipment, target: Vector2i) -> ActionResu
 	return _notify(result)
 
 
+## Collects the optional security intelligence (D-38). Irreversible for movement rollback.
+func interact_intel() -> ActionResult:
+	var result := _actions.interact_intel()
+	if result.ok:
+		_history.commit("Security intelligence collected")
+	return _notify(result)
+
+
+func can_reach_intel() -> bool:
+	return _mission_rules.can_reach_intel()
+
+
+## Scheduled patrol forecast for a patrolling guard (D-29); empty for any other state. Read-only.
+func forecast(g: Guard, activations: int) -> Array[Dictionary]:
+	return _guards.forecast(g, activations)
+
+
 ## Opens or closes an adjacent unlocked door (D-10). Irreversible for movement rollback.
 func interact_door(target: Vector2i) -> ActionResult:
 	var result := _actions.interact_door(target)
@@ -113,6 +130,11 @@ func validate_door(target: Vector2i) -> ActionResult:
 ## Camera coverage, computed by the same rule as camera detection.
 func camera_tiles(cam: Camera) -> Array[Vector2i]:
 	return _security.camera_tiles(cam)
+
+
+## Coverage a rotating camera will have after the next enemy phase (D-36 preview). Read-only.
+func camera_next_tiles(cam: Camera) -> Array[Vector2i]:
+	return _security.camera_next_tiles(cam)
 
 
 ## Authorized security information for consumers such as the M4 commander: structured fields
@@ -252,7 +274,7 @@ static func _irreversibility_probes(s: MissionState) -> Array:
 			func() -> int: return s.info_seq,
 			func(_b: Variant, _a: Variant) -> String: return "security communications changed"],
 		["mission",
-			func() -> Array: return [s.files_acquired, s.mission_complete, s.mission_failed, s.phase],
+			func() -> Array: return [s.files_acquired, s.intel_acquired, s.mission_complete, s.mission_failed, s.phase],
 			func(_b: Variant, _a: Variant) -> String: return "mission state changed"],
 		["inventory",
 			func() -> Array: return [s.decoy_charges, s.stun_charges],

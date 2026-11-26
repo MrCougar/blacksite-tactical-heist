@@ -4,6 +4,19 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added — M3C.2 gameplay depth
+- Rotating cameras (D-36): 2–3 cardinal facings, one step at the end of each enemy phase with immediate re-evaluation; next facing and next coverage shown. Three facility cameras rotate, two stay stationary.
+- Patrol schedules (D-37): per-waypoint waits and look stops, loop or back-and-forth routes; applied to all six facility guards.
+- Patrol preview (D-29): P / *Patrols* toggles numbered next moves, next waypoints and their behaviour, computed by the patrol code itself; non-patrolling guards are marked OFF ROUTE.
+- Optional security intelligence (D-38): cabinet in the Security Office, I / *Intel* for 2 AP, once per mission, irreversible; HUD status, results banner and `[RESULT]` log line.
+- 36 new automated tests (233 total), including a 144-command route that collects the intel and wins.
+
+### Changed — M3C.2
+- M3C.2 review: approved, manual verification passed. Roadmap revised: M3C.3 limited to confirmed defects and material exploits (none open; closure without implementation recommended); comprehensive balancing moved to M5E (D-25, D-27, D-30).
+- CAM2 moved from (0,8) to the Storage / Security Office wall (4,6). Primary reference route regenerated (133 commands).
+- HUD: right-panel separators removed; single-line interaction buttons; *Undo Move* renamed *Undo*; help text updated.
+- Route tool: `N` (intel) command and `"I"` leg.
+
 ### Added — M3C.1 facility expansion and increased population
 - `levels/research_facility.gd`: 24 × 18 handcrafted facility with nine named areas, 6 patrolling guards, 5 fixed cameras and 8 doors (2 open, 5 closed, 1 locked); multiple routes, with no single connection required for either objective. Now the playable mission; the greybox and security facility remain fixtures.
 - Responsive map scaling (D-28): the map fills the centre area at any window size with whole-pixel tiles, scaled markers and overlays, minimum-size text, and accurate mouse picking.

@@ -17,6 +17,10 @@ func can_reach_terminal() -> bool:
 	return MissionMap.is_orthogonally_adjacent(_state.player_pos, _map.terminal)
 
 
+func can_reach_intel() -> bool:
+	return _map.has_intel and MissionMap.is_orthogonally_adjacent(_state.player_pos, _map.intel)
+
+
 func acquire_files() -> void:
 	_state.files_acquired = true
 

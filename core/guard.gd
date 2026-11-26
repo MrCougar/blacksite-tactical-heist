@@ -21,6 +21,15 @@ var facing: Vector2i
 var state: State = State.PATROL
 var route: Array[Vector2i] = []
 var route_index: int = 0
+## Patrol schedule (D-37), parallel to `route`: activations to wait at each waypoint and facings
+## to turn through while waiting (one per activation). The dwell lasts max(wait, looks).
+var route_wait: Array[int] = []
+var route_look: Array = [] # Array of Array[Vector2i]
+## Back-and-forth instead of looping; `route_dir` is the current direction (+1/-1).
+var pingpong: bool = false
+var route_dir: int = 1
+## Activations already spent dwelling at the current waypoint.
+var dwell: int = 0
 
 ## True if the guard saw the player at its most recent perception check.
 var sees_player: bool = false
@@ -60,4 +69,5 @@ func to_dict() -> Dictionary:
 		"sweep_remaining": sweep_remaining, "stalled": stalled,
 		"incapacitated_remaining": incapacitated_remaining,
 		"info_source": info_source, "ko_discovered": ko_discovered,
+		"route_dir": route_dir, "dwell": dwell,
 	}

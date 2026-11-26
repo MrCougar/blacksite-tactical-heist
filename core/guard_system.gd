@@ -36,7 +36,9 @@ func _init(map: MissionMap, state: MissionState, rules: GameRules, security: Sec
 	_security = security
 
 
-## Creates guards from level specs: {id, pos, facing, route}. Returns an error string or "".
+## Creates guards from level specs: {id, pos, facing, route, pingpong?}. Route entries are either a
+## Vector2i or {pos, wait?, look?} (D-37): wait = activations to pause at the waypoint, look = facings
+## to turn through while there (one per activation). Returns an error string or "".
 func spawn(specs: Array) -> String:
 	_state.guards.clear()
 	var used := {}
@@ -45,8 +47,22 @@ func spawn(specs: Array) -> String:
 		g.id = spec["id"]
 		g.pos = spec["pos"]
 		g.facing = spec["facing"]
-		for waypoint in spec.get("route", []):
-			g.route.append(waypoint)
+		g.pingpong = spec.get("pingpong", false)
+		for entry in spec.get("route", []):
+			var looks: Array[Vector2i] = []
+			if entry is Dictionary:
+				g.route.append(entry["pos"])
+				g.route_wait.append(int(entry.get("wait", 0)))
+				for d in entry.get("look", []):
+					if not MissionMap.DIRECTIONS.has(d):
+						return "Guard %s has a non-cardinal look direction." % g.label()
+					looks.append(d)
+				if g.route_wait.back() < 0:
+					return "Guard %s has a negative wait." % g.label()
+			else:
+				g.route.append(entry)
+				g.route_wait.append(0)
+			g.route_look.append(looks)
 		if not _map.is_walkable(g.pos) or g.pos == _map.spawn or used.has(g.pos):
 			return "Guard %s has an invalid or occupied start tile %s." % [g.label(), g.pos]
 		if not MissionMap.DIRECTIONS.has(g.facing):
@@ -201,7 +217,7 @@ func run_enemy_phase() -> Guard:
 			return g
 		match g.state:
 			Guard.State.PATROL:
-				_patrol(g)
+				_patrol_core(g, _step_toward, _face)
 			Guard.State.PURSUE:
 				_pursue(g)
 			Guard.State.INVESTIGATE:
@@ -209,6 +225,9 @@ func run_enemy_phase() -> Guard:
 			Guard.State.SEARCH:
 				_approach_and_sweep(g, _rules.move_search)
 	_tick_incapacitation()
+	# Rotating cameras step at the end of the enemy phase; coverage and detection update at once (D-36).
+	if _security.rotate_cameras():
+		update_perception()
 	_security.end_enemy_phase()
 	return null
 
@@ -248,23 +267,86 @@ func _can_capture(g: Guard) -> bool:
 	return g.detection_turn < _state.turn
 
 
-func _patrol(g: Guard) -> void:
+## One patrol activation (D-37). Shared by real guards (`step` = _step_toward, `face` = _face) and
+## by the forecast (dry-run callables), so the preview follows exactly the scheduled behaviour.
+## Returns what the guard did: "move", "wait", "look", "hold" or "blocked".
+func _patrol_core(g: Guard, step: Callable, face: Callable) -> String:
 	if g.route.is_empty():
-		return
+		return "hold"
 	if g.pos == g.route[g.route_index]:
-		g.route_index = (g.route_index + 1) % g.route.size()
+		var looks: Array = g.route_look[g.route_index]
+		var dwell_total := maxi(g.route_wait[g.route_index], looks.size())
+		if g.dwell < dwell_total:
+			var k := g.dwell
+			g.dwell += 1
+			if k < looks.size():
+				face.call(g, looks[k])
+				return "look"
+			return "wait"
+		g.dwell = 0
+		_advance_route(g)
 		if g.pos == g.route[g.route_index]:
-			return # single-waypoint route: stationary post
+			return "hold" # single-waypoint route: stationary post
 	var moved := 0
 	for i in _rules.move_patrol:
-		if not _step_toward(g, g.route[g.route_index]) or g.state != Guard.State.PATROL:
+		if not step.call(g, g.route[g.route_index]) or g.state != Guard.State.PATROL:
 			break
 		moved += 1
 	if g.state == Guard.State.PATROL:
 		_track_stall(g, moved > 0)
 		if g.stalled >= _rules.max_stalled_activations:
 			g.stalled = 0
-			g.route_index = (g.route_index + 1) % g.route.size() # skip an unreachable or blocked waypoint
+			g.dwell = 0
+			_advance_route(g) # skip an unreachable or blocked waypoint
+	return "move" if moved > 0 else "blocked"
+
+
+## Next waypoint: looping, or back-and-forth for pingpong routes (D-37).
+static func _advance_route(g: Guard) -> void:
+	var n := g.route.size()
+	if n <= 1:
+		return
+	if g.pingpong:
+		if g.route_index + g.route_dir < 0 or g.route_index + g.route_dir >= n:
+			g.route_dir = -g.route_dir
+		g.route_index += g.route_dir
+	else:
+		g.route_index = (g.route_index + 1) % n
+
+
+## Patrol forecast (D-29): the next `activations` of a patrolling guard's *scheduled* behaviour,
+## computed by the same patrol code on a copy, without side effects. Assumes no interference
+## (other guards, the player, new information). Empty for guards that are not patrolling.
+## Entries: {pos, facing, kind, waypoint}.
+func forecast(g: Guard, activations: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if g.state != Guard.State.PATROL:
+		return out
+	var sim := Guard.new()
+	for prop in ["id", "pos", "facing", "state", "route", "route_index", "route_wait", "route_look", "pingpong", "route_dir", "dwell", "stalled"]:
+		sim.set(prop, g.get(prop))
+	var opened := {}
+	var step := func(sg: Guard, goal: Vector2i) -> bool: return _dry_step(sg, goal, opened)
+	var face := func(sg: Guard, d: Vector2i) -> void: sg.facing = d
+	for i in activations:
+		var kind := _patrol_core(sim, step, face)
+		out.append({"pos": sim.pos, "facing": sim.facing, "kind": kind, "waypoint": sim.route_index})
+	return out
+
+
+## Side-effect-free step for the forecast: same path choice as _step_toward, ignoring actors; a
+## closed door is "opened" virtually (one movement), as a real guard would.
+func _dry_step(g: Guard, goal: Vector2i, opened: Dictionary) -> bool:
+	var path := GridNav.find_path(_map, g.pos, goal)
+	if path.is_empty():
+		return false
+	var next := path[0]
+	g.facing = next - g.pos
+	if _map.is_door(next) and _map.door_state(next) == MissionMap.DoorState.CLOSED and not opened.has(next):
+		opened[next] = true
+		return true
+	g.pos = next
+	return true
 
 
 func _pursue(g: Guard) -> void:
@@ -374,6 +456,7 @@ func _track_stall(g: Guard, progressed: bool) -> void:
 func _resume_patrol(g: Guard) -> void:
 	_set_state(g, Guard.State.PATROL)
 	g.has_target = false
+	g.dwell = 0
 
 
 func _set_state(g: Guard, new_state: Guard.State) -> void:

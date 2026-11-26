@@ -111,6 +111,20 @@ Status: M1 runner and suites implemented (2026-11-25). Later sections remain pro
 
 **Mutation checks (M3C.1):** mouse picking with rounding (4 failed); fitting to width only (2 failed). Both were reverted.
 
+### 2.1.7 M3C.2 suites and test changes
+
+| File | Covers (ROADMAP M3C.2 criteria) |
+|---|---|
+| `test_rotating_cameras.gd` | 1, 2, 8: sequence cycling only at the end of the enemy phase, next facing and next coverage, rotation-triggered detection, rotation away, movement detection, stationary cameras, restart, undo unaffected, sequence validation, facility mix |
+| `test_patrol_schedule.gd` | 3, 5: waits, look stops, wait longer than looks, pingpong vs. loop, plain routes unchanged, determinism and restart, schedule validation, forecast = actual (mixed schedule and all facility guards), no forecast off patrol, forecast has no side effects |
+| `test_intel.gd` | 6: map parsing, orthogonal adjacency (diagonal refused), 2 AP once, repeated attempts free, insufficient AP, phase, irreversible boundary, restart, files still required; scene: HUD, I key, button, banner and `[RESULT]` with and without intel, denial text |
+| `test_patrol_preview_ui.gd` | 5: P key and button, presentation only, available in every mode, survives enemy phase and restart, waypoint tags |
+| `test_research_route.gd` (+2) | 6, 7: primary route wins without intel; intel route collects it and wins |
+
+**Existing tests modified:** `test_main_scene::test_guard_status_and_capture_presentation` gained one assertion (the `[RESULT]` line on defeat). The primary reference route was regenerated for the new schedules and cameras. No assertion was removed or weakened.
+
+**Mutation checks (M3C.2):** no perception update after a camera rotation (2 failed); pingpong routes never reverse (2 failed). Both were reverted.
+
 **Tools (not in the suite):**
 - `tools/measure_performance.gd` prints timings for all levels.
 - `tools/find_stealth_route.gd` supports greybox/security breadth-first search and research best-first or waypoint search; `@file` arguments avoid shell quoting problems. The research route command is in CLAUDE.md.
@@ -232,6 +246,14 @@ Checklists are kept per milestone and recorded in [PROGRESS.md](PROGRESS.md) wit
   6. Ending turns with six guards feels instant; no stutter when targeting or redrawing.
   7. Undo, restart, doors, cameras, alert and discovery behave as in M3B.
   8. Try to complete the mission undetected without equipment (the automated reference route proves it is possible: in through Storage → Atrium west → Server Room → lab; out through the Break Room top row → Atrium east → Maintenance gap → Maintenance door → Vehicle Bay). Record whether it now feels appropriately challenging.
+- **M3C.2:** launch the main scene, then check:
+  1. Cameras C2, C3 and C5 are tagged ROT, show a hollow next-facing wedge and dashed next coverage; after End Turn they turn as shown. C1 and C4 never move.
+  2. Stand where a rotating camera will look next and end the turn: the sighting happens at once ([CAMERA], alert Confirmed). Walking into current coverage is still detected immediately.
+  3. Press P: each patrolling guard shows numbered next moves, look ticks and its next waypoint (`W<id>`, WAIT/LOOK tags). End several turns: guards follow the preview. Make a guard investigate: it shows OFF ROUTE. P works while targeting.
+  4. Watch the stops: waits, look-arounds, and the back-and-forth routes of G2 and G4.
+  5. Reach the Security Office through Storage (door (2,6)), stand orthogonally next to the INTEL cabinet and press I: 2 AP, `[INTEL]`, HUD `COLLECTED`, cabinet `OK`. Diagonal or repeated attempts are refused for free; earlier moves can no longer be undone.
+  6. Win with and without the intel: the banner and the `[RESULT]` line state the intel status. Restart clears it.
+  7. The HUD fits at 1280 × 720; text and buttons are readable; turns stay instant.
 
 ---
 

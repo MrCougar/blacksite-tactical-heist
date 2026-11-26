@@ -34,10 +34,11 @@ The player infiltrates a research facility, retrieves classified files from a te
 ## 2. Win and loss conditions
 
 - **Objective:** retrieve the research files by interacting with the terminal (§5.2). The objective can be acquired only once.
+- **Optional objective (M3C.2, D-38):** collect the security intelligence in the Security Office (§5.5). It never affects victory or defeat; its status is shown in the HUD and in the mission result. Scoring for it is deferred (D-12).
 - **Win:** the player occupies the extraction tile while holding the files. Win is evaluated after every state change. Standing on the extraction tile without the files is allowed but does not complete the mission.
 - **After the mission ends,** all gameplay actions (move, interact, end turn) are rejected until restart.
 - **Loss:** the player is captured (§6.6). Other loss conditions (turn limit, etc.) are not specified. [D-12]
-- **Restart:** the player can restart the mission at any time, including after win/loss. Restart restores the exact initial state: player position, AP, turn counter, objective, every guard (position, facing, state, route progress, knowledge), event log and information counters.
+- **Restart:** the player can restart the mission at any time, including after win/loss. Restart restores the exact initial state: player position, AP, turn counter, objectives (including the optional intelligence), every guard (position, facing, state, route progress and schedule, knowledge), camera facings, event log and information counters.
 - Scoring/rating is not specified. [D-12]
 
 ---
@@ -136,6 +137,7 @@ During the player phase, the player may undo recent **safe** movements, most rec
   - any change to security communications;
   - equipment use or inventory consumption;
   - acquiring the objective;
+  - collecting the optional security intelligence (M3C.2, D-40);
   - completing or failing the mission;
   - ending the turn.
 - If an irreversible event happens during any step of a sprint, the **whole** sprint is committed.
@@ -144,7 +146,16 @@ During the player phase, the player may undo recent **safe** movements, most rec
 - Undo never creates AP beyond the turn's budget and never refunds equipment, objectives or guard consequences.
 - Walking back is a normal action that costs AP; it is not an undo.
 - **Hidden-information rule for future systems:** there is no fog of war yet. Any future system that can reveal previously hidden information (fog of war, camera feeds, intel pickups and similar) must treat a revealing movement as an irreversible boundary, through the irreversibility probe or explicit commit described in ARCHITECTURE.md §6.1.
-- Controls: **Ctrl+Z** or the *Undo Move* button. The HUD shows how many moves can be undone, or why earlier movement is locked.
+- Controls: **Ctrl+Z** or the *Undo* button. The HUD shows how many moves can be undone, or why earlier movement is locked.
+- Rotating cameras (§8.2) turn only at the end of the enemy phase, so they never affect player-phase undo; camera state is part of the compared snapshots (D-40).
+
+### 5.5 Security intelligence (optional objective, M3C.2, D-38)
+
+- An intelligence cabinet (`I` in the layout) stands in the research facility's Security Office. It is impassable and does not block sight.
+- Collecting it follows the terminal rules (§5.2): the player must be **orthogonally adjacent** and **explicitly** interact (key **I** or the *Intel* button). It costs **2 AP** and emits noise of radius 1 from the player's tile.
+- It can be collected once per mission. Repeated attempts fail without cost; failures for distance, AP or phase cost nothing.
+- Collection is an irreversible boundary for movement rollback (§5.4). The event (`intel`) is player-only: the facility is not told.
+- Victory still requires only the research files and extraction. The intelligence is reachable from the Loading Dock through Storage; the guarantee of an undetected, equipment-free route applies to the primary objective only (D-39).
 
 
 ---
@@ -156,7 +167,7 @@ During the player phase, the player may undo recent **safe** movements, most rec
 - Guard behavior is **deterministic**: identical state and inputs always produce identical decisions. No randomness is used.
 - Guards act **only on observed or reported information**: their own vision, noise they hear, and sighting reports (§6.7). Later milestones add camera reports, alert level and commander directives. Guard movement planning never uses the player's hidden position.
 - Each guard holds a **knowledge record**: a destination tile (last observed position, heard disturbance, or reported location) with its turn and a global sequence number. Older information never overwrites newer information.
-- Level data configures each guard's ID, starting tile, facing and patrol route (waypoints visited in order, looping).
+- Level data configures each guard's ID, starting tile, facing and patrol route (waypoints visited in order, looping or back-and-forth, with optional stops; §6.8).
 
 ### 6.2 States and transitions (D-03, D-14)
 
@@ -224,6 +235,14 @@ Moving adjacent to a guard never causes an immediate capture: capture is only ch
 - Older reports never overwrite newer knowledge.
 - **Camera reports (M3B):** a camera observation is broadcast to every active guard that does not currently see the player; they investigate the reported tile. Receiving one is not a detection (§8.2).
 - **Discovery reports (M3B):** a discovered incapacitated guard's tile is broadcast with lower priority than player observations (§8.5).
+
+### 6.8 Patrol schedules (M3C.2, D-37)
+
+- A waypoint is either a tile or `{pos, wait, look}`. `wait` is the number of activations the guard stays at the waypoint; `look` is a list of cardinal facings it turns to, one per activation. The stop lasts `max(wait, number of looks)` activations; after the looks it keeps the last facing.
+- A route is a loop by default; `pingpong` routes walk back and forth (A B C B A B ...), reversing at the ends without repeating the end waypoint.
+- A stop happens only when the guard **arrives** at the waypoint while patrolling. Leaving patrol (investigate, search, pursue, incapacitated) cancels the stop; on return to patrol the guard heads for its current waypoint and stops there again.
+- Movement allowances are unchanged (1 tile per patrol activation). Stall handling (skip a blocked waypoint) also ends any stop.
+- Schedules are fully deterministic and restart restores them.
 
 ---
 
@@ -295,8 +314,10 @@ The mission must be completable without using the stun device or takedowns. Sinc
 
 ### 8.2 Security cameras (D-09)
 
-- Stationary, wall-mounted, with configurable position, facing, range (default 5) and field of view (default 90°). They use the shared vision rule (§6.3), including occlusion by walls and closed doors. Coverage overlays use the same calculation.
-- Detection is immediate. Cameras never move, capture or get disabled (rotating cameras and disabling: deferred).
+- Wall-mounted, with configurable position, facing, range (default 5) and field of view (default 90°). They use the shared vision rule (§6.3), including occlusion by walls and closed doors. Coverage overlays use the same calculation.
+- **Rotating cameras (M3C.2, D-36):** a camera may have a `sequence` of 2–3 cardinal facings. It starts on the first and advances one step (cyclically) at the **end of each enemy phase**, after all guard activations and incapacitation timers. Coverage and detection, including discovery, are re-evaluated immediately after the rotation, so a camera that turns toward the player sees them before the next player phase. Cameras without a sequence are stationary.
+- The next facing of a rotating camera is shown in advance (§10.6).
+- Detection is immediate, also during player movement. Cameras never move position, capture or get disabled (disabling: deferred).
 - Evaluated with every perception update: after each player step, guard step or rotation, door change, incapacitation and recovery.
 - On a new observation the camera escalates to Confirmed Intrusion and reports the **observed** tile to all active guards that do not see the player. An unchanged observation (same tile, still in view) is not reported again. A different tile, or seeing the player again after losing sight, is a new observation.
 - Receiving a camera report is not a detection: it never sets Pursue, never enables capture, and the receiver does not track the player afterwards.
@@ -312,7 +333,7 @@ The mission must be completable without using the stun device or takedowns. Sinc
 
 All events use one ordered log (`MissionState.events`) with structured fields: `id` (increasing), `turn`, `phase`, `type`, `reporter`, `pos` (observed location or none), `alert_from` / `alert_to`, `authorized`, plus player-facing `text`.
 
-- Types: `sighting`, `camera_sighting`, `lost_contact`, `disturbance`, `report`, `discovery`, `door`, `alert_change`, `search_end`, `abandon`, `recovery`, `capture` (authorized), and `gear`, `incapacitated` (player-only: the facility does not know about them).
+- Types: `sighting`, `camera_sighting`, `lost_contact`, `disturbance`, `report`, `discovery`, `door`, `alert_change`, `search_end`, `abandon`, `recovery`, `capture` (authorized), and `gear`, `incapacitated`, `intel` (player-only: the facility does not know about them).
 - `Mission.security_feed()` exposes only authorized events and only the structured fields. It is the interface for the M4 commander and never contains the player's unobserved position. Door events name the door tile and a "door sensor" reporter, not the player.
 
 ### 8.5 Discovery of incapacitated guards (D-11)
@@ -336,11 +357,13 @@ All events use one ordered log (`MissionState.events`) with structured fields: `
 | Middle | Storage (crate stacks) | Atrium (pillars) | Break Room (tables) |
 | South | Loading Dock (**spawn**) | Maintenance (ring corridor round a pipe block) | Vehicle Bay (parked vehicle, **extraction**) |
 
-- **Population:** 6 guards, each looping one area (Research Lab, Break Room, Atrium, Maintenance, Vehicle Bay, Server Room), and 5 fixed wall cameras covering the Loading Dock door, the Storage aisles, the Atrium centre, the Break Room floor and gap, and the Vehicle Bay floor short of extraction.
+- **Population:** 6 guards, one per area (Research Lab, Break Room, Atrium, Maintenance, Vehicle Bay, Server Room), and 5 wall cameras.
+- **Patrol schedules (M3C.2):** G1 (Research Lab) loops with looks down and left at (22,1) and a 1-activation wait at (17,5); G2 (Break Room) goes back and forth between (17,7) (wait 1), (22,7) and (22,10) (look left); G3 (Atrium) loops with looks up and right at (8,10); G4 (Maintenance) goes back and forth between (8,12) (wait 1), (15,12) and (15,16) (wait 1); G5 (Vehicle Bay) loops with a 2-activation wait at (21,15); G6 (Server Room) loops with a look down at (15,1).
+- **Cameras (M3C.2):** stationary: CAM1 on the Loading Dock door, CAM4 on the Break Room floor and gap (range 4). Rotating: CAM2 on the Storage / Security Office wall (4,6), alternating Storage and Office; CAM3 on the Atrium / Server Room wall (11,6, range 3), alternating Atrium and Server Room; CAM5 on the Maintenance / Vehicle Bay wall (16,16), alternating east and west.
 - **Doors (8):** 2 open, 5 closed, 1 locked. The Security Office's door to the Server Room is locked, so the office is reached only through Storage. The Research Lab has two entrances: the Break Room door and the Server Room door.
 - **Routes:** four one-tile gaps join the bands. No single door or gap is required to reach the terminal or extraction (verified by test). Camera coverage makes some connections costly: the Atrium–Maintenance gap and the Loading Dock–Maintenance door are watched.
-- **Completable undetected and without equipment:** a reference route that never raises Confirmed Intrusion is replayed by a test.
-- The Security Office has no objective yet; additional objectives arrive in M3C.2.
+- **Completable undetected and without equipment:** a reference route that never raises Confirmed Intrusion is replayed by a test (regenerated for M3C.2).
+- **Optional objective:** the security intelligence cabinet at (3,3) in the Security Office (§5.5). A second tested route collects it and still wins.
 
 ---
 
@@ -387,7 +410,8 @@ Dark cyberpunk atmosphere with minimalist tactical visuals: readable grid tiles,
 
 - **Top:** mission objective and security alert level.
 - **Center:** playable facility map.
-- **Right:** turn counter, action points, equipment (with charges) and end-turn control.
+- **Right:** turn counter, action points, files and optional-intelligence status, movement mode, equipment (with charges), interactions (terminal, intel, door), end turn, undo / patrol preview / restart, guard states.
+- **Results:** the end banner and a `[RESULT]` log line state the outcome and whether the optional intelligence was collected.
 - **Bottom:** security communications and event log.
 
 ### 10.4 Accessibility
@@ -401,6 +425,12 @@ Color is never the sole indicator of a gameplay state. Alert levels, guard state
 - Resizing never changes the logical grid. Mouse targeting and drawing use the same pixel ↔ tile conversion.
 - To fit six guards and the larger map at 1280 × 720, the guard list shows two guards per line, and the bottom panel has a fixed height so the map does not resize as the log fills.
 - Camera controls (zoom, pan) and the final interface redesign are deferred to M5.
+
+### 10.6 Patrol and camera preview (M3C.2, D-29, D-36)
+
+- **Patrol preview** (key **P** or the *Patrols* button; on demand, available in every phase and while targeting; presentation only): for each **patrolling** guard, a dashed path through its next 6 scheduled activations, with activation numbers on the tiles (several numbers on one tile = a stop), look facings as short ticks, and a diamond on its next waypoint tagged `W<id>` and, if it has a stop, `WAIT n` or `LOOK n`.
+- The forecast is produced by the same patrol code on a copy of the guard, assuming no interference (other guards, the player, new information). Guards that are investigating, searching, pursuing or incapacitated show **OFF ROUTE** instead: their movement is not predictable from the schedule.
+- **Rotating cameras** are tagged `ROT`. A hollow wedge shows the facing after the next enemy phase, and dashed outlines mark the tiles that will newly enter coverage.
 
 ---
 

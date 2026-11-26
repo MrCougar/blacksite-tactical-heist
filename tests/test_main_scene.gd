@@ -144,6 +144,7 @@ func test_guard_status_and_capture_presentation() -> void:
 	assert_true(main._status_label.text.contains("CAPTURED"), "defeat banner shown")
 	assert_true(main._objective_label.text.contains("Failed"), "objective shows failure")
 	assert_true(main._log_label.text.contains("captured you"), "capture in event log")
+	assert_true(main._log_label.text.contains("[RESULT] Captured."), "results line on defeat (D-38)")
 	var pos: Vector2i = m.state.player_pos
 	_key(main, KEY_UP)
 	_key(main, KEY_DOWN)

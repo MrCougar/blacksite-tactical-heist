@@ -14,6 +14,8 @@ var ap: int = 0
 var turn: int = 0
 var phase: Phase = Phase.PLAYER
 var files_acquired: bool = false
+## Optional secondary objective (D-38). Does not affect victory.
+var intel_acquired: bool = false
 var mission_complete: bool = false
 var mission_failed: bool = false
 var guards: Array[Guard] = []
@@ -53,6 +55,7 @@ func reset(spawn: Vector2i, starting_ap: int, decoys: int = 0, stuns: int = 0, i
 	turn = 1
 	phase = Phase.PLAYER
 	files_acquired = false
+	intel_acquired = false
 	mission_complete = false
 	mission_failed = false
 	guards.clear()
@@ -71,6 +74,7 @@ func to_dict() -> Dictionary:
 		"turn": turn,
 		"phase": phase,
 		"files_acquired": files_acquired,
+		"intel_acquired": intel_acquired,
 		"mission_complete": mission_complete,
 		"mission_failed": mission_failed,
 		"guards": guard_dicts,

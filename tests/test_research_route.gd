@@ -48,3 +48,20 @@ func test_route_wins_in_the_main_scene() -> void:
 	assert_true(main._alert_label.text.contains("ALERT 0") or main._alert_label.text.contains("ALERT 1"), "alert never confirmed")
 	main.queue_free()
 	await tree.process_frame
+
+
+func test_primary_route_wins_without_intel() -> void:
+	var m := _facility()
+	assert_eq(StealthRoute.play_route(m, StealthRoute.RESEARCH_ROUTE), -1, "route accepted")
+	assert_true(m.state.mission_complete, "victory without the optional objective (D-38)")
+	assert_true(not m.state.intel_acquired, "intel not collected")
+
+
+func test_intel_route_collects_intel_and_wins() -> void:
+	var m := _facility()
+	var route: Array[String] = StealthRoute.RESEARCH_INTEL_ROUTE
+	assert_eq(StealthRoute.play_route(m, route), -1, "intel route accepted")
+	assert_true(m.state.intel_acquired, "security intelligence collected")
+	assert_true(m.state.mission_complete, "victory with the optional objective")
+	assert_eq(count_events(m, "intel"), 1, "one intel event")
+	assert_true(m.state.alert_level != MissionState.Alert.CONFIRMED, "never Confirmed Intrusion at the end")

@@ -36,6 +36,10 @@ var mission: Mission
 ## Equipment targeting overlay (set by the HUD; display only).
 var targets: Array[Vector2i] = []
 var cursor: Vector2i = NO_TILE
+## Patrol preview overlay (D-29), toggled by the HUD. Presentation state only.
+var show_patrols: bool = false
+## Enemy-phase activations shown by the patrol preview.
+const FORECAST_ACTIVATIONS := 6
 ## Current on-screen tile size in pixels and the grid's top-left corner in local coordinates.
 var tile_px: int = TILE_SIZE
 var grid_origin: Vector2 = Vector2.ZERO
@@ -132,6 +136,11 @@ func _draw() -> void:
 		_draw_vision(g)
 	_draw_terminal(map, font)
 	_draw_extraction(map, font)
+	if map.has_intel:
+		_draw_intel(map, font)
+	if show_patrols:
+		for g in mission.state.guards:
+			_draw_forecast(g, font)
 	for g in mission.state.guards:
 		_draw_target(g, font)
 	for g in mission.state.guards:
@@ -174,14 +183,26 @@ func _draw_door(map: MissionMap, pos: Vector2i, font: Font) -> void:
 
 
 ## Camera coverage (same rule as camera detection): faint tint with horizontal scan lines.
+## Rotating cameras (D-36) also outline, dashed, the tiles they will cover after the next rotation.
 func _draw_camera_coverage(cam: Camera) -> void:
 	var color := Palette.DANGER if cam.sees_player else Palette.SUSPICION.lerp(Palette.TEXT, 0.4)
-	for tile in mission.camera_tiles(cam):
+	var now := mission.camera_tiles(cam)
+	for tile in now:
 		var rect := _tile_rect(tile).grow(-2)
 		draw_rect(rect, Color(color, 0.12 if not cam.sees_player else 0.2))
 		for i in 3:
 			var y := rect.position.y + rect.size.y * (0.25 + 0.25 * i)
 			draw_line(Vector2(rect.position.x + 4, y), Vector2(rect.end.x - 4, y), Color(color, 0.35), 1.0)
+	if not cam.is_rotating():
+		return
+	var next_color := Color(Palette.SUSPICION, 0.85)
+	for tile in mission.camera_next_tiles(cam):
+		if now.has(tile):
+			continue
+		var r := _tile_rect(tile).grow(-5)
+		var corners := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+		for i in 4:
+			draw_dashed_line(corners[i], corners[(i + 1) % 4], next_color, 2.0, 4.0)
 
 
 ## Camera: diamond body on its wall tile, facing wedge, id and "CAM" tag.
@@ -194,8 +215,15 @@ func _draw_camera(cam: Camera, font: Font) -> void:
 	var f := Vector2(cam.facing)
 	var side := Vector2(-f.y, f.x)
 	draw_colored_polygon(PackedVector2Array([c + f * 20.0, c + f * 12.0 + side * 6.0, c + f * 12.0 - side * 6.0]), color)
+	var tag := "CAM"
+	if cam.is_rotating():
+		# Hollow wedge: the facing after the next enemy phase (D-36).
+		var n := Vector2(cam.next_facing())
+		var ns := Vector2(-n.y, n.x)
+		draw_polyline(PackedVector2Array([c + n * 21.0, c + n * 12.0 + ns * 6.0, c + n * 12.0 - ns * 6.0, c + n * 21.0]), color, 2.5)
+		tag = "ROT"
 	_draw_label(font, Rect2(c - Vector2(11, 11), Vector2(22, 22)), "C%d" % cam.id, color, 10)
-	_draw_label(font, Rect2(rect.position, Vector2(TILE_SIZE, 12)), "CAM", color, 9)
+	_draw_label(font, Rect2(rect.position, Vector2(TILE_SIZE, 12)), tag, color, 9)
 
 
 ## Valid targets: dashed cyan frame with a dot. Selected target: solid frame with corner brackets.
@@ -275,6 +303,70 @@ func _draw_terminal(map: MissionMap, font: Font) -> void:
 	if not acquired and mission.can_reach_terminal():
 		draw_rect(_tile_rect(map.terminal).grow(-1), Palette.OBJECTIVE.lightened(0.3), false, 2.0)
 	_draw_label(font, rect, "OK" if acquired else "TERM", Palette.OBJECTIVE)
+
+
+## Optional intelligence cabinet (D-38): framed cabinet with drawer handles; "INTEL", then "OK".
+func _draw_intel(map: MissionMap, font: Font) -> void:
+	var tile_rect := _tile_rect(map.intel)
+	var rect := tile_rect.grow(-4)
+	var acquired := mission.state.intel_acquired
+	var color := Palette.OBJECTIVE.darkened(0.35) if acquired else Palette.OBJECTIVE.lerp(Palette.PLAYER, 0.5)
+	draw_rect(tile_rect, Palette.WALL.darkened(0.1))
+	draw_rect(rect, Palette.BACKGROUND)
+	draw_rect(rect, color, false, 2.0)
+	for y in [rect.position.y + 7.0, rect.end.y - 7.0]:
+		draw_line(Vector2(rect.get_center().x - 6.0, y), Vector2(rect.get_center().x + 6.0, y), color, 2.0)
+	if not acquired and mission.can_reach_intel():
+		draw_rect(tile_rect.grow(-1), color.lightened(0.3), false, 2.0)
+	_draw_label(font, rect, "OK" if acquired else "INTEL", color, 10)
+
+
+## Patrol preview (D-29): the next FORECAST_ACTIVATIONS scheduled activations of a patrolling guard
+## (numbered positions, look facings) and its next waypoint with that waypoint's behaviour. Guards
+## that are not patrolling are marked OFF ROUTE: their movement is not predictable from the schedule.
+func _draw_forecast(g: Guard, font: Font) -> void:
+	var color := state_color(Guard.State.PATROL)
+	if g.state != Guard.State.PATROL:
+		_draw_label(font, Rect2(_tile_rect(g.pos).position + Vector2(0, TILE_SIZE - 12), Vector2(TILE_SIZE, 12)), "OFF ROUTE", state_color(g.state), 8)
+		return
+	if g.route.is_empty():
+		return
+	var steps := mission.forecast(g, FORECAST_ACTIVATIONS)
+	var points := PackedVector2Array([_tile_rect(g.pos).get_center()])
+	var numbers := {}
+	for i in steps.size():
+		var e: Dictionary = steps[i]
+		var p: Vector2i = e["pos"]
+		var center := _tile_rect(p).get_center()
+		if points[points.size() - 1] != center:
+			points.append(center)
+		if not numbers.has(p):
+			numbers[p] = []
+		numbers[p].append(str(i + 1))
+		if e["kind"] == "look":
+			var f := Vector2(e["facing"])
+			draw_line(center, center + f * 18.0, Color(color, 0.8), 2.0)
+	for i in points.size() - 1:
+		draw_dashed_line(points[i], points[i + 1], Color(color, 0.7), 2.0, 5.0)
+	for p in numbers:
+		var r := _tile_rect(p)
+		_draw_label(font, Rect2(r.position + Vector2(TILE_SIZE * 0.5, TILE_SIZE - 14), Vector2(TILE_SIZE * 0.5, 14)), ",".join(numbers[p]), color, 9)
+	var wp: Vector2i = g.route[g.route_index]
+	var wc := _tile_rect(wp).get_center()
+	draw_polyline(PackedVector2Array([wc + Vector2(0, -20), wc + Vector2(20, 0), wc + Vector2(0, 20), wc + Vector2(-20, 0), wc + Vector2(0, -20)]), Color(color, 0.9), 1.5)
+	_draw_label(font, Rect2(_tile_rect(wp).position + Vector2(0, TILE_SIZE - 14), Vector2(TILE_SIZE * 0.5, 14)), "W%d" % g.id, color, 9)
+	var behaviour := waypoint_tag(g, g.route_index)
+	if not behaviour.is_empty():
+		_draw_label(font, Rect2(_tile_rect(wp).position + Vector2(0, 10), Vector2(TILE_SIZE, 12)), behaviour, color, 8)
+
+
+## Scheduled behaviour at a waypoint (D-37): "WAIT n", "LOOK n" or "" when the guard walks on.
+static func waypoint_tag(g: Guard, index: int) -> String:
+	var looks: int = g.route_look[index].size()
+	var wait: int = g.route_wait[index]
+	if looks > 0:
+		return "LOOK %d" % maxi(looks, wait)
+	return "WAIT %d" % wait if wait > 0 else ""
 
 
 func _draw_extraction(map: MissionMap, font: Font) -> void:

@@ -1,6 +1,6 @@
 # Blacksite: Tactical Heist — Roadmap
 
-Status: M0, M1, M2, M3A, M3A.1, M3B and M3C.1 complete (2026-11-26). Next: M3C.2. M3C is split into M3C.1, M3C.2 and M3C.3. M3 is split into M3A, M3A.1, M3B and M3C. No fixed release deadline; priority is a complete, reliable game with steady progress.
+Status: M0, M1, M2, M3A, M3A.1, M3B, M3C.1 and M3C.2 complete (2026-11-27). M3C.3 rescoped to confirmed defects and material exploits and recommended for closure without implementation; comprehensive balancing moved to M5E. Next: M4. M3C is split into M3C.1, M3C.2 and M3C.3. M3 is split into M3A, M3A.1, M3B and M3C. No fixed release deadline; priority is a complete, reliable game with steady progress.
 
 Each milestone must be **independently testable**: its acceptance criteria are verified by automated headless tests where possible and by the manual checklists in [TESTING.md](TESTING.md). A milestone is not complete until its criteria pass, [PROGRESS.md](PROGRESS.md) and [CHANGELOG.md](../CHANGELOG.md) are updated, and any rule changes are in [GDD.md](GDD.md).
 
@@ -11,7 +11,7 @@ Decisions marked [D-xx] (see PROGRESS.md) listed under a milestone must be resol
 ## Dependency overview
 
 ```
-M0 ─► M1 ─► M2 ─► M3A ─► M3A.1 ─► M3B ─► M3C.1 ─► M3C.2 ─► M3C.3 ─► M4 ─► M5 ─► M6
+M0 ─► M1 ─► M2 ─► M3A ─► M3A.1 ─► M3B ─► M3C.1 ─► M3C.2 ─► M3C.3 ─► M4 ─► M5 (… M5E) ─► M6
                                   └──────────────────►┘   (M5 art/audio can start after M3B rules stabilize)
 ```
 
@@ -24,9 +24,9 @@ M0 ─► M1 ─► M2 ─► M3A ─► M3A.1 ─► M3B ─► M3C.1 ─► M3
 | M3B | M3A.1 | D-08, D-09, D-10, D-11 (all resolved) |
 | M3C.1 | M3B | D-28 (resolved) |
 | M3C.2 | M3C.1 | D-29, D-36, D-37, D-38, D-39, D-40 |
-| M3C.3 | M3C.2 | D-25, D-27, D-30 |
+| M3C.3 | M3C.2 | — (defects and material exploits only; none open) |
 | M4 | M3C.3 | D-15, D-16, D-17 |
-| M5 | M3C.3 (rules), M4 (commander UI) | D-12, D-13 |
+| M5 | M3C.3 (rules), M4 (commander UI) | D-12, D-13; M5E: D-25, D-27, D-30 |
 | M6 | M5 | — |
 
 ---
@@ -191,7 +191,7 @@ Each stage is independently testable and closes with its own manual verification
 
 #### M3C.1 — Facility expansion and increased population
 
-**Status:** complete (2026-11-26); manual verification passed. Further difficulty balancing deferred to M3C.3.
+**Status:** complete (2026-11-26); manual verification passed. Further difficulty balancing deferred to M5E.
 
 **Scope:** new handcrafted 24 × 18 research facility (`levels/research_facility.gd`) with 6 guards, 5 fixed cameras, 8 doors and 9 named areas, becoming the playable mission. Responsive map scaling (D-28). Performance evaluation on the larger map. The greybox and security facility stay as regression fixtures. No balance-value changes.
 
@@ -215,15 +215,29 @@ Acceptance criteria (A = automated, M = manual). Tests in `test_research_facilit
 
 #### M3C.2 — Rotating cameras, patrol variety, patrol readability, additional objectives
 
-**Scope (planned):** rotating/sweeping cameras (extends D-09), more varied patrol patterns (pauses, look-arounds, non-loop routes), patrol readability aids (D-29), additional mission objectives. Needs design decisions before starting.
+**Status:** complete (2026-11-27); manual verification passed.
 
-Acceptance criteria (to be detailed when the stage starts): every new behaviour is deterministic and covered by tests; an undetected equipment-free route still exists; rollback probes cover new security state; readability checked manually.
+**Scope:** rotating cameras (D-36), patrol variety (D-37), patrol preview (D-29), optional security intelligence (D-38), route guarantee (D-39), rollback rules (D-40). Balance values stay for M5E.
 
-#### M3C.3 — Comprehensive difficulty and gameplay balancing
+Acceptance criteria:
+1. Three cameras rotate through 2–3 cardinal facings, one step at the end of each enemy phase; two stay stationary. The next facing is shown. *(test_rotating_cameras)*
+2. Coverage and detection are re-evaluated immediately after a rotation; detection during player movement stays immediate. *(test_rotating_cameras)*
+3. Patrols support waypoint waits, look stops, loop and back-and-forth routes; deterministic; restart restores them; plain routes behave as before; movement allowances unchanged. *(test_patrol_schedule)*
+4. The facility uses a meaningful mixture of schedules. *(GDD §8.7)*
+5. An on-demand preview shows scheduled routes, next waypoints and waypoint behaviour; it matches actual scheduled behaviour; non-patrolling guards are not predicted. *(test_patrol_schedule, test_patrol_preview_ui)*
+6. Security intelligence: explicit orthogonal interaction, 2 AP, once per mission, irreversible, restart clears it; HUD and results show its status; victory works with and without it. *(test_intel, test_research_route)*
+7. An undetected, equipment-free route for the primary objective exists and is replayed; the intel is shown to be achievable. *(test_research_route)*
+8. Existing undo restrictions unchanged; camera rotation does not affect player-phase undo. *(test_rotating_cameras, test_undo)*
+9. All previous tests pass; HUD fits 1280 × 720; responsiveness budget met. *(full suite, test_map_scaling)*
+10. Manual: readability of the preview, rotating cameras and intel HUD (TESTING.md §4).
 
-**Scope (planned):** difficulty targets (D-30), quiet movement cost (D-27), the line-of-sight exploit (D-25), and tuning of the M3C.1/M3C.2 content. Balance changes only through configuration resources.
+#### M3C.3 — Confirmed gameplay defects and material exploits (revised 2026-11-27)
 
-Acceptance criteria (to be detailed with D-30): measured targets met and recorded; every change justified in the CHANGELOG; all tests pass; playtest feedback recorded.
+**Scope:** only confirmed gameplay defects and material exploits that should be fixed before M4. Comprehensive balancing moved to M5E.
+
+**Status:** review complete; no confirmed defects or material exploits are open (PROGRESS.md, "M3C.3 review"). **Recommended for closure without implementation**, pending approval.
+
+Acceptance criteria (if reopened): each fix has a reproducing test; all tests pass; the primary undetected route still exists.
 
 ---
 
@@ -244,11 +258,13 @@ Acceptance criteria:
 
 ## M5 — Visual assets, animation, audio, interface, balancing
 
-**Scope:** final palette application, sprites, lighting, animation, audio, HUD polish, mouse-based movement (deferred from M1, D-24), final mission layout, balance pass, replayability (D-13).
+**Scope:** final palette application, sprites, lighting, animation, audio, HUD polish, mouse-based movement (deferred from M1, D-24), final mission layout, replayability (D-13). Sub-stages are defined when M5 starts; comprehensive gameplay balancing is the final sub-stage, **M5E**, after visual and audio development.
+
+**M5E — Comprehensive gameplay balancing (moved from M3C.3, 2026-11-27):** difficulty targets (D-30), quiet movement cost (D-27), the line-of-sight capture delay (D-25), patrol-preview difficulty, and tuning of all mission content. Balance changes only through configuration resources. Criteria: measured targets met and recorded; every change justified in the CHANGELOG; all tests pass; playtest feedback recorded.
 
 Acceptance criteria:
 1. All HUD regions per GDD §10.3 present; every state indicator passes the "no color-only" checklist.2. Animations are driven by events and do not affect simulation results (replay hash identical with animations on/off).
-3. Balance values changed only through configuration resources; changes recorded in CHANGELOG.
+3. (M5E) Balance values changed only through configuration resources; changes recorded in CHANGELOG.
 4. Solvability test (M3-8) still passes on the final map.
 5. Playtest checklist completed: at least one stealth-only win and one detected-then-escaped run.
 6. Mouse-based movement issues the same validated commands as the keyboard (identical state after equivalent input sequences).

@@ -10,7 +10,7 @@ A single-player, turn-based tactical stealth game in 2D top-down view. Infiltrat
 
 ## Status
 
-**Milestone M3C.1 (facility expansion): complete.** Next: M3C.2 (rotating cameras, patrol variety, objectives). The playable mission is now a 24 × 18 research facility with nine areas, six guards, five cameras and eight doors. The map scales to fit the window. The earlier 12 × 10 levels remain as test fixtures. M3B (facility security) is complete. The playable mission now has interactive doors, security cameras, a three-level facility alert, and discovery of incapacitated guards. The original greybox remains as a test fixture. The greybox prototype has grid movement with walk/quiet/sprint modes, action points and turns, two patrolling guards with vision cones, hearing, pursuit, search, sighting reports and capture, plus the terminal objective, extraction and restart. See [docs/PROGRESS.md](docs/PROGRESS.md) for verification details and open decisions.
+**Milestone M3C.2 (gameplay depth): complete.** Next: M3C.3 (defects and material exploits only; closure without implementation recommended), then M4 (AI security commander). Comprehensive balancing moved to M5E. It adds rotating cameras, patrol stops and back-and-forth routes, a patrol preview (P), and an optional security-intelligence objective (I). M3C.1 (facility expansion) is complete. The playable mission is now a 24 × 18 research facility with nine areas, six guards, five cameras and eight doors. The map scales to fit the window. The earlier 12 × 10 levels remain as test fixtures. M3B (facility security) is complete. The playable mission now has interactive doors, security cameras, a three-level facility alert, and discovery of incapacitated guards. The original greybox remains as a test fixture. The greybox prototype has grid movement with walk/quiet/sprint modes, action points and turns, two patrolling guards with vision cones, hearing, pursuit, search, sighting reports and capture, plus the terminal objective, extraction and restart. See [docs/PROGRESS.md](docs/PROGRESS.md) for verification details and open decisions.
 
 | Milestone | Scope |
 |---|---|
@@ -19,9 +19,9 @@ A single-player, turn-based tactical stealth game in 2D top-down view. Infiltrat
 | M2 | Guards, pathfinding, vision, detection, pursuit, capture |
 | M3A | Equipment, player abilities, incapacitation and recovery |
 | M3B | Cameras, doors, facility alert levels, security events |
-| M3C | 20 × 16 map, difficulty adjustment, preliminary balancing |
+| M3C | 24 × 18 facility (M3C.1), gameplay depth (M3C.2), defect and exploit review (M3C.3) |
 | M4 | AI security commander, backend integration, validation, offline fallback |
-| M5 | Visual assets, animation, audio, interface, balancing |
+| M5 | Visual assets, animation, audio, interface; comprehensive balancing (M5E) |
 | M6 | Regression testing, documentation, Windows export, release |
 
 ## Documentation

@@ -59,3 +59,8 @@ extends Resource
 @export var door_cost: int = 1
 ## Noise at the acting character's tile when the player opens or closes a door.
 @export var door_noise: int = 2
+
+@export_group("Secondary objective (D-38)")
+@export var intel_cost: int = 2
+## Noise at the player's tile when collecting the intelligence (same as the terminal).
+@export var intel_noise: int = 1

@@ -15,7 +15,7 @@ extends SceneTree
 ## a small length penalty: not guaranteed shortest, but tractable. Every route is verified by
 ## replaying it on a fresh mission in the tests.
 ## Prints the route in the format used by tests/stealth_route.gd. Commands: walk, quiet move,
-## terminal, door interaction and end turn (sprint is never silent). States are cloned, not
+## terminal, intel ("N"), door interaction and end turn (sprint is never silent). States are cloned, not
 ## replayed; the found route is verified by replaying it in the tests.
 
 const Mission = preload("res://core/mission.gd")
@@ -27,7 +27,7 @@ const GridNav = preload("res://core/grid_nav.gd")
 
 const MAX_NODES := 400000
 const DIRS := {"U": Vector2i.UP, "D": Vector2i.DOWN, "L": Vector2i.LEFT, "R": Vector2i.RIGHT}
-const COMMANDS := ["W:U", "W:D", "W:L", "W:R", "Q:U", "Q:D", "Q:L", "Q:R", "O:U", "O:D", "O:L", "O:R", "T", "E"]
+const COMMANDS := ["W:U", "W:D", "W:L", "W:R", "Q:U", "Q:D", "Q:L", "Q:R", "O:U", "O:D", "O:L", "O:R", "T", "N", "E"]
 
 var level := "greybox"
 var prefix: Array = []
@@ -130,6 +130,8 @@ func _by_legs() -> Array:
 		var goal_tiles: Array[Vector2i] = []
 		if leg is String and leg == "T":
 			goal_tiles = _terminal_access(root)
+		elif leg is String and leg == "I":
+			goal_tiles = _intel_access(root)
 		elif leg is String and leg == "E":
 			goal_tiles = [root.map.extraction] as Array[Vector2i]
 		else:
@@ -138,6 +140,8 @@ func _by_legs() -> Array:
 		var done := func(m: Mission) -> bool:
 			if leg is String and leg == "T":
 				return m.state.files_acquired
+			if leg is String and leg == "I":
+				return m.state.intel_acquired
 			if leg is String and leg == "E":
 				return m.state.mission_complete
 			return m.state.player_pos == goal_tiles[0]
@@ -219,6 +223,14 @@ static func _heuristic(m: Mission, to_terminal: Dictionary, to_exit: Dictionary,
 	if m.state.files_acquired:
 		return to_exit.get(m.state.player_pos, 99)
 	return to_terminal.get(m.state.player_pos, 99) + terminal_leg
+
+
+static func _intel_access(m: Mission) -> Array[Vector2i]:
+	var tiles: Array[Vector2i] = []
+	for d in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+		if m.map.has_intel and m.map.is_guard_passable(m.map.intel + d):
+			tiles.append(m.map.intel + d)
+	return tiles
 
 
 static func _terminal_access(m: Mission) -> Array[Vector2i]:
@@ -325,6 +337,8 @@ static func apply_all(m: Mission, commands: Array) -> bool:
 				ok = m.interact_door(m.state.player_pos + DIRS[command[2]]).ok
 			"T":
 				ok = m.interact_terminal().ok
+			"N":
+				ok = m.interact_intel().ok
 			"E":
 				ok = m.end_turn().ok and m.run_enemy_phase().ok
 		if not ok:
