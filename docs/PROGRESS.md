@@ -4,8 +4,37 @@ Last updated: 2026-11-25
 
 ## Current milestone
 
-**M3A.1 — Four-AP budget and movement rollback: complete.** Automated tests pass; manual gameplay verification performed (positive feedback) and M3A.1 approved by the project owner (2026-11-25).
-Previous: M3A complete (`61c7313`). Next: **M3B** (cameras, doors, alert levels, security events), blocked on D-08, D-09, D-10 and the discovery part of D-11.
+**M3B — Facility security: complete.** Automated tests pass; manual gameplay verification performed and M3B approved by the project owner (2026-11-26).
+Previous: M3A.1 complete (`e8322f5`). Next: **M3C** (20 × 16 map, difficulty, preliminary balancing), blocked on D-27 – D-30.
+
+### M3B verification (2026-11-26)
+
+| Check | Type | Result |
+|---|---|---|
+| Headless suite (`tools/run_tests.ps1`, with leak detection) | Automated | **181 passed, 0 failed** (133 earlier tests, 2 adapted, + 48 new), no script errors, no leaks |
+| Mutation checks | Automated | 7 of 7 caught (one test strengthened first; see TESTING.md §2.1.5) |
+| Undetected route on the security facility (`find_stealth_route.gd -- security`) | Automated | Found: 30 commands, alert never Confirmed, no equipment; replayed and verified by a test |
+| Windowed launch; screenshots of start, door targeting and camera sighting | Semi-automated | Alert indicator, door states, camera markers and coverage, door targeting and security log render correctly. A clipped log line was found and fixed (log reduced to 5 lines) |
+| Interactive play (TESTING.md §4, M3B checklist) | Manual | **Passed**: security systems work correctly; playtest feedback recorded below |
+
+### M3B design notes: implementation interpretations
+
+Where D-08 to D-11 were silent, these choices were made and recorded in GDD §8. **M3B review (2026-11-26): the six implementation decisions in the completion report were approved** (items 1, 3, 4, 5, 6 and 8 below; item 2 is D-35, also approved).
+1. **Decay timing:** a phase is uneventful when no qualifying incident occurred since the previous evaluation and no guard was investigating or searching at the start or end of the phase. The enemy phase right after a player-phase incident is therefore never uneventful. Qualifying incidents: noise responses, guard sightings, camera sightings, discoveries.
+2. **Confirmed search budget 5 also applies to Investigate,** because D-26 ties Investigate to Search's budget (D-35, approved).
+3. **Camera re-reports:** an observation is new when the camera starts seeing the player again or the player is on a different tile. While in view, a moving player is therefore reported tile by tile (direct observation).
+4. **Camera report receivers:** every active guard not currently seeing the player, including searching guards (newer player information).
+5. **Discovery report receivers:** patrolling guards and investigators whose knowledge came from noise, discovery or recovery. Pursuing guards, searching guards and investigators acting on a sighting or camera report keep their contact. Implemented with a new `info_source` on guard knowledge.
+6. **Guards opening doors make no noise;** D-10 specifies door noise for player interactions only.
+7. **Door noise is emitted after the door changes,** so closing a door also stops its own noise.
+8. **Security feed:** player door events are reported by a "door sensor" without actor identity. Equipment use and incapacitation are player-only until discovered.
+9. **Cameras are wall-mounted** and never occupy floor. Guard patrol waypoints may not be door tiles.
+10. **The playable mission moved to `levels/security_facility.gd`;** the original greybox stays the `Mission.new()` default and regression fixture.
+11. **The event log shows 5 lines** (was 6) so the bottom panel fits at 1280 × 720 with security messages.
+
+### M3A.1 closure
+
+**M3A.1 — Four-AP budget and movement rollback: complete** (committed `e8322f5`). 133 automated tests; manual verification passed (2026-11-25).
 
 ### M3A.1 verification (2026-11-25)
 
@@ -151,7 +180,9 @@ No approved decision was changed. The greybox layout is unchanged; only guards w
 - [x] D-25 retained provisionally; D-26 approved.
 - [x] Manual M3A play-through passed; M3A committed `61c7313` and pushed.
 - [x] Manual M3A.1 play-through passed; M3A.1 committed and pushed (`feat: implement M3A.1 four-AP budget and movement rollback`).
-- [ ] Resolve M3B-blocking decisions: D-08, D-09, D-10, D-11 (discovery). Then M3C: D-27 – D-30.
+- [x] Manual M3B play-through passed; M3B committed and pushed (`feat: implement M3B facility security`).
+- [x] D-35 approved.
+- [ ] Resolve M3C decisions: D-27 – D-30.
 
 ### M2 playtest feedback (project owner, 2026-11-25)
 
@@ -165,6 +196,23 @@ No approved decision was changed. The greybox layout is unchanged; only guards w
 | Gameplay depth to be reassessed after tactical equipment and security systems. | Review at the end of M3B and again in M3C. |
 
 Potential exploit (D-25): repeatedly breaking line of sight grants a new reaction turn each time and can delay capture indefinitely. Retained provisionally; must be addressed or accepted in balancing (M3C/M5).
+
+### M3B playtest feedback (project owner, 2026-11-26)
+
+| Observation | Follow-up |
+|---|---|
+| Cameras and the other security systems work correctly. | None |
+| The facility is still too easy to navigate. | M3C.1: larger, more populated facility |
+| Wants a larger, more populated environment with more obstacles, more tension and meaningful tactical decisions. | M3C.1 (24 × 18, 6 guards, 5 cameras, 8 doors); M3C.2 patrol variety, rotating cameras, objectives |
+| Keep 4 AP; don't reduce flexibility prematurely. | 4 AP preserved; balance in M3C.3 |
+
+### Known issues and limitations (M3B)
+
+- Guard cones and camera coverage overlap visually where both apply; both patterns stay visible, but the overlap is busy (M5 polish).
+- The alert *reason* is shown in the event log and the indicator tooltip, not permanently on screen.
+- Guards never close doors and never re-lock them; the facility's door state only moves toward open unless the player closes doors. This follows D-10 (no automatic locking).
+- Several guards can converge on the same reported tile; there is no coordination beyond deterministic ID order (M4 commander territory).
+- `find_stealth_route.gd` keeps cloned missions in memory; fine at 12 × 10 (about 91 s), to be re-checked on the 20 × 16 map.
 
 ### Known issues and limitations (M3A)
 
@@ -195,10 +243,10 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | ~~D-05~~ | **Resolved (M2):** capture requires a pursuing guard, orthogonal adjacency at activation start, visibility, and a player phase since the newest detection; moving adjacent never captures immediately; capture ends and locks the mission. | — | — |
 | ~~D-06~~ | **Resolved (M3A), revised (M3A.1):** takedown 2 AP, 3 enemy phases, unlimited, silent; orthogonal rear adjacency (tile opposite facing) with the player outside the guard's current vision cone; eligible against Patrol, Investigate and Search guards (earlier awareness or suspicion does not matter); Pursue and Incapacitated guards ineligible; invalid attempts cost nothing; irreversible for movement rollback. *(M3A version: only unaware patrolling guards.)* | — | — |
 | ~~D-07~~ | **Resolved (M3A):** decoy 2 charges, 1 AP, Manhattan 4, line of sight to a valid unoccupied floor tile, noise radius 5 at the target; stun 1 charge, 2 AP, Manhattan 2, line of sight, any active guard state, 2 enemy phases, noise radius 2 at the target; equipment noise is never a sighting. | — | — |
-| D-08 | Alert level triggers, thresholds, decay, per-level effects | — (needs design) | M3B |
-| D-09 | Cameras: fixed vs sweeping, range/FOV, disable-able? | Fixed or scripted sweep, guard vision rules, not disable-able | M3B |
-| D-10 | Doors: do guards open/close doors? Locked-door rules; can the player unlock? | Guards open and pass; locked doors only via level setup or validated directive; player cannot unlock | M3B |
-| D-11 | **Recovery part resolved (M3A):** Incapacitated state; no movement, detection, investigation, reports or capture; still occupies its tile; cannot be re-incapacitated; remaining duration shown; durations count complete enemy phases with no extra action in the final phase; recovers into Search without hidden information. **Open (M3B):** discovery by guards/cameras and alert changes. | Discovery when an active guard or camera sees the incapacitated guard | M3B |
+| ~~D-08~~ | **Resolved (M3B):** Normal → Suspicious on a guard's noise response; Suspicious → Normal after 2 consecutive uneventful enemy phases with no investigations/searches (reset by new incidents); Confirmed Intrusion on guard/camera sighting or discovery, persistent until restart, search budget 3 → 5, no movement or vision change, no knowledge granted; level and reason in HUD and log. | — | — |
+| ~~D-09~~ | **Resolved (M3B):** stationary wall cameras (configurable position, facing, range 5, FOV 90°), shared perception and coverage rule, immediate detection, walls/closed doors occlude, never move/capture/disable; sighting escalates to Confirmed and reports the observed tile; duplicate observations suppressed; reports are not detection; irreversible for rollback. Rotating cameras and disabling deferred. | — | — |
+| ~~D-10~~ | **Resolved (M3B):** open/closed/locked doors; player open/close 1 AP, orthogonal adjacency, noise 2 at the actor's tile, explicit, invalid/locked free, cannot close an occupied doorway, irreversible; closed/locked block movement, vision, noise with immediate updates; guards open unlocked doors (1 allowance) then enter (another), leave them open, never pass locked doors. No automatic locking; commander locking is M4. | — | — |
+| ~~D-11~~ | **Resolved (M3A recovery, M3B discovery):** Incapacitated state and recovery as in M3A; active guards and cameras discover incapacitated guards in sightline after movement, rotation, incapacitation and door changes; discovery escalates to Confirmed and reports the incapacitated guard's tile only; one incident per episode (new episode after recovery); discovery reports never override player observations. | — | — |
 | D-12 | Loss conditions beyond capture; mission scoring/rating | Capture only; no score | M5 |
 | D-13 | Replayability mechanism within a single mission | Seeded variants of patrol routes/camera timing, deterministic per seed | M5 (map data may need it earlier) |
 | ~~D-14~~ | **Resolved (M2):** sequential activation in stable ID order; patrol 1, investigate 1, pursue up to 2, search up to 2 tiles; no overlapping actors; deterministic blocked-path handling with bounded retries. | — | — |
@@ -218,6 +266,7 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | D-28 | Presentation of the 20 × 16 map: at 48 px tiles the map is 960 × 768 and exceeds the 720 px baseline. Smaller tiles, scaling, or a scrolling camera? | Fit to the available map area by scaling the tile size (about 36 px) — no scrolling | M3C |
 | D-29 | Patrol predictability aids (playtest feedback) | Show the selected guard's route and next waypoint on hover/toggle | M3C (could slip to M5) |
 | D-30 | Measurable difficulty targets for preliminary balancing | Minimum undetected-route length in turns, number of distinct undetected routes, and capture rate in scripted playtests; values agreed before M3C | M3C |
+| ~~D-35~~ | **Resolved (M3B review):** at Confirmed Intrusion both Search and Investigate get a 5-activation look-around budget. | — | — |
 | ~~D-31~~ | **Resolved (M3A):** dedicated targeting mode; HUD buttons and keyboard shortcuts; valid targets highlighted; keyboard cycling and mouse selection; Enter confirms, Esc cancels at no cost; movement and turn end blocked while targeting; costs, inventory and restrictions shown. Mouse movement still deferred to M5. | — | — |
 | ~~D-32~~ | **Resolved (M3A):** decoy radius 5 and stun radius 2, both emitted at the target tile; takedown radius 0. All configurable. | — | — |
 | ~~D-33~~ | **Resolved (M3A.1):** default AP per turn raised from 3 to 4 (configurable); every individual action cost, guard movement, detection range, inventory and duration unchanged. | — | — |
@@ -243,4 +292,5 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | M1 | Complete; manual verification passed; committed `52ed6b0` (`feat: implement M1 core gameplay greybox`) | 2026-11-25 |
 | M2 | Complete; 72/72 automated tests; manual verification passed; committed `d5ba7f9` and pushed (`feat: implement M2 traditional enemy AI`) | 2026-11-25 |
 | M3A | Complete; 103/103 automated tests; manual verification passed; committed `61c7313` and pushed (`feat: implement M3A tactical equipment and abilities`) | 2026-11-25 |
-| M3A.1 | Complete (incl. takedown amendment); 133/133 automated tests; manual verification passed; committed and pushed (`feat: implement M3A.1 four-AP budget and movement rollback`) | 2026-11-25 |
+| M3A.1 | Complete (incl. takedown amendment); 133/133 automated tests; manual verification passed; committed `e8322f5` and pushed (`feat: implement M3A.1 four-AP budget and movement rollback`) | 2026-11-25 |
+| M3B | Complete; 181/181 automated tests; manual verification passed; committed and pushed (`feat: implement M3B facility security`) | 2026-11-26 |

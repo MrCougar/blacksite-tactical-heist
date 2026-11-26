@@ -14,6 +14,8 @@ const MissionMap = preload("res://core/mission_map.gd")
 const MissionRules = preload("res://core/mission_rules.gd")
 const MissionState = preload("res://core/mission_state.gd")
 const MovementHistory = preload("res://core/movement_history.gd")
+const SecuritySystem = preload("res://core/security_system.gd")
+const Camera = preload("res://core/camera.gd")
 const TurnManager = preload("res://core/turn_manager.gd")
 
 var map: MissionMap
@@ -22,6 +24,8 @@ var state: MissionState
 var load_error: String = ""
 
 var _guard_specs: Array
+var _camera_specs: Array
+var _security: SecuritySystem
 var _turns: TurnManager
 var _mission_rules: MissionRules
 var _guards: GuardSystem
@@ -29,9 +33,10 @@ var _actions: ActionSystem
 var _history: MovementHistory
 
 
-## `layout` defaults to the greybox facility. `guard_specs` defaults to the greybox guards when the
-## default layout is used, and to no guards for a custom layout. `p_rules` defaults to GameRules.
-func _init(layout: Array = [], p_rules: GameRules = null, guard_specs: Variant = null) -> void:
+## `layout` defaults to the greybox facility (the regression fixture). `guard_specs` and
+## `camera_specs` default to the greybox lists when the default layout is used, and to none for a
+## custom layout. `p_rules` defaults to GameRules.
+func _init(layout: Array = [], p_rules: GameRules = null, guard_specs: Variant = null, camera_specs: Variant = null) -> void:
 	rules = p_rules if p_rules != null else GameRules.new()
 	map = MissionMap.new()
 	var use_greybox := layout.is_empty()
@@ -40,10 +45,16 @@ func _init(layout: Array = [], p_rules: GameRules = null, guard_specs: Variant =
 		_guard_specs = GreyboxFacility.GUARDS if use_greybox else []
 	else:
 		_guard_specs = guard_specs
+	if camera_specs == null:
+		_camera_specs = GreyboxFacility.CAMERAS if use_greybox else []
+	else:
+		_camera_specs = camera_specs
 	state = MissionState.new()
+	map.doors = state.doors # one live door-state Dictionary shared by map queries and state
 	_turns = TurnManager.new(state, rules)
 	_mission_rules = MissionRules.new(map, state)
-	_guards = GuardSystem.new(map, state, rules)
+	_security = SecuritySystem.new(map, state, rules)
+	_guards = GuardSystem.new(map, state, rules, _security)
 	_actions = ActionSystem.new(map, state, rules, _turns, _mission_rules, _guards)
 	_history = MovementHistory.new()
 	_register_irreversibility_probes()
@@ -79,6 +90,40 @@ func use_equipment(item: ActionSystem.Equipment, target: Vector2i) -> ActionResu
 	if result.ok:
 		_history.commit("Equipment used")
 	return _notify(result)
+
+
+## Opens or closes an adjacent unlocked door (D-10). Irreversible for movement rollback.
+func interact_door(target: Vector2i) -> ActionResult:
+	var result := _actions.interact_door(target)
+	if result.ok:
+		_history.commit("Door state changed")
+	return _notify(result)
+
+
+## Adjacent doors the player can open or close right now (read-only).
+func door_targets() -> Array[Vector2i]:
+	return _actions.door_targets()
+
+
+## Null if the door at `target` can be used now, otherwise the reason (read-only).
+func validate_door(target: Vector2i) -> ActionResult:
+	return _actions.validate_door(target)
+
+
+## Camera coverage, computed by the same rule as camera detection.
+func camera_tiles(cam: Camera) -> Array[Vector2i]:
+	return _security.camera_tiles(cam)
+
+
+## Authorized security information for consumers such as the M4 commander: structured fields
+## only (no player-facing text), and only events the facility could legitimately know.
+func security_feed() -> Array[Dictionary]:
+	var feed: Array[Dictionary] = []
+	for e in state.events:
+		if e["authorized"]:
+			feed.append({"id": e["id"], "turn": e["turn"], "phase": e["phase"], "type": e["type"],
+					"reporter": e["reporter"], "pos": e["pos"], "alert_from": e["alert_from"], "alert_to": e["alert_to"]})
+	return feed
 
 
 ## Undoes the most recent safe movement of this player phase (M3A.1): restores the exact
@@ -163,9 +208,11 @@ func visible_tiles(g: Guard) -> Array[Vector2i]:
 
 func _reset() -> void:
 	_history.clear()
-	state.reset(map.spawn, rules.ap_per_turn, rules.decoy_charges, rules.stun_charges)
+	state.reset(map.spawn, rules.ap_per_turn, rules.decoy_charges, rules.stun_charges, map.initial_doors)
 	if load_error.is_empty():
 		load_error = _guards.spawn(_guard_specs)
+	if load_error.is_empty():
+		load_error = _security.spawn_cameras(_camera_specs)
 	_guards.update_perception()
 
 
@@ -189,9 +236,18 @@ func _register_irreversibility_probes() -> void:
 ## Mission -> history -> probe references cannot form a cycle (which would leak every Mission).
 static func _irreversibility_probes(s: MissionState) -> Array:
 	return [
+		["cameras",
+			func() -> Array: return s.cameras.map(func(c: Camera) -> Dictionary: return c.to_dict()),
+			func(_b: Variant, _a: Variant) -> String: return "a security camera observed you"],
 		["guards",
 			func() -> Array: return _snapshot_guards(s),
 			func(b: Variant, a: Variant) -> String: return _describe_guard_change(b, a)],
+		["facility alert",
+			func() -> Array: return [s.alert_level, s.alert_quiet_phases, s.alert_incident_pending],
+			func(_b: Variant, _a: Variant) -> String: return "the facility alert changed"],
+		["doors",
+			func() -> Dictionary: return s.doors.duplicate(),
+			func(_b: Variant, _a: Variant) -> String: return "a door changed"],
 		["security communications",
 			func() -> int: return s.info_seq,
 			func(_b: Variant, _a: Variant) -> String: return "security communications changed"],
@@ -217,6 +273,9 @@ static func _describe_guard_change(before: Variant, after: Variant) -> String:
 	for i in mini(b.size(), a.size()):
 		if not b[i]["sees_player"] and a[i]["sees_player"]:
 			return "G%d spotted you" % a[i]["id"]
+	for i in mini(b.size(), a.size()):
+		if not b[i]["ko_discovered"] and a[i]["ko_discovered"]:
+			return "incapacitated G%d was discovered" % a[i]["id"]
 	for i in mini(b.size(), a.size()):
 		if b[i]["state"] != a[i]["state"]:
 			return "G%d reacted (now %s)" % [a[i]["id"], Guard.STATE_NAMES[a[i]["state"]]]

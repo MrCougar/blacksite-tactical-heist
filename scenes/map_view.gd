@@ -3,6 +3,7 @@ extends Control
 ## Every element carries a shape, pattern or text label in addition to color (GDD §10.4).
 ## Vision overlays come from Mission.visible_tiles(), the same rule used for detection.
 
+const Camera = preload("res://core/camera.gd")
 const Guard = preload("res://core/guard.gd")
 const Mission = preload("res://core/mission.gd")
 const MissionMap = preload("res://core/mission_map.gd")
@@ -69,6 +70,10 @@ func _draw() -> void:
 			else:
 				draw_rect(rect, Palette.FLOOR)
 				draw_rect(rect, Palette.BACKGROUND, false, 1.0)
+	for door in map.doors:
+		_draw_door(map, door, font)
+	for cam in mission.state.cameras:
+		_draw_camera_coverage(cam)
 	for g in mission.state.guards:
 		_draw_vision(g)
 	_draw_terminal(map, font)
@@ -77,8 +82,65 @@ func _draw() -> void:
 		_draw_target(g, font)
 	for g in mission.state.guards:
 		_draw_guard(g, font)
+	for cam in mission.state.cameras:
+		_draw_camera(cam, font)
 	_draw_player(font)
 	_draw_targeting()
+
+
+## Doors (D-10): open = two jambs and a dashed panel; closed = solid panel; locked = solid panel
+## with a cross bar. Each also carries a text tag (OPEN / SHUT / LOCKED).
+func _draw_door(map: MissionMap, pos: Vector2i, font: Font) -> void:
+	var rect := _tile_rect(pos)
+	var c := rect.get_center()
+	# Panel runs across the passage: vertical when walls are above and below.
+	var vertical := map.tile_at(pos + Vector2i.UP) == MissionMap.Tile.WALL and map.tile_at(pos + Vector2i.DOWN) == MissionMap.Tile.WALL
+	var half := Vector2(0, TILE_SIZE * 0.42) if vertical else Vector2(TILE_SIZE * 0.42, 0)
+	var state: MissionMap.DoorState = map.door_state(pos)
+	var tag := "OPEN"
+	var color := Palette.TEXT.darkened(0.2)
+	match state:
+		MissionMap.DoorState.OPEN:
+			draw_rect(Rect2(c - half - Vector2(3, 3), Vector2(6, 6)), color)
+			draw_rect(Rect2(c + half - Vector2(3, 3), Vector2(6, 6)), color)
+			draw_dashed_line(c - half, c + half, Color(color, 0.6), 1.5, 4.0)
+		MissionMap.DoorState.CLOSED:
+			tag = "SHUT"
+			draw_line(c - half, c + half, Palette.WALL.lightened(0.35), 8.0)
+			draw_line(c - half, c + half, Palette.BACKGROUND, 1.0)
+		MissionMap.DoorState.LOCKED:
+			tag = "LOCKED"
+			color = Palette.DANGER
+			draw_line(c - half, c + half, Palette.WALL.lightened(0.35), 8.0)
+			var across := Vector2(half.y, half.x) * 0.45
+			draw_line(c - across, c + across, color, 3.0)
+			draw_rect(Rect2(c - Vector2(5, 5), Vector2(10, 10)), color, false, 2.0)
+	_draw_label(font, Rect2(rect.position, Vector2(TILE_SIZE, 12)), tag, color, 9)
+
+
+## Camera coverage (same rule as camera detection): faint tint with horizontal scan lines.
+func _draw_camera_coverage(cam: Camera) -> void:
+	var color := Palette.DANGER if cam.sees_player else Palette.SUSPICION.lerp(Palette.TEXT, 0.4)
+	for tile in mission.camera_tiles(cam):
+		var rect := _tile_rect(tile).grow(-2)
+		draw_rect(rect, Color(color, 0.12 if not cam.sees_player else 0.2))
+		for i in 3:
+			var y := rect.position.y + rect.size.y * (0.25 + 0.25 * i)
+			draw_line(Vector2(rect.position.x + 4, y), Vector2(rect.end.x - 4, y), Color(color, 0.35), 1.0)
+
+
+## Camera: diamond body on its wall tile, facing wedge, id and "CAM" tag.
+func _draw_camera(cam: Camera, font: Font) -> void:
+	var rect := _tile_rect(cam.pos)
+	var c := rect.get_center()
+	var color := Palette.DANGER if cam.sees_player else Palette.SUSPICION
+	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -11), c + Vector2(11, 0), c + Vector2(0, 11), c + Vector2(-11, 0)]), Palette.BACKGROUND)
+	draw_polyline(PackedVector2Array([c + Vector2(0, -11), c + Vector2(11, 0), c + Vector2(0, 11), c + Vector2(-11, 0), c + Vector2(0, -11)]), color, 2.0)
+	var f := Vector2(cam.facing)
+	var side := Vector2(-f.y, f.x)
+	draw_colored_polygon(PackedVector2Array([c + f * 20.0, c + f * 12.0 + side * 6.0, c + f * 12.0 - side * 6.0]), color)
+	_draw_label(font, Rect2(c - Vector2(11, 11), Vector2(22, 22)), "C%d" % cam.id, color, 10)
+	_draw_label(font, Rect2(rect.position, Vector2(TILE_SIZE, 12)), "CAM", color, 9)
 
 
 ## Valid targets: dashed cyan frame with a dot. Selected target: solid frame with corner brackets.

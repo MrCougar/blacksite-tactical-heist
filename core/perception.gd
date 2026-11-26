@@ -63,6 +63,6 @@ static func line_clear(map: MissionMap, a: Vector2i, b: Vector2i) -> bool:
 	return true
 
 
-## Walls block vision. The terminal is impassable but does not block sight. Closed doors arrive in M3.
+## Walls and closed/locked doors block vision (live door state). The terminal does not block sight.
 static func is_opaque(map: MissionMap, pos: Vector2i) -> bool:
-	return map.tile_at(pos) == MissionMap.Tile.WALL
+	return map.is_opaque(pos)

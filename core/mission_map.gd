@@ -1,8 +1,14 @@
 extends RefCounted
 ## Static facility layout. Integer grid coordinates (Vector2i, x = column, y = row) are authoritative.
-## Layout legend: '#' wall, '.' floor, 'S' player spawn (floor), 'T' terminal, 'E' extraction.
+## Layout legend: '#' wall, '.' floor, 'S' player spawn (floor), 'T' terminal, 'E' extraction,
+## doors (M3B, D-10): 'O' open, 'D' closed, 'L' locked.
+## Door *states* are live game state: `doors` is the same Dictionary object as MissionState.doors,
+## so walkability and opacity queries always reflect the current door states.
 
-enum Tile { FLOOR, WALL, TERMINAL, EXTRACTION }
+enum Tile { FLOOR, WALL, TERMINAL, EXTRACTION, DOOR }
+enum DoorState { OPEN, CLOSED, LOCKED }
+
+const DOOR_CHARS := {"O": DoorState.OPEN, "D": DoorState.CLOSED, "L": DoorState.LOCKED}
 
 const DIRECTIONS: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 
@@ -11,6 +17,10 @@ var height: int = 0
 var spawn: Vector2i
 var terminal: Vector2i
 var extraction: Vector2i
+## Door states from the layout (restored on restart).
+var initial_doors: Dictionary = {}
+## Live door states, bound to MissionState.doors by the Mission.
+var doors: Dictionary = {}
 var _tiles: Array[Tile] = []
 
 
@@ -20,6 +30,7 @@ func load_layout(rows: Array) -> String:
 		return "Layout is empty."
 	var w: int = (rows[0] as String).length()
 	var tiles: Array[Tile] = []
+	var door_states := {}
 	var found := {"S": [], "T": [], "E": []}
 	for y in rows.size():
 		var row := rows[y] as String
@@ -36,6 +47,9 @@ func load_layout(rows: Array) -> String:
 					tiles.append(Tile.TERMINAL)
 				"E":
 					tiles.append(Tile.EXTRACTION)
+				"O", "D", "L":
+					tiles.append(Tile.DOOR)
+					door_states[Vector2i(x, y)] = DOOR_CHARS[c]
 				_:
 					return "Unknown tile '%s' at (%d, %d)." % [c, x, y]
 			if found.has(c):
@@ -46,6 +60,8 @@ func load_layout(rows: Array) -> String:
 	width = w
 	height = rows.size()
 	_tiles = tiles
+	initial_doors = door_states
+	doors = door_states.duplicate()
 	spawn = found["S"][0]
 	terminal = found["T"][0]
 	extraction = found["E"][0]
@@ -63,9 +79,34 @@ func tile_at(pos: Vector2i) -> Tile:
 	return _tiles[pos.y * width + pos.x]
 
 
+## Player and noise passability: floor, extraction and open doors.
 func is_walkable(pos: Vector2i) -> bool:
 	var tile := tile_at(pos)
-	return in_bounds(pos) and (tile == Tile.FLOOR or tile == Tile.EXTRACTION)
+	if not in_bounds(pos):
+		return false
+	if tile == Tile.DOOR:
+		return door_state(pos) == DoorState.OPEN
+	return tile == Tile.FLOOR or tile == Tile.EXTRACTION
+
+
+func is_door(pos: Vector2i) -> bool:
+	return tile_at(pos) == Tile.DOOR
+
+
+## Door state at `pos` (LOCKED for anything that is not a door, so callers fail safe).
+func door_state(pos: Vector2i) -> DoorState:
+	return doors.get(pos, DoorState.LOCKED)
+
+
+## Guard passability: walkable tiles plus closed (unlocked) doors, which a guard can open.
+func is_guard_passable(pos: Vector2i) -> bool:
+	return is_walkable(pos) or (is_door(pos) and door_state(pos) == DoorState.CLOSED)
+
+
+## Vision blockers: walls and closed or locked doors (the terminal does not block sight).
+func is_opaque(pos: Vector2i) -> bool:
+	var tile := tile_at(pos)
+	return tile == Tile.WALL or (tile == Tile.DOOR and door_state(pos) != DoorState.OPEN)
 
 
 static func is_orthogonally_adjacent(a: Vector2i, b: Vector2i) -> bool:

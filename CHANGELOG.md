@@ -4,12 +4,30 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added — M3B facility security
+- Facility alert levels (D-08): Suspicious on noise responses with two-phase decay, Confirmed Intrusion on guard/camera sightings or discovery (persistent; search budget 3 → 5).
+- Stationary security cameras (D-09; `core/camera.gd`) using the shared perception rule, with duplicate-report suppression, reports to guards and coverage overlays.
+- Interactive doors (D-10): open/closed/locked layout tiles; player open/close (1 AP, noise 2); doors block movement, vision and noise; guards open unlocked doors at one movement and path with door costs.
+- Discovery of incapacitated guards by guards and cameras (D-11), one incident per episode, below player observations in priority.
+- `core/security_system.gd`, structured security events (`MissionState.log_event()`), and `Mission.security_feed()` (authorized, structured, no hidden player position) for the M4 commander.
+- Rollback probes for cameras, doors and the facility alert; player door interactions commit.
+- Playable `levels/security_facility.gd` (greybox footprint plus 3 doors and 2 cameras); the greybox stays the regression fixture.
+- HUD: alert indicator (symbol, level, name, reason tooltip), door and camera markers with text tags, scan-line camera coverage, Door button and Q targeting, `[CAMERA]` / `[SECURITY]` / `[DOOR]` messages.
+- 48 new automated tests (181 total); route tool now clones state and supports `-- security` and a prefix.
+
+### Changed — M3B
+- M3B review: six implementation decisions and D-35 approved; playtest feedback recorded (facility too easy; wants a larger, busier map; keep 4 AP).
+- Guard pathfinding is a small weighted search (closed door = 2); identical results without doors.
+- Resolved D-08, D-09, D-10, D-11; added D-35.
+- Event log shows 5 lines (layout fit).
+
 ### Added — M3A.1 four-AP budget and movement rollback
 - Turn-local movement undo (`core/movement_history.gd`) for walk, quiet move and sprint (whole action), restoring exact position and AP. Irreversible boundaries are detected from authoritative state (guard state and knowledge, security communications, mission state, inventory) and explicit commits (equipment, objective, end turn, restart). There is an extension point for future irreversible systems.
 - Undo Move button, Ctrl+Z, and an UNDO status line explaining availability or why movement is locked.
 - 30 new tests (133 total, including the takedown amendment); test wrapper now fails on leaked objects or resources at exit.
 
 ### Changed — M3A.1
+- M3A.1 review: approved; committed `e8322f5`.
 - M3A.1 review: four-AP budget, movement rollback, revised takedown eligibility and six implementation decisions approved; quiet movement kept at 2 AP pending M3C (D-27).
 - Takedown eligibility widened (D-06 revised): Patrol, Investigate and Search guards from the rear tile with the player outside the vision cone; Pursue and Incapacitated remain ineligible; cost, duration, silence and unlimited uses unchanged.
 - Default AP per turn 3 → 4 (D-33); all individual costs and other balance values unchanged.

@@ -1,8 +1,8 @@
 extends RefCounted
 ## Reference undetected route through the greybox facility, produced by
 ## tools/find_stealth_route.gd (shortest command sequence, 29 commands over 9 turns).
-## Commands: "W:<dir>" walk, "Q:<dir>" quiet move, "T" terminal, "E" end turn + enemy phase.
-## Regenerate with the tool if the level or guard routes change.
+## Commands: "W:<dir>" walk, "Q:<dir>" quiet move, "O:<dir>" door interaction, "T" terminal,
+## "E" end turn + enemy phase. Regenerate with the tool if a level or guard routes change.
 
 const Mission = preload("res://core/mission.gd")
 const ActionSystem = preload("res://core/action_system.gd")
@@ -19,21 +19,42 @@ const ROUTE: Array[String] = [
 	"W:D", "W:D", "W:D",
 ]
 
+## Undetected route for the playable security facility (M3B), found by
+## `tools/find_stealth_route.gd -- security` (30 commands, 4 AP budget): no guard or camera
+## sighting, never Confirmed Intrusion, no equipment. Uses the closed door at (10,5).
+const SECURITY_ROUTE: Array[String] = [
+	"W:D", "W:R", "W:R", "W:R", "E",
+	"W:D", "W:D", "W:R", "W:R", "E",
+	"W:U", "W:R", "W:R", "W:R", "E",
+	"Q:U", "E",
+	"T", "E",
+	"E",
+	"Q:R", "E",
+	"W:D", "W:D", "O:D", "W:D", "E",
+	"W:D", "W:D", "W:D",
+]
+
 const DIRS := {"U": Vector2i.UP, "D": Vector2i.DOWN, "L": Vector2i.LEFT, "R": Vector2i.RIGHT}
 
 
-## Applies commands [start, start + count) (to the end if count is -1).
+## Applies commands [start, start + count) of ROUTE (to the end if count is -1).
 ## Returns the index of the first rejected command, or -1.
 static func play(mission: Mission, count: int = -1, start: int = 0) -> int:
-	var stop := ROUTE.size() if count < 0 else start + count
+	return play_route(mission, ROUTE, count, start)
+
+
+static func play_route(mission: Mission, route: Array[String], count: int = -1, start: int = 0) -> int:
+	var stop := route.size() if count < 0 else start + count
 	for i in range(start, stop):
-		var command := ROUTE[i]
+		var command := route[i]
 		var ok := false
 		match command[0]:
 			"W":
 				ok = mission.move(DIRS[command[2]], ActionSystem.MoveMode.WALK).ok
 			"Q":
 				ok = mission.move(DIRS[command[2]], ActionSystem.MoveMode.QUIET).ok
+			"O":
+				ok = mission.interact_door(mission.state.player_pos + DIRS[command[2]]).ok
 			"T":
 				ok = mission.interact_terminal().ok
 			"E":

@@ -1,6 +1,6 @@
 # Blacksite: Tactical Heist — Roadmap
 
-Status: M0, M1, M2, M3A and M3A.1 complete (2026-11-25). Next: M3B. M3 is split into M3A, M3A.1, M3B and M3C. No fixed release deadline; priority is a complete, reliable game with steady progress.
+Status: M0, M1, M2, M3A, M3A.1 and M3B complete (2026-11-26). M3 is split into M3A, M3A.1, M3B and M3C. No fixed release deadline; priority is a complete, reliable game with steady progress.
 
 Each milestone must be **independently testable**: its acceptance criteria are verified by automated headless tests where possible and by the manual checklists in [TESTING.md](TESTING.md). A milestone is not complete until its criteria pass, [PROGRESS.md](PROGRESS.md) and [CHANGELOG.md](../CHANGELOG.md) are updated, and any rule changes are in [GDD.md](GDD.md).
 
@@ -21,7 +21,7 @@ M0 ─► M1 ─► M2 ─► M3A ─► M3A.1 ─► M3B ─► M3C ─► M4 �
 | M2 | M1 | D-02, D-03, D-04, D-05, D-14, D-21, D-23 (all resolved) |
 | M3A | M2 | D-06, D-07, D-11 (recovery part), D-31, D-32 (all resolved) |
 | M3A.1 | M3A | D-33, D-34 (resolved) |
-| M3B | M3A.1 | D-08, D-09, D-10, D-11 (discovery part) |
+| M3B | M3A.1 | D-08, D-09, D-10, D-11 (all resolved) |
 | M3C | M3B | D-27, D-28, D-29, D-30 |
 | M4 | M3C | D-15, D-16, D-17 |
 | M5 | M3C (rules), M4 (commander UI) | D-12, D-13, D-25 |
@@ -152,16 +152,36 @@ Acceptance criteria (A = automated, M = manual). Tests in `test_undo.gd` / `test
 
 ### M3B — Cameras, doors, facility alert levels and security events
 
-**Scope:** doors (open/close, locked per D-10), cameras (D-09), facility alert levels 0–2 (D-08), discovery of incapacitated guards, camera and alert reporting to guards (extends D-21), security event types, top-HUD alert indicator.
+**Status:** complete (2026-11-26); manual verification passed.
 
-Acceptance criteria:
-1. Door interaction costs 1 AP; closed doors block movement, vision and noise as resolved; guard pathfinding respects doors per D-10.
-2. Cameras use the shared perception rule and emit sighting events; they never capture.
-3. Alert-level transitions follow the resolved D-08 rules (table-driven tests), shown in the HUD with text plus icon.
-4. Discovering an incapacitated guard emits a security event and escalates the alert level as specified.
-5. Older information never overwrites newer, including camera reports.
-6. Solvability: an automated search finds a winning sequence without stun or takedown on every shipped map.
-7. All earlier tests still pass.
+**Scope:** facility alert levels (D-08), stationary cameras (D-09), interactive doors (D-10), discovery of incapacitated guards (D-11), structured security events and `security_feed()` for M4, rollback probes for the new security state, a playable `security_facility` level (the greybox stays the regression fixture), and HUD support: alert indicator, camera and door markers, coverage overlays, door targeting.
+
+Acceptance criteria (A = automated, M = manual). Test file in brackets.
+1. All 133 earlier tests pass, with fixture assumptions adapted only where necessary. (A; see TESTING.md §2.1.5)
+2. Alert starts at Normal. (A `test_alert`)
+3. Qualifying noise escalates to Suspicious. (A `test_alert`)
+4. Suspicious decays only after the specified quiet period. (A `test_alert`: timing, reset, active searches)
+5. Confirmed sightings escalate to Confirmed Intrusion. (A `test_alert`, `test_cameras`)
+6. Confirmed Intrusion persists until restart. (A `test_alert`)
+7. Elevated alert increases search duration (3 → 5). (A `test_alert`, Search and Investigate)
+8. Cameras use the shared perception rules. (A `test_cameras`)
+9. Camera reports do not reveal hidden movement. (A `test_cameras`)
+10. Duplicate observations do not generate redundant reports. (A `test_cameras`)
+11. Door interactions cost exactly 1 AP. (A `test_doors`)
+12. Invalid and locked-door interactions cost nothing. (A `test_doors`)
+13. Occupied doorways cannot be closed. (A `test_doors`)
+14. Doors affect movement, vision and noise. (A `test_doors`, `test_cameras`)
+15. Guard pathfinding handles accessible and locked doors. (A `test_doors`)
+16. Guard door interactions use the correct movement allowance. (A `test_doors`)
+17. Incapacitated guards can be discovered by guards and cameras. (A `test_discovery`)
+18. Discovery reports carry only incident information. (A `test_discovery`, `test_security_integration`)
+19. At most one discovery incident per incapacitation episode. (A `test_discovery`)
+20. Security consequences are irreversible movement boundaries. (A `test_cameras`, `test_doors`, `test_security_integration`)
+21. Safe movement rollback keeps working. (A `test_security_integration`, `test_doors`, existing `test_undo`)
+22. Restart restores cameras, doors, alert levels and discovery state. (A `test_security_integration`)
+23. Identical action sequences give identical outcomes. (A `test_security_integration`)
+24. An undetected completion route exists on the playable mission. (A `test_security_integration`, reference route)
+25. Alert, cameras, doors, coverage and security messages are readable without colour. (M: TESTING.md §4, M3B checklist)
 
 ### M3C — Level expansion, difficulty adjustment and preliminary balancing
 

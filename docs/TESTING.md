@@ -79,6 +79,23 @@ Status: M1 runner and suites implemented (2026-11-25). Later sections remain pro
 
 **Leak detection (added in M3A.1):** `tools/run_tests.ps1` now also fails on `ObjectDB instances were leaked` or `resources still in use` at exit. This was prompted by a reference cycle found during M3A.1 and fixed before completion. A deliberate leaking test confirmed the wrapper exits 1.
 
+### 2.1.5 M3B suites and test changes
+
+| File | Covers (ROADMAP M3B criteria) |
+|---|---|
+| `test_alert.gd` | 2–7: start state, Suspicious on noise response (and not on unheard noise), decay timing, reset by a new incident, active searches block decay, Confirmed on sighting and persistence, budget 3 → 5 for Search and Investigate, no knowledge or rule changes from escalation |
+| `test_cameras.gd` | 8, 9, 10, 14, 20: overlay = detection, escalation and reports, report ≠ detection, duplicate suppression, no hidden tracking, doors block cameras, no capture, irreversibility |
+| `test_doors.gd` | 11–16, 20: 1 AP open/close, every invalid case at no cost, locked, occupied doorway, door noise radius 2, movement/vision/noise blocking, immediate line-of-sight update, guard open-then-enter (1 and 2 allowance), locked doors impassable to guards, door cost in pathfinding, irreversibility with safe rollback afterwards |
+| `test_discovery.gd` | 17, 18, 19: guard and camera discovery, incident-only reports, one incident per episode across repeated evaluation, new episode after recovery, priority below player observations, discovery after a door opens |
+| `test_security_integration.gd` | 18, 20–24 on the playable level: structured, ordered, authorized-only feed; no unobserved player position in the feed; irreversible camera lock; safe rollback; restart; determinism; undetected completion route |
+| `test_security_ui.gd` | HUD: level loaded, alert symbol and name, escalation reason, camera/security/door log messages, door targeting with Q, cancel, door refusals, and the documented keyboard route (checklist item 11) winning undetected |
+
+**Existing tests modified: 2.** `test_guards::test_older_information_does_not_overwrite_newer` calls the private `_receive_info()`, which gained a knowledge-source argument; the assertion is unchanged. `test_main_scene::test_victory_shown_and_input_locked` now follows the security facility's reference route, because the main scene plays that level; it still accesses the terminal with E and asserts the same victory and input lock. `tests/stealth_route.gd` gained the security route and a `play_route()` helper (also handling `O:` door commands).
+
+**Mutation checks (M3B):** cameras re-reporting unchanged observations (1 failed); closed doors not blocking vision (6 failed); decay ignoring active searches (1 failed); discovery overriding searching guards (1 failed); guard door opening costing no movement (2 failed); door interaction not committing rollback (2 failed). Discovery not limited to one incident per episode initially **survived** because the test never re-evaluated perception while the guard was down. The test was strengthened, and the mutation now fails 1 test. All were reverted; the suite passes (181/181 after the final additions).
+
+**Route tool (M3B):** `tools/find_stealth_route.gd` now clones authoritative state instead of replaying every candidate, and accepts `-- security` and an optional JSON prefix. The security route took about 91 s. Tests always verify found routes by replaying them on a fresh mission.
+
 Fixtures: `tests/test_case.gd` provides `ROOM`, `room_mission()`, `guard_spec()` and event counting. `tests/stealth_route.gd` holds the reference route; if the level or guard routes change, regenerate it with `"$GODOT_BIN" --headless --path . --script res://tools/find_stealth_route.gd` (about 45 s).
 
 **Mutation checks (M2):** to confirm the suite detects rule breakage, these deliberate code mutations were applied temporarily and reverted:
@@ -171,6 +188,18 @@ Checklists are kept per milestone and recorded in [PROGRESS.md](PROGRESS.md) wit
   10. Walking back by hand still costs AP; only undo refunds.
   11. Takedown (amendment): from the tile directly behind a patrolling, investigating (e.g. after hearing a noise) or searching guard, **T** works: silent, 2 AP, "KO 3". It is refused with a reason against a pursuing guard or from any other tile, and spends nothing. After a takedown, the movement before it cannot be undone.
   12. Tip for finding takedowns: make a noise (or throw a decoy) so a guard investigates, then quietly approach its back.
+- **M3B:** the main scene now plays the **security facility**. Launch as before, then check:
+  1. The top bar shows `[ - ] ALERT 0 NORMAL`. Doors show OPEN (5,4), LOCKED (9,5) and SHUT (10,5). Cameras C1 (west wall) and C2 (middle wall) show scan-line coverage on row 6.
+  2. Walk near a guard so it hears you: the indicator changes to `[ ! ] ALERT 1 SUSPICIOUS`, and the log has a `[SECURITY]` line naming the guard. After the guard finishes investigating and two quiet enemy phases pass, it returns to NORMAL.
+  3. Step into camera coverage (e.g. (1,6)): `[CAMERA] CAM1 spotted you`, `[!!!] ALERT 2 CONFIRMED INTRUSION`, the coverage turns red, and guards get `[COMMS] … received CAM1's report` and investigate that tile without chasing you afterwards. Standing still does not repeat the report.
+  4. Next to a door, **Q** (or the Door button) selects it; Enter opens or closes it for 1 AP (`[DOOR]` message, noise radius 2). Esc cancels for free. Q next to the locked door, or with no door adjacent, is refused with a reason. You cannot close a door with a guard in it.
+  5. Closed doors block your movement, guard vision, camera vision and noise; opening one updates cones immediately.
+  6. Guards path through closed doors: they spend one move opening and the next entering, and leave the door open. They never pass the locked door.
+  7. Stun or take down a guard within another guard's or a camera's view: `[ALERT] … found G… incapacitated`, CONFIRMED INTRUSION, and other patrolling guards investigate the downed guard's tile, not you. Only once per incapacitation.
+  8. At CONFIRMED INTRUSION, searching guards look around 5 times instead of 3.
+  9. Door use, camera sightings and alert-causing moves cannot be undone; the UNDO line says why. Safe moves afterwards still can.
+  10. Restart restores doors, cameras, alert level and guards.
+  11. The undetected reference route wins with the alert never reaching 2. Keys, one group per turn: `S D D D Enter` · `S S D D Enter` · `W D D D Enter` · `2 W Enter` · `E Enter` · `Enter` · `2 D Enter` · `1 S S Q Enter S Enter` (door: Q then Enter) · `S S S`.
 - **M3:** equipment targeting previews; event log text; alert indicator includes text/icon.
 - **M4:** play with backend off, on, and killed mid-mission — no stalls or errors.
 - **M5:** accessibility pass (grayscale screenshot review), audio levels, full playtests.

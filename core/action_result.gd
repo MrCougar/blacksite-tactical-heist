@@ -19,6 +19,8 @@ enum Code {
 	NO_LINE_OF_SIGHT,
 	NOT_ELIGIBLE,
 	NOTHING_TO_UNDO,
+	LOCKED,
+	OCCUPIED,
 }
 
 var ok: bool

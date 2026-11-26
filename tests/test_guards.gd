@@ -185,7 +185,7 @@ func test_older_information_does_not_overwrite_newer() -> void:
 	m.move(Vector2i.RIGHT, WALK)
 	m.move(Vector2i.RIGHT, WALK) # heard at (4,1)
 	var seq := g.info_seq
-	m._guards._receive_info(g, Vector2i(2, 4), 0, seq - 1, "stale report")
+	m._guards._receive_info(g, Vector2i(2, 4), 0, seq - 1, Guard.InfoSource.NOISE, "stale report")
 	assert_eq(g.target, Vector2i(4, 1), "older report ignored")
 	assert_eq(g.info_seq, seq, "knowledge recency unchanged")
 

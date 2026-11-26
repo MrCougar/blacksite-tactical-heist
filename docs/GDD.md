@@ -1,6 +1,6 @@
 # Blacksite: Tactical Heist — Game Design Document
 
-Status: **Authoritative gameplay specification.** Version 0.5 (M3A.1, 2026-11-25).
+Status: **Authoritative gameplay specification.** Version 0.6 (M3B, 2026-11-26).
 
 Rules in this document take precedence over other docs. Any feature added, removed or changed must be reflected here in the same change. Items marked **[D-xx]** are unresolved decisions tracked in [PROGRESS.md](PROGRESS.md#unresolved-decisions); they must not be filled in with invented mechanics during implementation. Resolve them by updating this document first.
 
@@ -46,12 +46,12 @@ The player infiltrates a research facility, retrieves classified files from a te
 
 - The facility is a rectangular grid of tiles. Initial mission map: **12 × 10 tiles**, 48 px tiles, resizable window with a 1280 × 720 baseline (D-19).
 - Positions are integer grid coordinates (column, row); these are authoritative. Pixel positions are presentation only.
-- Tile types required by this spec: floor, wall, door (open/closed/locked, from M3), terminal, extraction point. Camera mounts are attached to tiles or walls (from M3).
+- Tile types: floor, wall, door (open, closed or locked; M3B), terminal, extraction point. Security cameras are mounted on wall tiles (M3B) and do not occupy floor.
 - The **terminal tile is impassable**; it is used from an orthogonally adjacent tile. The extraction tile is walkable.
 - Movement is **four-directional** (no diagonal steps).
 - **Occupancy:** a tile holds at most one character (player or guard). Player and guard tiles can never overlap. Incapacitated guards still occupy their tile. [D-11]
 - Walls are impassable and block both vision (§6.3) and noise propagation (§6.5).
-- Closed doors block movement and vision. Open doors do neither.
+- Closed and locked doors block movement, vision and noise. Open doors block none of them (§8.3).
 
 ### 3.1 Greybox mission (M1–M2)
 
@@ -89,7 +89,7 @@ After the enemy phase, AP is replenished to the per-turn amount and the next pla
 | Walk | 1 per tile | Move 1 tile orthogonally | 1, after each step |
 | Quiet move | 2 per tile | Move 1 tile orthogonally | 0 (silent) |
 | Sprint | 2 total | Move **1–3** tiles in **one** orthogonal direction (D-23) | 4, after each step |
-| Door interaction *(from M3)* | 1 | Open or close an adjacent door [D-10] | M3 |
+| Door interaction | 1 | Open or close an orthogonally adjacent unlocked door (§8.3) | 2, at the player's tile |
 | Terminal interaction | 2 | Retrieve the research files (§5.2) | 1, from the player's tile |
 | Noise decoy | 1 | Noise at a target tile (§7.1) | 5, at the target |
 | Stun device | 2 | Incapacitate a guard 2 phases (§7.2) | 2, at the target |
@@ -183,7 +183,7 @@ Transitions:
 
 - Vision range: **5 tiles**, Euclidean distance between tile centres, inclusive.
 - Field of view: **90°** centred on the facing direction; the cone boundary (exactly 45°) is **included**.
-- Line of sight: a symmetric supercover line between tile centres. Any opaque tile it touches blocks sight; where the line passes exactly through a tile corner, **both** side tiles count, so solid corners block. Walls are opaque; the terminal is not. Closed doors become opaque in M3.
+- Line of sight: a symmetric supercover line between tile centres. Any opaque tile it touches blocks sight; where the line passes exactly through a tile corner, **both** side tiles count, so solid corners block. Walls and closed or locked doors are opaque (live door state); the terminal and open doors are not.
 - Actors (player, guards) do not block sight.
 - Facing: guards face their last movement direction; looking around and collisions (§6.4) rotate them.
 - Perception is re-evaluated after every player movement step and after every guard step or rotation.
@@ -191,7 +191,7 @@ Transitions:
 
 ### 6.4 Movement and pathfinding (D-14)
 
-- Four-directional shortest paths over walkable tiles; walls, the terminal and map bounds are never entered.
+- Four-directional cheapest paths; walls, the terminal, locked doors and map bounds are never entered. A closed unlocked door costs 2 (the guard opens it with one movement, then enters with the next); every other step costs 1 (§8.3).
 - Among equally short paths, each step prefers the direction pointing most directly at the destination, then the fixed order Up, Right, Down, Left. This keeps a pursuing guard facing its target.
 - Guards never share a tile with the player or another guard. If the next step is occupied by another guard, the guard re-plans once around guards; if no step is available, it waits this activation (counts toward the stall limit).
 - A guard planning only from its knowledge may step toward the player's actual tile without knowing it is occupied. This is a **physical collision**: the guard does not move and instead turns to face that tile (which re-evaluates perception).
@@ -201,7 +201,7 @@ Transitions:
 
 - Noise propagates by **shortest traversable grid distance**: walls and other non-walkable tiles obstruct it; actors do not.
 - A guard hears a noise if its tile is within the noise radius. Radius 0 produces no noise.
-- Default radii: walk 1, quiet move 0, sprint 4, terminal interaction 1, decoy 5, stun 2, takedown 0 (equipment noise is emitted at the target tile). Door noise: M3B.
+- Default radii: walk 1, quiet move 0, sprint 4, terminal interaction 1, decoy 5, stun 2, takedown 0 (equipment noise is emitted at the target tile), player door interaction 2 (at the player's tile). Guards opening doors make no noise. Closed doors stop noise propagation.
 - Hearing reveals the **disturbance location only**, never the player's later position. A guard that currently sees the player ignores noise.
 
 ### 6.6 Capture (D-05)
@@ -222,7 +222,8 @@ Moving adjacent to a guard never causes an immediate capture: capture is only ch
 - Receiving a report is **not** a detection: it never sets Pursue, never enables capture, and the receiver does not track the player afterwards.
 - Continuous observation by the spotter updates only the spotter's own knowledge; it does not re-broadcast.
 - Older reports never overwrite newer knowledge.
-- Camera reporting is deferred to M3.
+- **Camera reports (M3B):** a camera observation is broadcast to every active guard that does not currently see the player; they investigate the reported tile. Receiving one is not a detection (§8.2).
+- **Discovery reports (M3B):** a discovered incapacitated guard's tile is broadcast with lower priority than player observations (§8.5).
 
 ---
 
@@ -245,7 +246,7 @@ All equipment uses AP from the current player phase. Charges do not regenerate d
 ### 7.2 Stun device (D-07)
 
 - Works against every active guard state: Patrol, Investigate, Pursue and Search.
-- The target is incapacitated first, then the noise is emitted, so the target itself does not hear it. Other guards within 2 path tiles investigate the target tile. (Discovering the incapacitated guard there is M3B.)
+- The target is incapacitated first, then the noise is emitted, so the target itself does not hear it. Other guards within 2 path tiles investigate the target tile, and may discover the incapacitated guard there (§8.5).
 
 ### 7.3 Nonlethal takedown (D-06, revised in M3A.1)
 
@@ -262,7 +263,7 @@ All equipment uses AP from the current player phase. Charges do not regenerate d
 - **Duration** counts complete enemy phases. Timers advance at the **end** of each enemy phase, after every guard has activated. A guard disabled for N phases therefore skips exactly N activations, and recovery never grants a move or capture within the final disabled phase.
 - **Recovery:** the guard enters **Search** centred on **its own tile** (look-around budget, then patrol). It gains no knowledge of the player. Perception is re-evaluated immediately: if the player is in view, this is a new detection dated to that turn, so capture still requires the player to have had a turn (§6.6).
 - The HUD shows the remaining enemy phases ("KO n") and a crossed-out marker.
-- **M3B:** discovery of incapacitated guards by other guards or cameras, and the resulting security events and alert changes.
+- **Discovery (M3B):** see §8.5.
 
 ### 7.5 Targeting controls (D-31)
 
@@ -277,29 +278,53 @@ The mission must be completable without using the stun device or takedowns. Sinc
 
 ---
 
-## 8. Security systems
+## 8. Security systems (M3B)
 
-### 8.1 Alert levels
+### 8.1 Facility alert levels (D-08)
 
-| Level | Name | Meaning |
-|---|---|---|
-| 0 | Normal | No evidence of intrusion |
-| 1 | Suspicious | Unconfirmed evidence (noise, brief sighting, anomaly) |
-| 2 | Confirmed intrusion | Player positively identified or strong evidence found |
+| Level | Name | Trigger | Effect |
+|---|---|---|---|
+| 0 | Normal | Mission start | Existing behaviour; look-around budget 3 |
+| 1 | Suspicious | A guard responds to a noise disturbance (any source: movement, door, terminal, decoy, stun) | None beyond the incident itself |
+| 2 | Confirmed Intrusion | A confirmed player sighting by a guard or camera, or discovery of an incapacitated guard | Look-around budget 5 for Search and Investigate (D-35). Guard movement and vision are **not** changed |
 
-Escalation triggers, any de-escalation or decay, and per-level effects on guards: [D-08].
+- Levels only rise automatically, with one exception: Suspicious returns to Normal after **2 consecutive uneventful enemy phases**. A phase is uneventful when no qualifying incident (noise response, sighting, camera sighting, discovery) occurred since the previous evaluation, and no guard was investigating or searching at the start or end of that phase. Any qualifying incident resets the count. (The enemy phase right after a player-phase incident is therefore never uneventful.)
+- Confirmed Intrusion persists until restart.
+- Escalation never grants guards knowledge of the player's position; only reports do, and only of observed locations.
+- The HUD shows the level as a symbol, number and name; the escalation reason is in the event log and the indicator's tooltip.
 
-### 8.2 Security cameras
+### 8.2 Security cameras (D-09)
 
-Cameras perceive the player using vision rules like guards and report sightings as security events. Fixed vs sweeping, range/FOV and whether cameras can be disabled: [D-09]. Cameras never capture.
+- Stationary, wall-mounted, with configurable position, facing, range (default 5) and field of view (default 90°). They use the shared vision rule (§6.3), including occlusion by walls and closed doors. Coverage overlays use the same calculation.
+- Detection is immediate. Cameras never move, capture or get disabled (rotating cameras and disabling: deferred).
+- Evaluated with every perception update: after each player step, guard step or rotation, door change, incapacitation and recovery.
+- On a new observation the camera escalates to Confirmed Intrusion and reports the **observed** tile to all active guards that do not see the player. An unchanged observation (same tile, still in view) is not reported again. A different tile, or seeing the player again after losing sight, is a new observation.
+- Receiving a camera report is not a detection: it never sets Pursue, never enables capture, and the receiver does not track the player afterwards.
 
-### 8.3 Doors
+### 8.3 Doors (D-10)
 
-Doors can be open, closed or locked. Open/close costs the player 1 AP. Whether guards use doors and how locks work: [D-10]. Security doors may be locked only through validated commander directives (§9) or level setup.
+- States: **open**, **closed**, **locked**, set per door in the level layout. There is no automatic locking or unlocking; commander-controlled locking is M4.
+- **Player:** opening or closing costs **1 AP** and requires orthogonal adjacency and explicit interaction (key Q or the HUD button, through the targeting mode). It makes noise of radius **2 at the player's tile**, emitted after the door changes (so a door being closed blocks its own noise). Locked doors cannot be opened. An occupied doorway cannot be closed. Invalid attempts cost nothing. A successful door interaction is irreversible for movement rollback.
+- **Environment:** closed and locked doors block movement, vision and noise; open doors permit all three. Perception, camera coverage, noise reach and pathfinding update immediately.
+- **Guards:** can open unlocked doors. Opening uses one tile of the guard's movement allowance; entering the doorway uses another. Guards leave doors open, make no noise when opening, and never pass locked doors.
 
 ### 8.4 Security events
 
-Discrete, structured records produced by the simulation, e.g. noise heard, player sighted (by guard/camera), incapacitated guard discovered, door state changed, alert level changed. Events drive guard reactions, the HUD event log and the commander's input summary.
+All events use one ordered log (`MissionState.events`) with structured fields: `id` (increasing), `turn`, `phase`, `type`, `reporter`, `pos` (observed location or none), `alert_from` / `alert_to`, `authorized`, plus player-facing `text`.
+
+- Types: `sighting`, `camera_sighting`, `lost_contact`, `disturbance`, `report`, `discovery`, `door`, `alert_change`, `search_end`, `abandon`, `recovery`, `capture` (authorized), and `gear`, `incapacitated` (player-only: the facility does not know about them).
+- `Mission.security_feed()` exposes only authorized events and only the structured fields. It is the interface for the M4 commander and never contains the player's unobserved position. Door events name the door tile and a "door sensor" reporter, not the player.
+
+### 8.5 Discovery of incapacitated guards (D-11)
+
+- Active guards (guard vision rule) and cameras (camera rule) discover an incapacitated guard in their sightline. This is evaluated with every perception update, including right after an incapacitation, door changes, movement and rotation.
+- Discovery escalates to Confirmed Intrusion and reports the **incapacitated guard's tile**, never the player's.
+- One incident per incapacitation episode. Recovery followed by a new incapacitation starts a new episode.
+- Discovery reports never override player observations. Pursuing guards, searching guards and investigators acting on a sighting or camera report keep their contact. Patrolling guards and other investigators (noise, discovery, recovery) respond to the incident.
+
+### 8.6 Playable mission (M3B)
+
+`levels/security_facility.gd` uses the greybox footprint and patrols, with an open door at the west–east chokepoint (5,4), a locked door (9,5) and a closed door (10,5) guarding the extraction wing, and two wall cameras. CAM1 covers the west wing's lower corridor; CAM2 covers G2's patrol lane with range 4, leaving the column-10 approach dark. The original greybox (`levels/greybox_facility.gd`) is unchanged and remains the regression fixture.
 
 ---
 

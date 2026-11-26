@@ -131,18 +131,21 @@ blacksite/                 Godot project root = repository root
 | File | Role | Since |
 |---|---|---|
 | `core/mission.gd` | Facade: owns map, rules, state and components; commands `move(dir, mode)`, `sprint`, `interact_terminal`, `end_turn`, `run_enemy_phase`, `restart`; `visible_tiles(guard)` for the overlay; emits `changed`. | M1 |
-| `core/mission_map.gd` | Parses text layouts; validates exactly one spawn/terminal/extraction; walkability and adjacency. | M1 |
+| `core/mission_map.gd` | Parses text layouts; validates exactly one spawn/terminal/extraction; walkability and adjacency. M3B: door tiles (`O`/`D`/`L`), live door states shared with `MissionState.doors`, `is_opaque`, `is_guard_passable`. | M1 |
 | `core/mission_state.gd` | Mutable state: player, AP, turn, phase, objective, win/fail, guards, event log, information sequence counter; `to_dict()` snapshot. | M1 |
 | `core/action_system.gd` | Validates, then applies, walk / quiet move / sprint / terminal and equipment (decoy, stun, takedown). Equipment: availability check, full target validation, `valid_targets()` for the HUD. After each step: noise → perception → win check. | M1 (equipment M3A) |
 | `core/turn_manager.gd` | Phase gating, AP spending (clamped ≥ 0), end turn (discards AP), next player turn. | M1 |
 | `core/mission_rules.gd` | Terminal reach, objective acquisition, win and fail evaluation. | M1 |
 | `core/action_result.gd` | `ok`, `code`, `message` for every command. | M1 |
 | `core/game_rules.gd` | Configurable defaults (AP, costs, noise radii, vision, guard movement, search budget, stall limit). | M1 |
+| `core/security_system.gd` | Facility security (M3B): camera spawning and evaluation with duplicate suppression, discovery of incapacitated guards (one incident per episode), facility alert level with escalation and decay, search budget per alert level. Returns reports; never references GuardSystem (no cycle). | M3B |
+| `core/camera.gd` | Camera data: id, position, facing, range, FOV, current observation and last reported tile. | M3B |
+| `levels/security_facility.gd` | Playable M3B mission: greybox footprint plus doors and cameras. | M3B |
 | `core/movement_history.gd` | Turn-local movement rollback (M3A.1): undo entries `{pos, ap, action}`, irreversibility probes, `commit(reason)` boundaries. Not a save-state system. | M3A.1 |
 | `core/guard.gd` | Guard data: position, facing, state (incl. Incapacitated), route progress, knowledge record, detection turn, sweep/stall counters, incapacitation timer. | M2 |
 | `core/guard_system.gd` | Guard AI (§3 *GuardAI* + *NoiseSystem*): spawn from level specs, perception updates, hearing, sighting reports, enemy-phase activation, capture check; incapacitation and end-of-phase recovery (M3A). | M2 |
 | `core/perception.gd` | Vision rule (§3 *Perception*): range, cone, symmetric supercover line of sight; `visible_tiles` for the overlay. | M2 |
-| `core/grid_nav.gd` | §3 *Pathfinder*: deterministic shortest paths (goal-aligned tie-break) and noise distances. | M2 |
+| `core/grid_nav.gd` | §3 *Pathfinder*: deterministic cheapest paths (closed doors cost 2, locked doors impassable; goal-aligned tie-break) and noise distances (closed doors block). | M2 |
 | `levels/greybox_facility.gd` | 12 × 10 layout data and guard specs. | M1 |
 | `scenes/main.tscn`, `main.gd` | HUD layout, keyboard/button input, movement modes, equipment buttons and targeting mode (presentation state only), guard list, event feed, enemy-phase transition delay, win/defeat banners. | M1 |
 | `scenes/map_view.gd`, `palette.gd` | Placeholder grid, guards (incl. KO marker), vision overlays, search targets, equipment target highlights and mouse target selection; GDD palette. | M1 |
@@ -160,6 +163,11 @@ Conventions:
   3. on success, compare the snapshots. Equal snapshots record an undo entry; any difference commits a boundary.
   Equipment, objective, end turn and restart commit or clear explicitly. `undo_move()` restores only position and AP, after validating the phase, AP bounds and tile occupancy.
 - **Irreversibility extension point.** Probes (`MovementHistory.register_probe(name, snapshot, describe)`) currently cover guards (full state and knowledge), the information sequence counter, mission flags/phase and inventory. Future cameras, doors, facility alerts, AI-commander directives and any hidden-information reveal must either register a probe over their authoritative state or call `commit(reason)` for explicit irreversible actions.
+- **Doors share one Dictionary.** `MissionState.doors` is the authoritative door state, and `MissionMap.doors` refers to the same Dictionary object. Walkability, opacity, noise distance and pathfinding therefore always see live door state with no extra plumbing. Restart refills the Dictionary in place.
+- **Security evaluation point (M3B).** `GuardSystem.update_perception()` already ran after every player step, guard step or rotation, incapacitation and recovery. It now also calls `SecuritySystem.evaluate_cameras()` and `evaluate_discovery()`, and broadcasts their reports in priority order: discovery first, then guard sightings, then camera reports, so newer player information wins. Player door interactions and guard door opening call it too.
+- **Ownership without cycles.** `Mission` owns `SecuritySystem`, which is passed to `GuardSystem`. `SecuritySystem` holds only the map, state and rules, and returns reports instead of calling guards.
+- **Security events.** There is one event pipeline, `MissionState.log_event()`, with structured fields (id, turn, phase, type, reporter, pos, alert transition, authorized). `Mission.security_feed()` returns authorized structured entries only, as the M4 commander interface; it never includes the player's unobserved position.
+- **Rollback probes (M3B).** Cameras, guards (now including `ko_discovered` and `info_source`), facility alert, doors, security communications, mission and inventory. Player door interactions commit explicitly.
 - **No reference cycles in probes.** Probe lambdas are built in a static function and capture only `MissionState`, never the `Mission`. A cycle would leak every Mission, and the test wrapper now fails on leaked objects at exit.
 
 `backend/` will contain a `.gdignore` so Godot does not import it, and its own `requirements.txt` and `.env.example` (never a real `.env`).

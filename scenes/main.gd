@@ -9,10 +9,11 @@ const MapView = preload("res://scenes/map_view.gd")
 const Mission = preload("res://core/mission.gd")
 const MissionState = preload("res://core/mission_state.gd")
 const Palette = preload("res://scenes/palette.gd")
+const SecurityFacility = preload("res://levels/security_facility.gd")
 
 enum Mode { WALK, QUIET, SPRINT }
 
-const LOG_LINES := 6
+const LOG_LINES := 5
 const MOVE_KEYS := {
 	KEY_W: Vector2i.UP, KEY_UP: Vector2i.UP,
 	KEY_S: Vector2i.DOWN, KEY_DOWN: Vector2i.DOWN,
@@ -23,6 +24,14 @@ const EVENT_PREFIX := {
 	"spotted": "[ALERT] ", "capture": "[CAPTURED] ", "info": "[COMMS] ",
 	"lost": "[COMMS] ", "search_end": "[COMMS] ", "abandon": "[COMMS] ",
 	"gear": "[GEAR] ", "incapacitated": "[GEAR] ", "recover": "[COMMS] ",
+	"camera": "[CAMERA] ", "discovery": "[ALERT] ", "alert": "[SECURITY] ", "door": "[DOOR] ",
+}
+## Door interaction reuses the targeting mode (D-10); not an equipment item.
+const DOOR_ACTION := 10
+const ALERT_STYLE := {
+	MissionState.Alert.NORMAL: ["[ - ]", Palette.TEXT],
+	MissionState.Alert.SUSPICIOUS: ["[ ! ]", Palette.SUSPICION],
+	MissionState.Alert.CONFIRMED: ["[!!!]", Palette.DANGER],
 }
 const EQUIPMENT_KEYS := {
 	KEY_F: ActionSystem.Equipment.DECOY,
@@ -33,15 +42,16 @@ const EQUIPMENT_NAMES := {
 	ActionSystem.Equipment.DECOY: "DECOY",
 	ActionSystem.Equipment.STUN: "STUN",
 	ActionSystem.Equipment.TAKEDOWN: "TAKEDOWN",
+	DOOR_ACTION: "DOOR",
 }
 const NOT_TARGETING := -1
 const QUIET_RESULTS := ["Moved.", "Moved quietly."]
 const HELP_TEXT := "CONTROLS
 Move: WASD / arrows    Mode: 1 Walk   2 Quiet   3 Sprint (3 again: length)
 E terminal    Enter end turn    Ctrl+Z undo safe move    R restart
-Gear: F decoy   G stun   T takedown  -  Tab/arrows/click, Enter, Esc
-LEGEND  P you   1/2 guards (wedge = facing)   PAT INV PUR SRCH KO
-Cones: plain patrol, dots suspicious, hatched pursuing   ? search target"
+Gear: F decoy  G stun  T takedown   Q door  -  Tab/arrows/click, Enter, Esc
+LEGEND  P you  1/2 guards  C1 camera  doors OPEN / SHUT / LOCKED
+Cones: plain patrol, dots suspicious, hatched pursuing, lines camera  ? target"
 
 ## Visible pause for the enemy phase. Tests set this to 0 for a synchronous transition.
 var enemy_phase_delay: float = 0.4
@@ -75,10 +85,12 @@ var _targets: Array[Vector2i] = []
 var _target_index: int = 0
 var _equipment_buttons: Array[Button] = []
 var _help_label: Label
+var _alert_label: Label
+var _door_button: Button
 
 
 func _ready() -> void:
-	mission = Mission.new()
+	mission = Mission.new(SecurityFacility.LAYOUT, null, SecurityFacility.GUARDS, SecurityFacility.CAMERAS)
 	_sprint_tiles = mission.rules.sprint_max_tiles
 	mission.changed.connect(_refresh)
 	_build_ui()
@@ -101,6 +113,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_on_undo_pressed()
 	elif EQUIPMENT_KEYS.has(code):
 		_begin_targeting(EQUIPMENT_KEYS[code])
+	elif code == KEY_Q:
+		_begin_targeting(DOOR_ACTION)
 	elif MOVE_KEYS.has(code):
 		_move(MOVE_KEYS[code])
 	elif code == KEY_1:
@@ -160,18 +174,20 @@ func _targeting_input(code: int, shift: bool) -> void:
 			_cycle_target(-1)
 		KEY_R:
 			_on_restart_pressed()
+		KEY_Q:
+			_begin_targeting(DOOR_ACTION)
 		_:
 			if EQUIPMENT_KEYS.has(code):
 				_begin_targeting(EQUIPMENT_KEYS[code])
 
 
 func _begin_targeting(item: int) -> void:
-	var unavailable := mission.equipment_available(item)
+	var unavailable := _door_unavailable() if item == DOOR_ACTION else mission.equipment_available(item)
 	if unavailable:
 		_end_targeting()
 		_report(unavailable)
 		return
-	var targets := mission.valid_targets(item)
+	var targets := mission.door_targets() if item == DOOR_ACTION else mission.valid_targets(item)
 	if targets.is_empty():
 		_end_targeting()
 		_push_log("[DENIED] %s: no valid target. %s" % [EQUIPMENT_NAMES[item], _restriction(item)])
@@ -192,7 +208,19 @@ func _confirm_target() -> void:
 	var item := _targeting
 	var target := _targets[_target_index]
 	_end_targeting()
-	_report(mission.use_equipment(item, target))
+	_report(mission.interact_door(target) if item == DOOR_ACTION else mission.use_equipment(item, target))
+
+
+## Why door interaction is unavailable right now (null if some adjacent door can be used).
+## Reports the specific rejection of an adjacent door, e.g. locked or occupied.
+func _door_unavailable() -> ActionResult:
+	if not mission.door_targets().is_empty():
+		return null
+	for dir in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+		var tile: Vector2i = mission.state.player_pos + dir
+		if mission.map.is_door(tile):
+			return mission.validate_door(tile)
+	return ActionResult.new(false, ActionResult.Code.NOT_ADJACENT, "No door directly next to you.")
 
 
 func _cancel_targeting() -> void:
@@ -233,6 +261,8 @@ func _restriction(item: int) -> String:
 			return "Range 1-%d (grid), line of sight, empty floor. Noise radius %d at the target." % [r.decoy_range, r.decoy_noise]
 		ActionSystem.Equipment.STUN:
 			return "Range 1-%d (grid), line of sight, any active guard. Out %d enemy phases; noise radius %d." % [r.stun_range, r.stun_duration, r.stun_noise]
+		DOOR_ACTION:
+			return "Adjacent unlocked door: open or close for %d AP (noise radius %d). Locked doors and occupied doorways are refused." % [r.door_cost, r.door_noise]
 	return "Stand directly behind a guard that is not pursuing you, outside its view. Out %d enemy phases; silent." % r.takedown_duration
 
 
@@ -336,9 +366,13 @@ func _refresh() -> void:
 		_status_label.text = "CAPTURED - MISSION FAILED. Press R or Restart"
 		_status_label.add_theme_color_override("font_color", Palette.DANGER)
 	else:
-		_objective_label.text = "OBJECTIVE: " + ("Reach the extraction point (EXIT)" if s.files_acquired else "Retrieve research files from the terminal (TERM)")
+		_objective_label.text = "OBJECTIVE: " + ("Reach extraction (EXIT)" if s.files_acquired else "Retrieve the research files (TERM)")
 		_status_label.text = "ENEMY PHASE..." if s.phase == MissionState.Phase.ENEMY else ""
 		_status_label.add_theme_color_override("font_color", Palette.SUSPICION)
+	var alert_style: Array = ALERT_STYLE[s.alert_level]
+	_alert_label.text = "%s ALERT %d  %s" % [alert_style[0], s.alert_level, MissionState.ALERT_NAMES[s.alert_level]]
+	_alert_label.add_theme_color_override("font_color", alert_style[1])
+	_alert_label.tooltip_text = s.alert_reason
 	_turn_label.text = "TURN  %d" % s.turn
 	_phase_label.text = "PHASE  " + {
 		MissionState.Phase.PLAYER: "PLAYER",
@@ -359,6 +393,8 @@ func _refresh() -> void:
 	var targeting := _targeting != NOT_TARGETING
 	_end_turn_button.disabled = not player_turn or targeting
 	_terminal_button.disabled = not player_turn or targeting
+	_door_button.disabled = not player_turn
+	_door_button.button_pressed = _targeting == DOOR_ACTION
 	_undo_button.disabled = targeting or not mission.can_undo()
 	_undo_label.text = _undo_status()
 	var r := mission.rules
@@ -425,6 +461,8 @@ func _build_ui() -> void:
 	_objective_label = Label.new()
 	_objective_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_box.add_child(_objective_label)
+	_alert_label = Label.new()
+	top_box.add_child(_alert_label)
 	_status_label = Label.new()
 	top_box.add_child(_status_label)
 
@@ -467,7 +505,13 @@ func _build_ui() -> void:
 		gear.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		gear.add_theme_font_size_override("font_size", 13)
 		_equipment_buttons.append(gear)
-	_terminal_button = _button(right_box, "Access Terminal  [E]  (2 AP)", _on_terminal_pressed)
+	var interact_row := HBoxContainer.new()
+	right_box.add_child(interact_row)
+	_terminal_button = _button(interact_row, "Terminal [E] 2 AP", _on_terminal_pressed)
+	_terminal_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_door_button = _button(interact_row, "Door [Q] 1 AP", _on_equipment_pressed.bind(DOOR_ACTION))
+	_door_button.toggle_mode = true
+	_door_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_end_turn_button = _button(right_box, "End Turn  [Enter]", _on_end_turn_pressed)
 	var undo_row := HBoxContainer.new()
 	right_box.add_child(undo_row)

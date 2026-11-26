@@ -48,3 +48,14 @@ extends Resource
 @export var takedown_cost: int = 2
 @export var takedown_noise: int = 0
 @export var takedown_duration: int = 3
+
+@export_group("Facility security (D-08, D-09, D-10)")
+## Look-around activations at alert level 2 (Confirmed Intrusion); level 0-1 use search_budget.
+@export var search_budget_confirmed: int = 5
+## Consecutive uneventful enemy phases before Suspicious returns to Normal.
+@export var alert_decay_phases: int = 2
+@export var camera_range: float = 5.0
+@export var camera_fov_degrees: float = 90.0
+@export var door_cost: int = 1
+## Noise at the acting character's tile when the player opens or closes a door.
+@export var door_noise: int = 2

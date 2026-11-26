@@ -87,15 +87,16 @@ func test_end_turn_button_disabled_outside_player_phase() -> void:
 func test_victory_shown_and_input_locked() -> void:
 	var main := _launch()
 	var m = main.mission
-	# Reference route (same turn boundaries at any AP budget) up to the terminal command,
-	# then the terminal is accessed with the E key.
+	# The scene plays the security facility (M3B): follow its undetected reference route up to
+	# the terminal command, then access the terminal with the E key.
 	var StealthRoute := preload("res://tests/stealth_route.gd")
-	var terminal_index := StealthRoute.ROUTE.find("T")
-	assert_eq(StealthRoute.play(m, terminal_index), -1, "route to the terminal accepted")
+	var route: Array[String] = StealthRoute.SECURITY_ROUTE
+	var terminal_index := route.find("T")
+	assert_eq(StealthRoute.play_route(m, route, terminal_index), -1, "route to the terminal accepted")
 	_key(main, KEY_E)
 	assert_true(m.state.files_acquired, "E accesses terminal")
 	_hud_matches_state(main, "after terminal")
-	assert_eq(StealthRoute.play(m, -1, terminal_index + 1), -1, "rest of the route accepted")
+	assert_eq(StealthRoute.play_route(m, route, -1, terminal_index + 1), -1, "rest of the route accepted")
 	assert_true(m.state.mission_complete, "mission complete")
 	assert_true(main._status_label.text.contains("MISSION COMPLETE"), "victory banner shown")
 	var pos: Vector2i = m.state.player_pos

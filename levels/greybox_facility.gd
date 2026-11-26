@@ -15,6 +15,9 @@ const LAYOUT: Array[String] = [
 	"############",
 ]
 
+## The greybox is the regression fixture: no doors or cameras (M3B adds them in security_facility.gd).
+const CAMERAS: Array[Dictionary] = []
+
 ## Guards (M2). Positions are grid coordinates; routes are waypoints visited in order, looping.
 ## G1 circles the terminal room clockwise; G2 sweeps the lower east corridor.
 const GUARDS: Array[Dictionary] = [

@@ -232,6 +232,56 @@ func _check_takedown_target(target: Vector2i) -> ActionResult:
 	return null
 
 
+# --- Doors (M3B, D-10) ------------------------------------------------------------------------
+
+## Null if the player may open/close the door at `target` now, otherwise the rejection.
+func validate_door(target: Vector2i) -> ActionResult:
+	var rejection := _turns.check_player_phase()
+	if rejection:
+		return rejection
+	if not _map.is_door(target):
+		return ActionResult.new(false, ActionResult.Code.INVALID_TARGET, "There is no door there.")
+	if not MissionMap.is_orthogonally_adjacent(_state.player_pos, target):
+		return ActionResult.new(false, ActionResult.Code.NOT_ADJACENT, "Stand directly next to the door (no diagonals).")
+	if _map.door_state(target) == MissionMap.DoorState.LOCKED:
+		return ActionResult.new(false, ActionResult.Code.LOCKED, "This door is locked and cannot be opened.")
+	rejection = _turns.check_ap(_rules.door_cost)
+	if rejection:
+		return rejection
+	if _map.door_state(target) == MissionMap.DoorState.OPEN and _guards.guard_at(target) != null:
+		return ActionResult.new(false, ActionResult.Code.OCCUPIED, "The doorway is occupied; it cannot be closed.")
+	return null
+
+
+## Adjacent doors the player can open or close right now.
+func door_targets() -> Array[Vector2i]:
+	var targets: Array[Vector2i] = []
+	for dir in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+		var tile: Vector2i = _state.player_pos + dir
+		if validate_door(tile) == null:
+			targets.append(tile)
+	return targets
+
+
+## Opens a closed door or closes an open one: 1 AP, noise radius 2 at the player's tile.
+## The door changes first, so closing it also stops its own noise from passing through.
+func interact_door(target: Vector2i) -> ActionResult:
+	var rejection := validate_door(target)
+	if rejection:
+		return rejection
+	_turns.spend_ap(_rules.door_cost)
+	var opening := _map.door_state(target) == MissionMap.DoorState.CLOSED
+	_map.doors[target] = MissionMap.DoorState.OPEN if opening else MissionMap.DoorState.CLOSED
+	var verb := "opened" if opening else "closed"
+	# The facility knows a door changed (door sensor), not who changed it.
+	_guards.log_event("door", "You %s the door at %s." % [verb, _fmt(target)],
+			{"type": "door", "reporter": "door sensor", "pos": target, "authorized": true})
+	_guards.emit_noise(_state.player_pos, _rules.door_noise)
+	_guards.update_perception()
+	_mission_rules.evaluate()
+	return ActionResult.new(true, ActionResult.Code.OK, "Door %s (%s)." % [verb, _fmt(target)])
+
+
 static func _manhattan(a: Vector2i, b: Vector2i) -> int:
 	return absi(a.x - b.x) + absi(a.y - b.y)
 

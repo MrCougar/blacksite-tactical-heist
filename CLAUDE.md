@@ -31,7 +31,8 @@ Project-specific instructions only. General engineering rules come from the user
 - Guard and commander logic must never read the player's unperceived position (see GuardSystem header for the two sanctioned reads).
 - Avoid reference cycles between RefCounted objects (e.g. lambdas capturing `self` stored on an owned object); the test wrapper fails on leaks.
 - New systems that change security state or reveal hidden information must register a movement-rollback irreversibility probe or call `MovementHistory.commit()` (GDD §5.4).
-- If the greybox layout, guard routes or detection rules change, regenerate `tests/stealth_route.gd` with `tools/find_stealth_route.gd` and keep the undetected-route test passing.
+- If a level layout, guard routes, cameras, doors or detection rules change, regenerate the matching route in `tests/stealth_route.gd` with `tools/find_stealth_route.gd` (`-- security` for the playable level) and keep the undetected-route tests passing. The greybox level is the regression fixture: do not modify it.
+- Security-relevant state changes go through `MissionState.log_event()` with structured fields; anything the commander may see must be `authorized` and must never contain the player's unobserved position.
 
 ## AI commander / backend
 - API keys only in backend environment variables; never in the Godot project, logs, client requests or commits. Commit `.env.example` only.

@@ -5,6 +5,10 @@ extends RefCounted
 ## Information hiding: the player's true position is read in exactly two places — `_observes_player`
 ## (vision, which yields an *observed* position) and physical collision in `_step_toward`, which
 ## only turns the guard to face the blocked tile. Movement planning uses guard knowledge only.
+## (SecuritySystem cameras read it the same way: through the vision rule only.)
+##
+## M3B: update_perception() also evaluates cameras and discovery (SecuritySystem) and broadcasts
+## their reports; noise responses and sightings feed the facility alert; guards open closed doors.
 
 const Guard = preload("res://core/guard.gd")
 const GameRules = preload("res://core/game_rules.gd")
@@ -12,6 +16,7 @@ const GridNav = preload("res://core/grid_nav.gd")
 const MissionMap = preload("res://core/mission_map.gd")
 const MissionState = preload("res://core/mission_state.gd")
 const Perception = preload("res://core/perception.gd")
+const SecuritySystem = preload("res://core/security_system.gd")
 
 const CLOCKWISE := {
 	Vector2i.UP: Vector2i.RIGHT, Vector2i.RIGHT: Vector2i.DOWN,
@@ -21,12 +26,14 @@ const CLOCKWISE := {
 var _map: MissionMap
 var _state: MissionState
 var _rules: GameRules
+var _security: SecuritySystem
 
 
-func _init(map: MissionMap, state: MissionState, rules: GameRules) -> void:
+func _init(map: MissionMap, state: MissionState, rules: GameRules, security: SecuritySystem) -> void:
 	_map = map
 	_state = state
 	_rules = rules
+	_security = security
 
 
 ## Creates guards from level specs: {id, pos, facing, route}. Returns an error string or "".
@@ -45,7 +52,7 @@ func spawn(specs: Array) -> String:
 		if not MissionMap.DIRECTIONS.has(g.facing):
 			return "Guard %s has an invalid facing." % g.label()
 		for waypoint in g.route:
-			if not _map.is_walkable(waypoint):
+			if not _map.is_guard_passable(waypoint) or _map.is_door(waypoint):
 				return "Guard %s has a non-walkable waypoint %s." % [g.label(), waypoint]
 		used[g.pos] = true
 		_state.guards.append(g)
@@ -73,11 +80,13 @@ func incapacitate(g: Guard, phases: int, verb: String) -> void:
 	_set_state(g, Guard.State.INCAPACITATED)
 	g.sees_player = false
 	g.incapacitated_remaining = phases
-	_log("incapacitated", "%s %s: out for %d enemy phase%s." % [g.label(), verb, phases, "" if phases == 1 else "s"])
+	g.ko_discovered = false # a new incapacitation episode can be discovered once (D-11)
+	_log("incapacitated", "%s %s: out for %d enemy phase%s." % [g.label(), verb, phases, "" if phases == 1 else "s"],
+			{"reporter": g.label(), "pos": g.pos}) # not authorized: the facility does not know yet
 
 
-func log_event(kind: String, text: String) -> void:
-	_log(kind, text)
+func log_event(kind: String, text: String, extra: Dictionary = {}) -> void:
+	_log(kind, text, extra)
 
 
 # --- Perception and information -------------------------------------------------------------
@@ -94,23 +103,55 @@ func update_perception() -> bool:
 			g.has_target = true
 			g.info_turn = _state.turn
 			g.info_seq = _next_seq()
+			g.info_source = Guard.InfoSource.SIGHTING
 			if not g.sees_player:
 				g.sees_player = true
 				g.detection_turn = _state.turn
 				_set_state(g, Guard.State.PURSUE)
 				new_spotters.append(g)
-				_log("spotted", "%s spotted you at %s and is pursuing!" % [g.label(), _fmt(g.target)])
+				_log("spotted", "%s spotted you at %s and is pursuing!" % [g.label(), _fmt(g.target)],
+						{"type": "sighting", "reporter": g.label(), "pos": g.target, "authorized": true})
 		elif g.sees_player:
 			g.sees_player = false
 			_set_state(g, Guard.State.SEARCH)
-			_log("lost", "%s lost sight of you and is searching %s." % [g.label(), _fmt(g.target)])
-	# Confirmed sightings are broadcast after all guards have looked (D-21).
+			_log("lost", "%s lost sight of you and is searching %s." % [g.label(), _fmt(g.target)],
+					{"type": "lost_contact", "reporter": g.label(), "pos": g.target, "authorized": true})
+	for spotter in new_spotters:
+		_security.on_guard_sighting(spotter.label(), spotter.target)
+	var camera_reports := _security.evaluate_cameras()
+	var discoveries := _security.evaluate_discovery()
+	# Broadcast after everyone has looked (D-21). Discovery first, so newer player information
+	# (sightings, camera reports) always takes precedence over incident reports.
+	for incident in discoveries:
+		for g in _state.guards:
+			if _accepts_discovery_report(g):
+				_receive_info(g, incident["pos"], _state.turn, _next_seq(), Guard.InfoSource.DISCOVERY,
+						"%s responds to %s's report: %s down at %s." % [g.label(), incident["reporter"], incident["guard"].label(), _fmt(incident["pos"])],
+						{"type": "report", "reporter": incident["reporter"], "pos": incident["pos"], "authorized": true})
 	for spotter in new_spotters:
 		for g in _state.guards:
 			if g != spotter and not g.sees_player and g.state != Guard.State.INCAPACITATED:
-				_receive_info(g, spotter.target, spotter.info_turn, spotter.info_seq,
-						"%s received %s's sighting report (%s, turn %d)." % [g.label(), spotter.label(), _fmt(spotter.target), spotter.info_turn])
+				_receive_info(g, spotter.target, spotter.info_turn, spotter.info_seq, Guard.InfoSource.SIGHTING,
+						"%s received %s's sighting report (%s, turn %d)." % [g.label(), spotter.label(), _fmt(spotter.target), spotter.info_turn],
+						{"type": "report", "reporter": spotter.label(), "pos": spotter.target, "authorized": true})
+	for report in camera_reports:
+		var seq := _next_seq()
+		for g in _state.guards:
+			if not g.sees_player and g.state != Guard.State.INCAPACITATED:
+				_receive_info(g, report["pos"], _state.turn, seq, Guard.InfoSource.SIGHTING,
+						"%s received %s's report (%s, turn %d)." % [g.label(), report["camera"].label(), _fmt(report["pos"]), _state.turn],
+						{"type": "report", "reporter": report["camera"].label(), "pos": report["pos"], "authorized": true})
 	return not new_spotters.is_empty()
+
+
+## Discovery reports never override a direct player observation (D-11): pursuing and searching
+## guards keep their contact, and investigators acting on a sighting report keep it.
+func _accepts_discovery_report(g: Guard) -> bool:
+	if g.sees_player or g.state == Guard.State.INCAPACITATED:
+		return false
+	if g.state == Guard.State.PURSUE or g.state == Guard.State.SEARCH:
+		return false
+	return not (g.state == Guard.State.INVESTIGATE and g.info_source == Guard.InfoSource.SIGHTING)
 
 
 ## Noise at `source` reaches guards within `radius` traversable tiles (D-02). Radius 0 is silent.
@@ -121,18 +162,24 @@ func emit_noise(source: Vector2i, radius: int) -> void:
 	var reach := GridNav.distances(_map, source, radius)
 	for g in _state.guards:
 		if reach.has(g.pos) and not g.sees_player and g.state != Guard.State.INCAPACITATED:
-			_receive_info(g, source, _state.turn, _next_seq(), "%s heard a noise at %s and is investigating." % [g.label(), _fmt(source)])
+			if _receive_info(g, source, _state.turn, _next_seq(), Guard.InfoSource.NOISE,
+					"%s heard a noise at %s and is investigating." % [g.label(), _fmt(source)],
+					{"type": "disturbance", "reporter": g.label(), "pos": source, "authorized": true}):
+				_security.on_noise_response(g.label(), source)
 
 
-func _receive_info(g: Guard, pos: Vector2i, turn: int, seq: int, message: String) -> void:
+## Returns true if the information was accepted.
+func _receive_info(g: Guard, pos: Vector2i, turn: int, seq: int, source: Guard.InfoSource, message: String, extra: Dictionary = {}) -> bool:
 	if g.state == Guard.State.INCAPACITATED or seq <= g.info_seq:
-		return # Older information never overwrites newer knowledge.
+		return false # Older information never overwrites newer knowledge.
 	g.target = pos
 	g.has_target = true
 	g.info_turn = turn
 	g.info_seq = seq
+	g.info_source = source
 	_set_state(g, Guard.State.INVESTIGATE)
-	_log("info", message)
+	_log("info", message, extra)
+	return true
 
 
 func _observes_player(g: Guard) -> bool:
@@ -144,11 +191,13 @@ func _observes_player(g: Guard) -> bool:
 ## Activates each guard once in ID order, then advances incapacitation timers.
 ## Returns the capturing guard, or null.
 func run_enemy_phase() -> Guard:
+	_security.begin_enemy_phase()
 	for g in _state.guards:
 		if g.state == Guard.State.INCAPACITATED:
 			continue # no movement, perception, reports or capture (D-11)
 		if _can_capture(g):
-			_log("capture", "%s captured you. Mission failed." % g.label())
+			_log("capture", "%s captured you. Mission failed." % g.label(),
+					{"type": "capture", "reporter": g.label(), "pos": _state.player_pos, "authorized": true})
 			return g
 		match g.state:
 			Guard.State.PATROL:
@@ -160,6 +209,7 @@ func run_enemy_phase() -> Guard:
 			Guard.State.SEARCH:
 				_approach_and_sweep(g, _rules.move_search)
 	_tick_incapacitation()
+	_security.end_enemy_phase()
 	return null
 
 
@@ -180,8 +230,10 @@ func _tick_incapacitation() -> void:
 		g.has_target = true
 		g.info_turn = _state.turn
 		g.info_seq = _next_seq()
+		g.info_source = Guard.InfoSource.RECOVERY
 		recovered = true
-		_log("recover", "%s recovered and is searching the area." % g.label())
+		_log("recover", "%s recovered and is searching the area." % g.label(),
+				{"type": "recovery", "reporter": g.label(), "pos": g.pos, "authorized": true})
 	if recovered:
 		update_perception()
 
@@ -247,7 +299,8 @@ func _approach_and_sweep(g: Guard, allowance: int) -> void:
 				moved += 1
 			_track_stall(g, moved > 0)
 			if g.stalled >= _rules.max_stalled_activations:
-				_log("abandon", "%s could not reach %s and resumes patrol." % [g.label(), _fmt(g.target)])
+				_log("abandon", "%s could not reach %s and resumes patrol." % [g.label(), _fmt(g.target)],
+						{"type": "abandon", "reporter": g.label(), "pos": g.target, "authorized": true})
 				_resume_patrol(g)
 			elif _arrived(g):
 				_begin_sweep(g)
@@ -258,7 +311,8 @@ func _approach_and_sweep(g: Guard, allowance: int) -> void:
 	if g.state != state:
 		return
 	if g.sweep_remaining <= 0:
-		_log("search_end", "%s found nothing at %s and resumes patrol." % [g.label(), _fmt(g.target)])
+		_log("search_end", "%s found nothing at %s and resumes patrol." % [g.label(), _fmt(g.target)],
+				{"type": "search_end", "reporter": g.label(), "pos": g.target, "authorized": true})
 		_resume_patrol(g)
 
 
@@ -270,7 +324,7 @@ func _arrived(g: Guard) -> bool:
 
 
 func _begin_sweep(g: Guard) -> void:
-	g.sweep_remaining = _rules.search_budget
+	g.sweep_remaining = _security.search_budget() # 5 at Confirmed Intrusion (D-08)
 	g.stalled = 0
 
 
@@ -293,6 +347,14 @@ func _step_toward(g: Guard, goal: Vector2i) -> bool:
 	if next == _state.player_pos:
 		_face(g, next - g.pos)
 		return false
+	if _map.is_door(next) and _map.door_state(next) == MissionMap.DoorState.CLOSED:
+		# Opening costs this movement; entering the doorway costs the next one (D-10).
+		_map.doors[next] = MissionMap.DoorState.OPEN
+		_log("door", "%s opened the door at %s." % [g.label(), _fmt(next)],
+				{"type": "door", "reporter": g.label(), "pos": next, "authorized": true})
+		g.facing = next - g.pos
+		update_perception()
+		return true
 	g.facing = next - g.pos
 	g.pos = next
 	update_perception()
@@ -325,8 +387,8 @@ func _next_seq() -> int:
 	return _state.info_seq
 
 
-func _log(kind: String, text: String) -> void:
-	_state.events.append({"turn": _state.turn, "kind": kind, "text": text})
+func _log(kind: String, text: String, extra: Dictionary = {}) -> void:
+	_state.log_event(kind, text, extra)
 
 
 static func _fmt(pos: Vector2i) -> String:
