@@ -4,6 +4,18 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added — M3C.1 facility expansion and increased population
+- `levels/research_facility.gd`: 24 × 18 handcrafted facility with nine named areas, 6 patrolling guards, 5 fixed cameras and 8 doors (2 open, 5 closed, 1 locked); multiple routes, with no single connection required for either objective. Now the playable mission; the greybox and security facility remain fixtures.
+- Responsive map scaling (D-28): the map fills the centre area at any window size with whole-pixel tiles, scaled markers and overlays, minimum-size text, and accurate mouse picking.
+- `tools/measure_performance.gd`; route tool cloning search, best-first and waypoint (legs) modes, `@file` arguments.
+- 16 new automated tests (197 total), including an automated replay of a 109-command undetected, equipment-free route.
+
+### Changed — M3C.1
+- M3C.1 review: approved; playtest confirmed increased difficulty and tactical pressure; further balancing deferred to M3C.3. M3C.2 decisions D-36 – D-40 recorded.
+- Guard list shows two guards per line; the bottom panel has a fixed height (both for the 1280 × 720 fit).
+- `main.gd` selects levels by `level_id`; scene tests select the M3B fixture.
+- ROADMAP: M3C split into M3C.1, M3C.2 and M3C.3. D-28 resolved; D-25 and D-27 – D-30 reassigned to their stages.
+
 ### Added — M3B facility security
 - Facility alert levels (D-08): Suspicious on noise responses with two-phase decay, Confirmed Intrusion on guard/camera sightings or discovery (persistent; search budget 3 → 5).
 - Stationary security cameras (D-09; `core/camera.gd`) using the shared perception rule, with duplicate-report suppression, reports to guards and coverage overlays.
@@ -16,6 +28,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 - 48 new automated tests (181 total); route tool now clones state and supports `-- security` and a prefix.
 
 ### Changed — M3B
+- M3B committed `fee7363`.
 - M3B review: six implementation decisions and D-35 approved; playtest feedback recorded (facility too easy; wants a larger, busier map; keep 4 AP).
 - Guard pathfinding is a small weighted search (closed door = 2); identical results without doors.
 - Resolved D-08, D-09, D-10, D-11; added D-35.

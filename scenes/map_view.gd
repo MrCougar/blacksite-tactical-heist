@@ -2,6 +2,12 @@ extends Control
 ## Draws the facility grid from authoritative mission state using placeholder shapes.
 ## Every element carries a shape, pattern or text label in addition to color (GDD §10.4).
 ## Vision overlays come from Mission.visible_tiles(), the same rule used for detection.
+##
+## Responsive scaling (D-28): drawing code works in "design units" of TILE_SIZE (48) per tile.
+## _draw() applies one transform (grid_origin offset + tile_px / TILE_SIZE scale) computed from
+## this control's current size, so the whole map fits the available area at any window size.
+## Text is drawn in screen space with a minimum size for legibility. The authoritative grid never
+## changes; tile_rect_px() and tile_at_point() are the only pixel <-> grid conversions.
 
 const Camera = preload("res://core/camera.gd")
 const Guard = preload("res://core/guard.gd")
@@ -13,6 +19,11 @@ signal tile_clicked(tile: Vector2i)
 
 const TILE_SIZE := 48
 const NO_TILE := Vector2i(-1, -1)
+## Pixel tile size limits; the map scales between them to fit the available area.
+const MIN_TILE_PX := 16
+const MAX_TILE_PX := 64
+## Smallest on-screen font size for tags and labels.
+const MIN_FONT_PX := 8
 const STATE_TAGS := {
 	Guard.State.PATROL: "PAT",
 	Guard.State.INVESTIGATE: "INV",
@@ -25,12 +36,50 @@ var mission: Mission
 ## Equipment targeting overlay (set by the HUD; display only).
 var targets: Array[Vector2i] = []
 var cursor: Vector2i = NO_TILE
+## Current on-screen tile size in pixels and the grid's top-left corner in local coordinates.
+var tile_px: int = TILE_SIZE
+var grid_origin: Vector2 = Vector2.ZERO
+
+
+func _ready() -> void:
+	clip_contents = true
+	resized.connect(_update_layout)
 
 
 func setup(p_mission: Mission) -> void:
 	mission = p_mission
-	custom_minimum_size = Vector2(mission.map.width, mission.map.height) * TILE_SIZE
+	custom_minimum_size = Vector2(mission.map.width, mission.map.height) * MIN_TILE_PX
+	_update_layout()
+
+
+## Fits the grid into the current size: whole-pixel tiles (crisp alignment), centred.
+func _update_layout() -> void:
+	if mission == null:
+		return
+	var w := mission.map.width
+	var h := mission.map.height
+	var fit := floori(minf(size.x / w, size.y / h)) if size.x > 0 and size.y > 0 else TILE_SIZE
+	tile_px = clampi(fit, MIN_TILE_PX, MAX_TILE_PX)
+	grid_origin = ((size - Vector2(w, h) * tile_px) / 2.0).floor()
 	queue_redraw()
+
+
+## Pixel rectangle of a grid tile in this control's local coordinates.
+func tile_rect_px(pos: Vector2i) -> Rect2:
+	return Rect2(grid_origin + Vector2(pos) * tile_px, Vector2(tile_px, tile_px))
+
+
+## Grid tile under a local point, or NO_TILE outside the map.
+func tile_at_point(point: Vector2) -> Vector2i:
+	if mission == null:
+		return NO_TILE
+	var tile := Vector2i(((point - grid_origin) / tile_px).floor())
+	return tile if mission.map.in_bounds(tile) else NO_TILE
+
+
+## Local rectangle covered by the whole grid.
+func grid_rect_px() -> Rect2:
+	return Rect2(grid_origin, Vector2(mission.map.width, mission.map.height) * tile_px)
 
 
 static func state_color(state: Guard.State) -> Color:
@@ -49,15 +98,20 @@ func _gui_input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
 	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT or mission == null:
 		return
-	var tile := Vector2i((click.position / TILE_SIZE).floor())
-	if mission.map.in_bounds(tile):
+	var tile := tile_at_point(click.position)
+	if tile != NO_TILE:
 		tile_clicked.emit(tile)
 		accept_event()
+
+
+func _scale() -> float:
+	return float(tile_px) / TILE_SIZE
 
 
 func _draw() -> void:
 	if mission == null:
 		return
+	draw_set_transform(grid_origin, 0.0, Vector2(_scale(), _scale()))
 	var map := mission.map
 	var font := get_theme_default_font()
 	for y in map.height:
@@ -86,6 +140,7 @@ func _draw() -> void:
 		_draw_camera(cam, font)
 	_draw_player(font)
 	_draw_targeting()
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Doors (D-10): open = two jambs and a dashed panel; closed = solid panel; locked = solid panel
@@ -242,13 +297,20 @@ func _draw_player(font: Font) -> void:
 	_draw_label(font, rect, "X" if mission.state.mission_failed else "P", Palette.BACKGROUND)
 
 
+## Tile rectangle in design units (TILE_SIZE per tile); the draw transform maps it to pixels.
 func _tile_rect(pos: Vector2i) -> Rect2:
 	return Rect2(Vector2(pos) * TILE_SIZE, Vector2(TILE_SIZE, TILE_SIZE))
 
 
+## Labels are drawn in screen space so small maps keep legible text (MIN_FONT_PX).
 func _draw_label(font: Font, rect: Rect2, text: String, color: Color, font_size: int = -1) -> void:
 	if font_size < 0:
 		font_size = 12 if text.length() > 2 else 18
-	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-	var baseline := rect.get_center() + Vector2(-text_size.x / 2.0, font.get_ascent(font_size) / 2.0 - 1.0)
-	draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+	var k := _scale()
+	var screen := Rect2(grid_origin + rect.position * k, rect.size * k)
+	var px := maxi(roundi(font_size * k), MIN_FONT_PX)
+	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
+	var baseline := screen.get_center() + Vector2(-text_size.x / 2.0, font.get_ascent(px) / 2.0 - 1.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	draw_string(font, baseline.round(), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+	draw_set_transform(grid_origin, 0.0, Vector2(k, k))

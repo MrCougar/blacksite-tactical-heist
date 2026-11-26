@@ -10,7 +10,7 @@ A single-player, turn-based tactical stealth game in 2D top-down view. Infiltrat
 
 ## Status
 
-**Milestone M3B (facility security): complete.** The playable mission now has interactive doors, security cameras, a three-level facility alert, and discovery of incapacitated guards. The original greybox remains as a test fixture. The greybox prototype has grid movement with walk/quiet/sprint modes, action points and turns, two patrolling guards with vision cones, hearing, pursuit, search, sighting reports and capture, plus the terminal objective, extraction and restart. See [docs/PROGRESS.md](docs/PROGRESS.md) for verification details and open decisions.
+**Milestone M3C.1 (facility expansion): complete.** Next: M3C.2 (rotating cameras, patrol variety, objectives). The playable mission is now a 24 × 18 research facility with nine areas, six guards, five cameras and eight doors. The map scales to fit the window. The earlier 12 × 10 levels remain as test fixtures. M3B (facility security) is complete. The playable mission now has interactive doors, security cameras, a three-level facility alert, and discovery of incapacitated guards. The original greybox remains as a test fixture. The greybox prototype has grid movement with walk/quiet/sprint modes, action points and turns, two patrolling guards with vision cones, hearing, pursuit, search, sighting reports and capture, plus the terminal objective, extraction and restart. See [docs/PROGRESS.md](docs/PROGRESS.md) for verification details and open decisions.
 
 | Milestone | Scope |
 |---|---|

@@ -8,6 +8,7 @@ const MissionState = preload("res://core/mission_state.gd")
 
 func _launch() -> Control:
 	var main: Control = (load(MAIN_SCENE) as PackedScene).instantiate()
+	main.level_id = "security" # fixture: these tests were written for the M3B security facility
 	main.enemy_phase_delay = 0.0
 	tree.root.add_child(main)
 	return main

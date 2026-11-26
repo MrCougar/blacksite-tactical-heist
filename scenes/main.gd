@@ -9,7 +9,11 @@ const MapView = preload("res://scenes/map_view.gd")
 const Mission = preload("res://core/mission.gd")
 const MissionState = preload("res://core/mission_state.gd")
 const Palette = preload("res://scenes/palette.gd")
+const GreyboxFacility = preload("res://levels/greybox_facility.gd")
 const SecurityFacility = preload("res://levels/security_facility.gd")
+const ResearchFacility = preload("res://levels/research_facility.gd")
+## Playable level (M3C.1) and the earlier levels kept as regression fixtures.
+const LEVELS := {"research": ResearchFacility, "security": SecurityFacility, "greybox": GreyboxFacility}
 
 enum Mode { WALK, QUIET, SPRINT }
 
@@ -55,6 +59,8 @@ Cones: plain patrol, dots suspicious, hatched pursuing, lines camera  ? target"
 
 ## Visible pause for the enemy phase. Tests set this to 0 for a synchronous transition.
 var enemy_phase_delay: float = 0.4
+## Level to play; set before the scene enters the tree (tests select fixtures with it).
+var level_id: String = "research"
 var mission: Mission
 
 var _mode: Mode = Mode.WALK
@@ -90,7 +96,8 @@ var _door_button: Button
 
 
 func _ready() -> void:
-	mission = Mission.new(SecurityFacility.LAYOUT, null, SecurityFacility.GUARDS, SecurityFacility.CAMERAS)
+	var level = LEVELS[level_id]
+	mission = Mission.new(level.LAYOUT, null, level.GUARDS, level.CAMERAS)
 	_sprint_tiles = mission.rules.sprint_max_tiles
 	mission.changed.connect(_refresh)
 	_build_ui()
@@ -385,9 +392,13 @@ func _refresh() -> void:
 	_mode_label.text = "MODE  " + _mode_description()
 	for i in _mode_buttons.size():
 		_mode_buttons[i].button_pressed = i == _mode
-	var guard_lines: PackedStringArray = []
+	# Two guards per line so six guards fit the 1280 x 720 layout (M3C.1).
+	var entries: PackedStringArray = []
 	for g in s.guards:
-		guard_lines.append("%s  %s%s" % [g.label(), g.state_name(), "  (sees you)" if g.sees_player else ""])
+		entries.append(("%s  %s%s" % [g.label(), g.state_name(), " (sees you)" if g.sees_player else ""]).rpad(22))
+	var guard_lines: PackedStringArray = []
+	for i in range(0, entries.size(), 2):
+		guard_lines.append(" ".join(entries.slice(i, i + 2)).strip_edges())
 	_guards_label.text = "GUARDS\n" + "\n".join(guard_lines)
 	var player_turn := s.phase == MissionState.Phase.PLAYER
 	var targeting := _targeting != NOT_TARGETING
@@ -471,11 +482,11 @@ func _build_ui() -> void:
 	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	middle.add_theme_constant_override("separation", 6)
 	root.add_child(middle)
-	var center := CenterContainer.new()
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	middle.add_child(center)
+	# The map view fills the centre area and scales the grid to fit it (D-28).
 	_map_view = MapView.new()
-	center.add_child(_map_view)
+	_map_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	middle.add_child(_map_view)
 	_map_view.setup(mission)
 	_map_view.tile_clicked.connect(_on_map_tile_clicked)
 
@@ -528,7 +539,8 @@ func _build_ui() -> void:
 
 	# Bottom: communications / event log (left) and controls (right).
 	var bottom := _panel(root)
-	bottom.custom_minimum_size.y = 136
+	# Fixed height (fits 5 log lines and the 6-line help) so the map never resizes as the log fills.
+	bottom.custom_minimum_size.y = 144
 	var bottom_row := HBoxContainer.new()
 	bottom_row.add_theme_constant_override("separation", 16)
 	bottom.add_child(bottom_row)

@@ -7,6 +7,7 @@ const MissionState = preload("res://core/mission_state.gd")
 
 func _launch() -> Control:
 	var main: Control = (load(MAIN_SCENE) as PackedScene).instantiate()
+	main.level_id = "security" # fixture: these tests were written for the M3B security facility
 	main.enemy_phase_delay = 0.0
 	tree.root.add_child(main)
 	return main
@@ -87,16 +88,16 @@ func test_mouse_selects_only_valid_targets() -> void:
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
-	click.position = Vector2(2, 1) * 48 + Vector2(24, 24)
+	click.position = main._map_view.tile_rect_px(Vector2i(2, 1)).get_center()
 	main._map_view._gui_input(click)
 	assert_eq(m.state.player_pos, Vector2i(1, 1), "clicking outside targeting does not move the player")
 	_key(main, KEY_F)
 	var targets: Array[Vector2i] = main._map_view.targets
 	var pick: Vector2i = targets[targets.size() - 1]
-	click.position = Vector2(pick) * 48 + Vector2(24, 24)
+	click.position = main._map_view.tile_rect_px(pick).get_center()
 	main._map_view._gui_input(click)
 	assert_eq(main._map_view.cursor, pick, "click selects a highlighted tile")
-	click.position = Vector2(0, 0) * 48 + Vector2(24, 24)
+	click.position = main._map_view.tile_rect_px(Vector2i(0, 0)).get_center()
 	main._map_view._gui_input(click)
 	assert_eq(main._map_view.cursor, pick, "click on a wall keeps the selection")
 	assert_true(main._log_label.text.contains("Not a valid DECOY target"), "invalid click explained")

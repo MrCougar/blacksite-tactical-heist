@@ -96,6 +96,25 @@ Status: M1 runner and suites implemented (2026-11-25). Later sections remain pro
 
 **Route tool (M3B):** `tools/find_stealth_route.gd` now clones authoritative state instead of replaying every candidate, and accepts `-- security` and an optional JSON prefix. The security route took about 91 s. Tests always verify found routes by replaying them on a fresh mission.
 
+### 2.1.6 M3C.1 suites and test changes
+
+| File | Covers (ROADMAP M3C.1 criteria) |
+|---|---|
+| `test_research_facility.gd` | 2–7, 9, 10, 13–15: load, size and population, entity positions, patrol loops (30 phases, no stalls), 9 distinct areas, multiple routes (no single connection required), restart, rollback at a camera edge, determinism, fixtures, 50 ms responsiveness budget |
+| `test_research_route.gd` | 8, 14: step-by-step replay of the 109-command reference route (equipment-free, never Confirmed), identical replay, win through the main scene |
+| `test_map_scaling.gd` | 11, 12: fit and no overlap at 1280 × 720, readable tile size, pixel ↔ tile round trip for every tile at 5 sizes, logical grid unchanged, mouse targeting after resize |
+
+**Existing tests modified:**
+- **4 scene-test launch helpers** (`test_main_scene`, `test_security_ui`, `test_targeting_ui`, `test_undo_ui`) now set `level_id = "security"`. Those tests were written for the M3B level, which is now a fixture; their bodies and assertions are unchanged.
+- **One test body:** `test_targeting_ui::test_mouse_selects_only_valid_targets` computes click positions with `tile_rect_px()` instead of assuming 48 px tiles (D-28).
+- **One threshold:** in `test_research_facility`, the camera-coverage minimum is 3 tiles, so the deliberately short Atrium camera passes. The check still catches a camera facing a wall.
+
+**Mutation checks (M3C.1):** mouse picking with rounding (4 failed); fitting to width only (2 failed). Both were reverted.
+
+**Tools (not in the suite):**
+- `tools/measure_performance.gd` prints timings for all levels.
+- `tools/find_stealth_route.gd` supports greybox/security breadth-first search and research best-first or waypoint search; `@file` arguments avoid shell quoting problems. The research route command is in CLAUDE.md.
+
 Fixtures: `tests/test_case.gd` provides `ROOM`, `room_mission()`, `guard_spec()` and event counting. `tests/stealth_route.gd` holds the reference route; if the level or guard routes change, regenerate it with `"$GODOT_BIN" --headless --path . --script res://tools/find_stealth_route.gd` (about 45 s).
 
 **Mutation checks (M2):** to confirm the suite detects rule breakage, these deliberate code mutations were applied temporarily and reverted:
@@ -204,6 +223,15 @@ Checklists are kept per milestone and recorded in [PROGRESS.md](PROGRESS.md) wit
 - **M4:** play with backend off, on, and killed mid-mission — no stalls or errors.
 - **M5:** accessibility pass (grayscale screenshot review), audio levels, full playtests.
 - **M6:** exported build on a clean Windows machine; export content inspection.
+- **M3C.1:** the main scene now plays the **research facility** (24 × 18). Launch as before, then check:
+  1. At the default 1280 × 720 window the whole facility is visible beside an unchanged HUD; nothing is clipped or overlapping.
+  2. Resize the window larger, smaller and to odd shapes: the map rescales and stays centred and aligned, and the HUD stays intact.
+  3. Guards (1–6) with state tags, cameras C1–C5 with scan-line coverage, doors (OPEN / SHUT / LOCKED), TERM and LOCK/EXIT are all legible.
+  4. After resizing, F (decoy) highlights targets and clicking a highlighted tile selects exactly that tile.
+  5. Explore the nine areas: the locked Security Office door, the two lab entrances, the Atrium "camera curtain" (centre column), the watched Loading Dock door and Vehicle Bay gap, and the Maintenance ring.
+  6. Ending turns with six guards feels instant; no stutter when targeting or redrawing.
+  7. Undo, restart, doors, cameras, alert and discovery behave as in M3B.
+  8. Try to complete the mission undetected without equipment (the automated reference route proves it is possible: in through Storage → Atrium west → Server Room → lab; out through the Break Room top row → Atrium east → Maintenance gap → Maintenance door → Vehicle Bay). Record whether it now feels appropriately challenging.
 
 ---
 

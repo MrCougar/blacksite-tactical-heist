@@ -1,6 +1,6 @@
 # Blacksite: Tactical Heist — Roadmap
 
-Status: M0, M1, M2, M3A, M3A.1 and M3B complete (2026-11-26). M3 is split into M3A, M3A.1, M3B and M3C. No fixed release deadline; priority is a complete, reliable game with steady progress.
+Status: M0, M1, M2, M3A, M3A.1, M3B and M3C.1 complete (2026-11-26). Next: M3C.2. M3C is split into M3C.1, M3C.2 and M3C.3. M3 is split into M3A, M3A.1, M3B and M3C. No fixed release deadline; priority is a complete, reliable game with steady progress.
 
 Each milestone must be **independently testable**: its acceptance criteria are verified by automated headless tests where possible and by the manual checklists in [TESTING.md](TESTING.md). A milestone is not complete until its criteria pass, [PROGRESS.md](PROGRESS.md) and [CHANGELOG.md](../CHANGELOG.md) are updated, and any rule changes are in [GDD.md](GDD.md).
 
@@ -11,7 +11,7 @@ Decisions marked [D-xx] (see PROGRESS.md) listed under a milestone must be resol
 ## Dependency overview
 
 ```
-M0 ─► M1 ─► M2 ─► M3A ─► M3A.1 ─► M3B ─► M3C ─► M4 ─► M5 ─► M6
+M0 ─► M1 ─► M2 ─► M3A ─► M3A.1 ─► M3B ─► M3C.1 ─► M3C.2 ─► M3C.3 ─► M4 ─► M5 ─► M6
                                   └──────────────────►┘   (M5 art/audio can start after M3B rules stabilize)
 ```
 
@@ -22,9 +22,11 @@ M0 ─► M1 ─► M2 ─► M3A ─► M3A.1 ─► M3B ─► M3C ─► M4 �
 | M3A | M2 | D-06, D-07, D-11 (recovery part), D-31, D-32 (all resolved) |
 | M3A.1 | M3A | D-33, D-34 (resolved) |
 | M3B | M3A.1 | D-08, D-09, D-10, D-11 (all resolved) |
-| M3C | M3B | D-27, D-28, D-29, D-30 |
-| M4 | M3C | D-15, D-16, D-17 |
-| M5 | M3C (rules), M4 (commander UI) | D-12, D-13, D-25 |
+| M3C.1 | M3B | D-28 (resolved) |
+| M3C.2 | M3C.1 | D-29, D-36, D-37, D-38, D-39, D-40 |
+| M3C.3 | M3C.2 | D-25, D-27, D-30 |
+| M4 | M3C.3 | D-15, D-16, D-17 |
+| M5 | M3C.3 (rules), M4 (commander UI) | D-12, D-13 |
 | M6 | M5 | — |
 
 ---
@@ -183,17 +185,45 @@ Acceptance criteria (A = automated, M = manual). Test file in brackets.
 24. An undetected completion route exists on the playable mission. (A `test_security_integration`, reference route)
 25. Alert, cameras, doors, coverage and security messages are readable without colour. (M: TESTING.md §4, M3B checklist)
 
-### M3C — Level expansion, difficulty adjustment and preliminary balancing
+### M3C — Split into M3C.1, M3C.2 and M3C.3 (revised after the M3B review)
 
-**Scope:** new handcrafted **20 × 16** mission map with guards, cameras, doors and terminal/extraction placement; difficulty and balance pass using M2 playtest feedback (difficulty, quiet-move cost, patrol readability); presentation scaling for the larger map. The **12 × 10 greybox stays as a test fixture**; its tests and reference route are kept.
+Each stage is independently testable and closes with its own manual verification and commit.
 
-Acceptance criteria:
-1. The 20 × 16 map loads, validates, and fits the 1280 × 720 baseline per D-28 without clipping the HUD.
-2. Undetected-route search succeeds on the new map, and its reference route is stored as a regression test; the search also confirms no trivially short route exists (threshold per D-30).
-3. Balance changes are made only through configuration resources and recorded in the CHANGELOG with their reasons.
-4. The difficulty targets defined in D-30 are met and the results are recorded in PROGRESS.md.
-5. A playtest checklist is completed and its feedback recorded.
-6. All tests pass, including greybox-fixture tests.
+#### M3C.1 — Facility expansion and increased population
+
+**Status:** complete (2026-11-26); manual verification passed. Further difficulty balancing deferred to M3C.3.
+
+**Scope:** new handcrafted 24 × 18 research facility (`levels/research_facility.gd`) with 6 guards, 5 fixed cameras, 8 doors and 9 named areas, becoming the playable mission. Responsive map scaling (D-28). Performance evaluation on the larger map. The greybox and security facility stay as regression fixtures. No balance-value changes.
+
+Acceptance criteria (A = automated, M = manual). Tests in `test_research_facility.gd` / `test_map_scaling.gd` unless noted.
+1. The 181-test baseline still passes. (A)
+2. The expanded level loads. (A)
+3. All entities have valid starting positions. (A)
+4. Guard patrols are valid loops: floor waypoints, reachable, one area each, no stalls over 30 phases. (A)
+5. Doors, cameras and obstacles work: doors sit in wall gaps, cameras are wall-mounted with coverage, and the M3B rules apply. (A, plus M3B suites)
+6. Intended population and distinct areas: 6 guards, 5 cameras, 8 doors (open/closed/locked), 9 non-overlapping areas with floor, objectives in the right areas. (A)
+7. Objectives and extraction are reachable, with no single door or gap required. (A)
+8. A verified equipment-free route avoids Confirmed Intrusion. (A: reference route replayed in `test_research_route`)
+9. Restart restores every entity and mission state. (A)
+10. Rollback respects security consequences. (A)
+11. The map fits 1280 × 720 without clipping or overlapping the HUD. (A; M: visual)
+12. Resizing preserves grid alignment and mouse targeting; the logical grid never changes. (A)
+13. Guard activations, rendering and targeting stay responsive. (A: budgets; measurements in PROGRESS.md)
+14. Identical action sequences are deterministic. (A)
+15. Previous levels remain available as fixtures. (A)
+16. Readability and feel of the larger facility. (M: TESTING.md §4, M3C.1 checklist)
+
+#### M3C.2 — Rotating cameras, patrol variety, patrol readability, additional objectives
+
+**Scope (planned):** rotating/sweeping cameras (extends D-09), more varied patrol patterns (pauses, look-arounds, non-loop routes), patrol readability aids (D-29), additional mission objectives. Needs design decisions before starting.
+
+Acceptance criteria (to be detailed when the stage starts): every new behaviour is deterministic and covered by tests; an undetected equipment-free route still exists; rollback probes cover new security state; readability checked manually.
+
+#### M3C.3 — Comprehensive difficulty and gameplay balancing
+
+**Scope (planned):** difficulty targets (D-30), quiet movement cost (D-27), the line-of-sight exploit (D-25), and tuning of the M3C.1/M3C.2 content. Balance changes only through configuration resources.
+
+Acceptance criteria (to be detailed with D-30): measured targets met and recorded; every change justified in the CHANGELOG; all tests pass; playtest feedback recorded.
 
 ---
 

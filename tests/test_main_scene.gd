@@ -11,6 +11,7 @@ func _launch() -> Control:
 	var packed: PackedScene = load(MAIN_SCENE)
 	assert_true(packed != null, "main scene loads")
 	var main: Control = packed.instantiate()
+	main.level_id = "security" # fixture: these tests were written for the M3B security facility
 	main.enemy_phase_delay = 0.0
 	tree.root.add_child(main)
 	return main

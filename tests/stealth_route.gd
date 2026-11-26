@@ -34,6 +34,42 @@ const SECURITY_ROUTE: Array[String] = [
 	"W:D", "W:D", "W:D",
 ]
 
+## Undetected route for the playable research facility (M3C.1), found by
+## `tools/find_stealth_route.gd -- research` in waypoint (legs) mode: 109 commands, 29 turn ends.
+## No guard or camera sighting, never Confirmed Intrusion, no equipment.
+const RESEARCH_ROUTE: Array[String] = [
+	"W:U", "W:L", "W:U", "W:U", "E",
+	"W:R", "W:R", "W:U", "W:U", "E",
+	"W:R", "W:R", "W:R", "W:U", "E",
+	"W:U", "W:R", "W:R", "W:U", "E",
+	"W:R", "O:U", "W:U", "W:U", "E",
+	"W:R", "W:R", "W:R", "W:R", "E",
+	"W:R", "W:U", "W:U", "W:R", "E",
+	"O:R", "W:R", "W:R", "W:U", "E",
+	"W:R", "W:R", "T", "E",
+	"W:D", "W:D", "W:R", "E",
+	"E",
+	"E",
+	"W:D", "O:D", "W:D", "W:D", "E",
+	"W:L", "E",
+	"E",
+	"E",
+	"W:R", "Q:U", "E",
+	"E",
+	"E",
+	"E",
+	"Q:D", "W:L", "W:L", "E",
+	"W:L", "W:D", "W:D", "E",
+	"W:L", "W:L", "W:L", "W:L", "E",
+	"W:L", "W:D", "W:L", "W:D", "E",
+	"W:D", "W:R", "W:R", "W:R", "E",
+	"W:D", "W:D", "W:R", "O:R", "E",
+	"W:R", "W:R", "E",
+	"W:U", "W:U", "W:R", "W:R", "E",
+	"W:R", "W:R", "W:D", "W:R", "E",
+	"W:D", "W:D", "W:D",
+]
+
 const DIRS := {"U": Vector2i.UP, "D": Vector2i.DOWN, "L": Vector2i.LEFT, "R": Vector2i.RIGHT}
 
 

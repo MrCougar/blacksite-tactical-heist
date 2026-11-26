@@ -4,8 +4,55 @@ Last updated: 2026-11-25
 
 ## Current milestone
 
-**M3B — Facility security: complete.** Automated tests pass; manual gameplay verification performed and M3B approved by the project owner (2026-11-26).
-Previous: M3A.1 complete (`e8322f5`). Next: **M3C** (20 × 16 map, difficulty, preliminary balancing), blocked on D-27 – D-30.
+**M3C.1 — Facility expansion and increased population: complete.** Automated tests pass; manual gameplay verification performed and M3C.1 approved by the project owner (2026-11-26).
+Previous: M3B complete (`fee7363`). Next: **M3C.2** (rotating cameras, patrol variety and readability, additional objectives), blocked on decisions D-29 and D-36 – D-40.
+
+### M3C.1 verification (2026-11-26)
+
+| Check | Type | Result |
+|---|---|---|
+| Headless suite (`tools/run_tests.ps1`, leak detection) | Automated | **197 passed, 0 failed** (181 baseline + 16 new), no script errors, no leaks |
+| Reference route replay (`test_research_route`) | Automated | 109 commands: equipment-free, never Confirmed Intrusion, identical on replay, wins through the real main scene |
+| Mutation checks (map scaling) | Automated | 2 of 2 caught: mouse picking rounding instead of flooring (4 tests failed); fitting to width only (2 failed) |
+| Windowed launch at 1280 × 720; screenshots | Semi-automated | The 24 × 18 map draws at 28 px per tile beside the full HUD with no overlap; markers, doors, cameras and coverage legible; targeting works |
+| Interactive play (TESTING.md §4, M3C.1 checklist) | Manual | **Passed**: the expanded facility adds difficulty and tactical pressure (feedback below) |
+
+### M3C.1 performance (measured with `tools/measure_performance.gd`, 2026-11-26)
+
+| Operation | Greybox, mean ms | Research facility, mean / max ms |
+|---|---|---|
+| Build mission (incl. initial perception) | 0.08 | 0.19 / 0.26 |
+| Perception update (6 guards, 5 cameras, discovery) | 0.003 | 0.008 / 0.013 |
+| Full enemy phase (all guard activations) | 0.08 | 0.37 / 0.68 |
+| Longest guard path (spawn → farthest tile) | 0.24 | 0.75 / 1.11 |
+| Decoy target scan, whole map | 0.34 | 1.17 / 1.60 |
+| All vision and camera overlays (per redraw) | 0.16 | 0.82 / 0.90 |
+| Windowed frame with forced full map redraw | — | 6.0 ms per frame (about 165 fps) |
+
+Costs grow roughly with map area and stay around one millisecond, so no optimisation was needed and nothing was weakened. A test enforces a 50 ms budget for enemy phase, targeting and overlays. **Route search** is the only expensive operation: on the research facility, plain best-first search did not finish in reasonable time. The tool gained a cloning search and a waypoint (legs) mode; the reference route took about 10 s in legs mode. It stays outside the regression suite.
+
+### M3C.1 playtest feedback (project owner, 2026-11-26)
+
+| Observation | Follow-up |
+|---|---|
+| The expanded facility provides increased difficulty and tactical pressure. | None for M3C.1; further difficulty balancing deferred to M3C.3 (D-30) |
+
+### M3C.1 design notes
+
+1. **Layout:** three bands of three areas (see GDD §8.7). Connections are 8 doors plus 4 one-tile gaps, and no single connection is required for either objective (tested).
+2. **Three camera placements were corrected during route validation,** because each made undetected completion impossible:
+   - **Server Room door moved from (12,6) to (9,6).** The Atrium camera saw the only tile from which (12,6) can be opened as soon as the door opened.
+   - **CAM4 (Break Room) moved to (23,10) and given range 4.** At (23,8) it watched the lab-door approach; at range 5 it watched the Break Room's top row, the only way west past the tables.
+   - **CAM3 (Atrium) given range 3.** At range 5 all three entrances to the south-east (Loading Dock door, Atrium–Maintenance gap, Break Room–Vehicle Bay gap) were watched.
+
+   CAM3 at range 3 forms a "camera curtain" down the Atrium's centre column. The Maintenance gap can be reached only from the Atrium's east half, so the stealth route enters the lab through the Server Room and leaves through the Break Room. The Loading Dock–Maintenance door and the Break Room–Vehicle Bay gap stay watched.
+3. **Map presentation (D-28):** all drawing stays in 48-unit design space with a single transform. Tiles are whole pixels between 16 and 64 px, and text has an 8 px minimum. The guard list shows two guards per line, and the bottom panel has a fixed 144 px height so the map never resizes as the log fills. At 1280 × 720 the layout is exactly 48 + 516 + 144 px plus separators.
+4. **Level selection:** `main.gd` plays the research facility by default; `level_id` selects fixtures (scene tests use `"security"`).
+5. **The Security Office** has no objective yet (reserved for M3C.2 objectives); it is reachable only through Storage.
+
+### M3B closure
+
+**M3B — Facility security: complete** (committed `fee7363`). 181 automated tests; manual verification passed (2026-11-26).
 
 ### M3B verification (2026-11-26)
 
@@ -182,6 +229,8 @@ No approved decision was changed. The greybox layout is unchanged; only guards w
 - [x] Manual M3A.1 play-through passed; M3A.1 committed and pushed (`feat: implement M3A.1 four-AP budget and movement rollback`).
 - [x] Manual M3B play-through passed; M3B committed and pushed (`feat: implement M3B facility security`).
 - [x] D-35 approved.
+- [x] Manual M3C.1 play-through passed; M3C.1 committed and pushed (`feat: implement M3C.1 facility expansion`).
+- [ ] Decide the M3C.2 design questions: D-29 and D-36 – D-40.
 - [ ] Resolve M3C decisions: D-27 – D-30.
 
 ### M2 playtest feedback (project owner, 2026-11-25)
@@ -196,6 +245,12 @@ No approved decision was changed. The greybox layout is unchanged; only guards w
 | Gameplay depth to be reassessed after tactical equipment and security systems. | Review at the end of M3B and again in M3C. |
 
 Potential exploit (D-25): repeatedly breaking line of sight grants a new reaction turn each time and can delay capture indefinitely. Retained provisionally; must be addressed or accepted in balancing (M3C/M5).
+
+### Known issues and limitations (M3C.1)
+
+- At 28 px tiles the smallest text tags (guard state, door state, "TERM") are at the 8 px minimum: readable, but tight. Final readability and zoom/pan belong to M5.
+- Wide window shapes leave empty margins around the centred map; that is deliberate, because the grid keeps square tiles.
+- The reference route was found with hand-chosen waypoints. Route search on large maps needs such guidance, and the plain modes are practical only on the small fixtures.
 
 ### M3B playtest feedback (project owner, 2026-11-26)
 
@@ -260,13 +315,18 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | ~~D-22~~ | **Resolved (M1):** orthogonal adjacency, explicit initiation, 2 AP, single action, acquired once. Terminal tile is impassable. | — | — |
 | ~~D-23~~ | **Resolved (M2):** walk 1 AP/1 tile; quiet 2 AP/1 tile; sprint 2 AP for up to 3 tiles in one direction; validated before charging; per-step collision, noise and detection; explicit mode controls. | — | — |
 | ~~D-24~~ | **Resolved (M1 review):** keyboard movement and HUD controls are sufficient for M1; mouse-based movement is deferred to M5. | — | — |
-| D-25 | **Provisionally retained (M2 review):** reacquiring sight grants a fresh reaction turn before capture. Recorded as a potential exploit (repeated line-of-sight breaking delays capture) requiring balancing. | Final decision in balancing | M3C / M5 |
+| D-25 | **Provisionally retained (M2 review):** reacquiring sight grants a fresh reaction turn before capture. Recorded as a potential exploit (repeated line-of-sight breaking delays capture) requiring balancing. | Final decision in balancing | M3C.3 |
 | ~~D-26~~ | **Resolved (M2 review):** Investigate uses the same 3-activation look-around budget as Search. | — | — |
-| D-27 | Quiet movement cost (currently 2 AP/tile; playtest: may need rebalancing; kept at 2 AP in the M3A.1 review pending M3C balancing) | Evaluate 1 AP + reduced radius vs. 2 AP; decide with M3C data | M3C |
-| D-28 | Presentation of the 20 × 16 map: at 48 px tiles the map is 960 × 768 and exceeds the 720 px baseline. Smaller tiles, scaling, or a scrolling camera? | Fit to the available map area by scaling the tile size (about 36 px) — no scrolling | M3C |
-| D-29 | Patrol predictability aids (playtest feedback) | Show the selected guard's route and next waypoint on hover/toggle | M3C (could slip to M5) |
-| D-30 | Measurable difficulty targets for preliminary balancing | Minimum undetected-route length in turns, number of distinct undetected routes, and capture rate in scripted playtests; values agreed before M3C | M3C |
+| D-27 | Quiet movement cost (currently 2 AP/tile; playtest: may need rebalancing; kept at 2 AP in the M3A.1 review pending M3C balancing) | Evaluate 1 AP + reduced radius vs. 2 AP; decide with M3C data | M3C.3 |
+| ~~D-28~~ | **Resolved (M3C.1):** responsive map scaling. The map fills the centre area with whole-pixel tiles (16–64 px; 28 px for 24 × 18 at 1280 × 720), markers and overlays scale together, text has an 8 px minimum, drawing and mouse use the same conversion, and the logical grid never changes. No clipping or HUD overlap. Camera controls and interface redesign deferred to M5. | — | — |
+| D-29 | Patrol predictability aids (playtest feedback) | Show the selected guard's route and next waypoint on hover/toggle | M3C.2 |
+| D-30 | Measurable difficulty targets for preliminary balancing | Minimum undetected-route length in turns, number of distinct undetected routes, and capture rate in scripted playtests; values agreed before M3C | M3C.3 |
 | ~~D-35~~ | **Resolved (M3B review):** at Confirmed Intrusion both Search and Investigate get a 5-activation look-around budget. | — | — |
+| D-36 | Rotating cameras: sweep pattern (back-and-forth over a fixed arc vs. full rotation), angular step and period, timing (end of enemy phase vs. after every guard activation), and how coverage is shown in advance | Discrete 90° steps between 2–3 configured facings, one step per enemy phase at the end of the phase; show current coverage plus a marker for the next facing | M3C.2 |
+| D-37 | Patrol variety: which new patrol behaviours (waits at waypoints, look-around stops, ping-pong vs. loop, conditional routes) and their configuration format | Per-waypoint optional `wait` (phases) and `look` (rotations); ping-pong as a route flag; no randomness | M3C.2 |
+| D-38 | Additional objectives: what they are (e.g. Security Office data, keycard), whether they are optional or required, and their effect on win conditions and the terminal | One optional secondary objective in the Security Office (interaction, 2 AP) recorded in the debrief; the primary win condition unchanged until a scoring system exists (D-12) | M3C.2 |
+| D-39 | Interaction of new objectives and patrol changes with the undetected-route guarantee: must the route also complete optional objectives? | Required: undetected, equipment-free route for the primary objective; optional objectives may require risk | M3C.2 |
+| D-40 | Movement rollback with moving cameras: does a camera rotation (enemy phase) affect safe-move eligibility? | Cameras rotate only in the enemy phase, so player-phase undo is unaffected; camera state joins the existing probe | M3C.2 |
 | ~~D-31~~ | **Resolved (M3A):** dedicated targeting mode; HUD buttons and keyboard shortcuts; valid targets highlighted; keyboard cycling and mouse selection; Enter confirms, Esc cancels at no cost; movement and turn end blocked while targeting; costs, inventory and restrictions shown. Mouse movement still deferred to M5. | — | — |
 | ~~D-32~~ | **Resolved (M3A):** decoy radius 5 and stun radius 2, both emitted at the target tile; takedown radius 0. All configurable. | — | — |
 | ~~D-33~~ | **Resolved (M3A.1):** default AP per turn raised from 3 to 4 (configurable); every individual action cost, guard movement, detection range, inventory and duration unchanged. | — | — |
@@ -293,4 +353,5 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | M2 | Complete; 72/72 automated tests; manual verification passed; committed `d5ba7f9` and pushed (`feat: implement M2 traditional enemy AI`) | 2026-11-25 |
 | M3A | Complete; 103/103 automated tests; manual verification passed; committed `61c7313` and pushed (`feat: implement M3A tactical equipment and abilities`) | 2026-11-25 |
 | M3A.1 | Complete (incl. takedown amendment); 133/133 automated tests; manual verification passed; committed `e8322f5` and pushed (`feat: implement M3A.1 four-AP budget and movement rollback`) | 2026-11-25 |
-| M3B | Complete; 181/181 automated tests; manual verification passed; committed and pushed (`feat: implement M3B facility security`) | 2026-11-26 |
+| M3B | Complete; 181/181 automated tests; manual verification passed; committed `fee7363` and pushed (`feat: implement M3B facility security`) | 2026-11-26 |
+| M3C.1 | Complete; 197/197 automated tests; manual verification passed; committed and pushed (`feat: implement M3C.1 facility expansion`) | 2026-11-26 |

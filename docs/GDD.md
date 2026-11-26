@@ -1,6 +1,6 @@
 # Blacksite: Tactical Heist — Game Design Document
 
-Status: **Authoritative gameplay specification.** Version 0.6 (M3B, 2026-11-26).
+Status: **Authoritative gameplay specification.** Version 0.7 (M3C.1, 2026-11-26).
 
 Rules in this document take precedence over other docs. Any feature added, removed or changed must be reflected here in the same change. Items marked **[D-xx]** are unresolved decisions tracked in [PROGRESS.md](PROGRESS.md#unresolved-decisions); they must not be filled in with invented mechanics during implementation. Resolve them by updating this document first.
 
@@ -44,7 +44,7 @@ The player infiltrates a research facility, retrieves classified files from a te
 
 ## 3. Grid and map
 
-- The facility is a rectangular grid of tiles. Initial mission map: **12 × 10 tiles**, 48 px tiles, resizable window with a 1280 × 720 baseline (D-19).
+- The facility is a rectangular grid of tiles. The playable mission (M3C.1) is **24 × 18 tiles** (§8.7). The window is resizable with a 1280 × 720 baseline (D-19); the map scales to fit (§10.5, D-28). The 12 × 10 levels from M1–M3B remain as regression fixtures.
 - Positions are integer grid coordinates (column, row); these are authoritative. Pixel positions are presentation only.
 - Tile types: floor, wall, door (open, closed or locked; M3B), terminal, extraction point. Security cameras are mounted on wall tiles (M3B) and do not occupy floor.
 - The **terminal tile is impassable**; it is used from an orthogonally adjacent tile. The extraction tile is walkable.
@@ -53,7 +53,7 @@ The player infiltrates a research facility, retrieves classified files from a te
 - Walls are impassable and block both vision (§6.3) and noise propagation (§6.5).
 - Closed and locked doors block movement, vision and noise. Open doors block none of them (§8.3).
 
-### 3.1 Greybox mission (M1–M2)
+### 3.1 Greybox mission (M1–M2; regression fixture)
 
 Layout data: `levels/greybox_facility.gd`. The M1 layout is unchanged in M2; only guards were added.
 
@@ -322,9 +322,25 @@ All events use one ordered log (`MissionState.events`) with structured fields: `
 - One incident per incapacitation episode. Recovery followed by a new incapacitation starts a new episode.
 - Discovery reports never override player observations. Pursuing guards, searching guards and investigators acting on a sighting or camera report keep their contact. Patrolling guards and other investigators (noise, discovery, recovery) respond to the incident.
 
-### 8.6 Playable mission (M3B)
+### 8.6 Security facility (M3B; regression fixture since M3C.1)
 
 `levels/security_facility.gd` uses the greybox footprint and patrols, with an open door at the west–east chokepoint (5,4), a locked door (9,5) and a closed door (10,5) guarding the extraction wing, and two wall cameras. CAM1 covers the west wing's lower corridor; CAM2 covers G2's patrol lane with range 4, leaving the column-10 approach dark. The original greybox (`levels/greybox_facility.gd`) is unchanged and remains the regression fixture.
+
+### 8.7 Playable mission: research facility (M3C.1)
+
+`levels/research_facility.gd`, 24 × 18 tiles, nine named areas in three bands:
+
+| Band | West | Centre | East |
+|---|---|---|---|
+| North | Security Office (desk block) | Server Room (two rack rows) | Research Lab (benches, **terminal**) |
+| Middle | Storage (crate stacks) | Atrium (pillars) | Break Room (tables) |
+| South | Loading Dock (**spawn**) | Maintenance (ring corridor round a pipe block) | Vehicle Bay (parked vehicle, **extraction**) |
+
+- **Population:** 6 guards, each looping one area (Research Lab, Break Room, Atrium, Maintenance, Vehicle Bay, Server Room), and 5 fixed wall cameras covering the Loading Dock door, the Storage aisles, the Atrium centre, the Break Room floor and gap, and the Vehicle Bay floor short of extraction.
+- **Doors (8):** 2 open, 5 closed, 1 locked. The Security Office's door to the Server Room is locked, so the office is reached only through Storage. The Research Lab has two entrances: the Break Room door and the Server Room door.
+- **Routes:** four one-tile gaps join the bands. No single door or gap is required to reach the terminal or extraction (verified by test). Camera coverage makes some connections costly: the Atrium–Maintenance gap and the Loading Dock–Maintenance door are watched.
+- **Completable undetected and without equipment:** a reference route that never raises Confirmed Intrusion is replayed by a test.
+- The Security Office has no objective yet; additional objectives arrive in M3C.2.
 
 ---
 
@@ -377,6 +393,14 @@ Dark cyberpunk atmosphere with minimalist tactical visuals: readable grid tiles,
 ### 10.4 Accessibility
 
 Color is never the sole indicator of a gameplay state. Alert levels, guard states, vision cones, objectives and noise must also use text labels, icons, patterns or shapes.
+
+### 10.5 Map presentation and scaling (D-28)
+
+- The map fills the centre area and scales to fit it. Tiles are whole pixels between 16 and 64 px, and the grid is centred. At the 1280 × 720 baseline the 24 × 18 facility draws at 28 px per tile.
+- Markers, doors, overlays and patterns scale together. Text tags keep a minimum of 8 px.
+- Resizing never changes the logical grid. Mouse targeting and drawing use the same pixel ↔ tile conversion.
+- To fit six guards and the larger map at 1280 × 720, the guard list shows two guards per line, and the bottom panel has a fixed height so the map does not resize as the log fills.
+- Camera controls (zoom, pan) and the final interface redesign are deferred to M5.
 
 ---
 

@@ -7,6 +7,7 @@ const MAIN_SCENE := "res://scenes/main.tscn"
 
 func _launch() -> Control:
 	var main: Control = (load(MAIN_SCENE) as PackedScene).instantiate()
+	main.level_id = "security" # fixture: these tests were written for the M3B security facility
 	main.enemy_phase_delay = 0.0
 	tree.root.add_child(main)
 	return main
