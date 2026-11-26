@@ -24,17 +24,13 @@ Status: **Proposed**; M1 and M2 portions implemented (2026-11-25). Components ar
                 │ state snapshots + events (signals)                  │ PlayerCommand
 ┌───────────────┴─────────────────────────────────────────────────────▼────────────────┐
 │                         Game Session (Node, thin orchestrator)                       │
-│                  owns MissionState, TurnManager, CommanderClient                     │
+│                  owns MissionState, TurnManager                                      │
 └───────────────▲─────────────────────────────────────────────────────┬────────────────┘
                 │                                                     │
 ┌───────────────┴──────────────── Simulation core (RefCounted) ───────▼────────────────┐
 │ GridMap · ActionSystem · TurnManager · GuardAI · Pathfinder · Perception · Noise     │
-│ Equipment · SecuritySystem · MissionRules · EventLog · DirectiveValidator            │
-└───────────────────────────────────────────────────────────────────────▲──────────────┘
-                                                                        │ validated Directive
-┌─────────────────────────────── Commander layer ───────────────────────┴──────────────┐
-│  CommanderClient → OfflineCommander (deterministic)                                  │
-│                  → RemoteCommander (HTTPRequest, async) ──HTTP──► Python/Flask svc   │
+│ Equipment · SecuritySystem · MissionRules · EventLog                                 │
+│ SecurityCommander (deterministic, M4) · DirectiveValidator                           │
 └──────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -47,7 +43,7 @@ Status: **Proposed**; M1 and M2 portions implemented (2026-11-25). Components ar
 | **GridMap** | Core | Tile data, passability, occupancy, door state, objects (terminal, extraction, cameras). Loads level definition. | M1 (doors M3) |
 | **MissionState** | Core | Aggregate of all mutable state: grid, player, guards, cameras, alert level, objectives, turn number, `state_version`. Supports snapshot/hash for tests. | M1 |
 | **ActionSystem** | Core | Player commands → validation (AP, preconditions, occupancy) → application. Emits events. Runs detection hook after each movement step. | M1 (equipment actions M3) |
-| **TurnManager** | Core | Phase sequencing (player → enemy → commander apply → player), AP reset, turn counter, deterministic guard activation order. | M1 (enemy phase M2) |
+| **TurnManager** | Core | Phase sequencing (player → enemy → player), AP reset, turn counter, deterministic guard activation order. | M1 (enemy phase M2) |
 | **MissionRules** | Core | Objective progress, win (files + extraction), loss (capture), restart. | M1 (capture M2) |
 | **Pathfinder** | Core | 4-directional A*/BFS over GridMap with occupancy/door constraints; also used for reachability validation. | M2 |
 | **Perception** | Core | Vision cone (range, FOV), line of sight through walls/closed doors, shared by guards and cameras. | M2 (cameras M3) |
@@ -56,11 +52,8 @@ Status: **Proposed**; M1 and M2 portions implemented (2026-11-25). Components ar
 | **Equipment** | Core | Decoy, stun device, takedown: charges, range, LOS and targeting validation; incapacitation timers. | M3 |
 | **SecuritySystem** | Core | Alert level transitions, cameras, security events, discovery of incapacitated guards, door locks. | M3 |
 | **EventLog** | Core | Ordered, typed security/gameplay events. Source for HUD log, guard reports and commander summaries. | M1 (basic), M3 |
-| **DirectiveValidator** | Core | Schema + rule validation of commander directives, authorization checks, solvability check (terminal and extraction remain reachable), staleness check against `state_version`. | M4 |
-| **CommanderClient** | Commander | Decides when to request a directive (bounded cadence, one in flight), builds the redacted summary, routes to Remote or Offline commander, hands results to the validator. | M4 |
-| **OfflineCommander** | Commander | Deterministic directive selection from the same summary. Always available; also used on timeout/error/rejection. | M4 |
-| **RemoteCommander** | Commander | Non-blocking `HTTPRequest` to the backend with timeout. Holds no credentials. | M4 |
-| **AI service** (optional) | Python | Flask service: validates request schema, builds Gemini prompt, requests structured output limited to authorized directives, validates response, returns JSON. Reads API key from server-side environment only. | M4 |
+| **SecurityCommander** | Core | Deterministic, stateless planner: for each authorized incident report assigns investigators and interceptors (area cordon) from the facility's view of its guards; never sees the player's position. | M4 |
+| **DirectiveValidator** | Core | Validates a commander plan (known, available guards; roles; targets; limits) before it is applied; failure falls back to the broadcast. | M4 |
 | **Presentation** | Nodes | Map and character rendering, vision overlays, alert indicators (color + icon/text), animations, audio. | M1 basic, M5 polish |
 | **HUD** | Nodes | Top: objective + alert. Right: turn, AP, equipment, end turn. Bottom: comms/event log. | M1 basic, M3/M4 additions, M5 polish |
 | **InputController** | Nodes | Mouse/keyboard → `PlayerCommand`; previews (path, AP cost, sprint range, targeting). | M1 |
@@ -82,21 +75,19 @@ Status: **Proposed**; M1 and M2 portions implemented (2026-11-25). Components ar
 1. `TurnManager` activates guards in deterministic order.
 2. Each guard: capture check (§6.6 GDD) at activation start → state-machine update from its own knowledge → path step(s) → perception check after each step.
 3. Cameras update and report; `SecuritySystem` processes events and alert level.
-4. If a **validated, non-stale** commander directive is pending, it is applied at its defined point in the phase.
-5. Win/loss check; AP reset; turn counter increments; player phase begins.
+4. Win/loss check; AP reset; turn counter increments; player phase begins.
 
-### 4.3 Commander request
+### 4.3 Commander response (M4)
 
 ```
-SecurityEvent(s) ─► CommanderClient (cadence gate, 1 in flight)
-      ─► redacted Summary {state_version, alert, events, authorized_targets}
-      ─► RemoteCommander ──HTTP──► Flask ─► Gemini (structured output)
-      ◄─ Directive JSON  (or timeout / error ─► OfflineCommander)
-      ─► DirectiveValidator: schema → authorization → solvability → staleness
-      ─► accepted: queued for next application point │ rejected: logged, fallback used
+Perception update ─► authorized reports (discovery, guard sighting, camera sighting)
+      ─► SecurityCommander.view_guards()   facility view only, no player position
+      ─► SecurityCommander.plan(incident)  investigators + interceptors, others keep patrolling
+      ─► DirectiveValidator.validate()     invalid ─► broadcast to every eligible guard
+      ─► GuardSystem._receive_info()       existing knowledge rule; events logged
 ```
 
-Gameplay never awaits the response; if none is ready at the application point, the offline directive (or "maintain patrols") is used.
+The commander runs synchronously inside the perception update, so the response timing is the same as the earlier broadcast.
 
 ---
 
@@ -121,9 +112,7 @@ blacksite/                 Godot project root = repository root
 ├─ levels/                 map data (text layouts), no presentation — M1
 ├─ scenes/                 presentation scenes, map view, HUD — M1
 ├─ tests/                  headless runner and suites — M1
-├─ tools/                  developer scripts (test wrapper) — M1
-├─ commander/              CommanderClient, Offline/Remote commanders — M4 (planned)
-└─ backend/                Python/Flask AI service (with .gdignore) — M4 (planned)
+└─ tools/                  developer scripts (test wrapper, route search, performance, commander evaluation) — M1
 ```
 
 ### 6.1 As implemented (M1–M2)
@@ -172,21 +161,20 @@ Conventions:
 - **Rollback probes (M3B).** Cameras, guards (now including `ko_discovered` and `info_source`), facility alert, doors, security communications, mission and inventory. Player door interactions commit explicitly.
 - **Levels and scenes (M3C.1).** Levels are data scripts (`LAYOUT`, `GUARDS`, `CAMERAS`, optional `AREAS`). `Mission.new()` defaults to the greybox fixture; `main.gd` selects by `level_id` (default `research`). Earlier levels remain as fixtures.
 - **Gameplay depth (M3C.2).** `GuardSystem._patrol_core(g, step, face)` implements one patrol activation (waits, looks, loop/pingpong); real guards pass `_step_toward`/`_face`, and `forecast()` passes side-effect-free callables on a copied guard, so the preview cannot drift from the rules. `SecuritySystem.rotate_cameras()` runs at the end of `run_enemy_phase`, followed by `update_perception()`. `Mission.interact_intel()` commits movement history; camera `sequence_index`, guard `route_dir`/`dwell` and `intel_acquired` are part of the probes. Read-only presentation queries: `Mission.forecast()`, `Mission.camera_next_tiles()`.
+- **Security commander (M4).** `GuardSystem.update_perception()` passes each authorized report to `_command()`: facility view → `SecurityCommander.plan()` → `DirectiveValidator.validate()` → `_receive_info()` per assignment, or the original broadcast if disabled or invalid. Interceptors get `InfoSource.COMMAND`. `GameRules.commander_enabled = false` restores the broadcast (used to compare in `tools/evaluate_commander.gd`).
 - **No reference cycles in probes.** Probe lambdas are built in a static function and capture only `MissionState`, never the `Mission`. A cycle would leak every Mission, and the test wrapper now fails on leaked objects at exit.
 
-`backend/` will contain a `.gdignore` so Godot does not import it, and its own `requirements.txt` and `.env.example` (never a real `.env`).
+No backend and no external runtime: the commander is part of the core (`core/security_commander.gd`, `core/directive_validator.gd`).
 
 ---
 
 ## 7. Security considerations
 
-- API key: backend environment variable only; excluded from Git; never logged; never sent to the client.
-- Backend binds to localhost by default; validates request size and schema; returns only directives from the authorized set.
-- Client treats all backend output as untrusted data and re-validates it.
-- Commander summary excludes hidden information (player true position, unobserved state).
+- No API keys, accounts, network services or external runtimes.
+- The commander's input excludes hidden information (player true position, undiscovered takedowns); every plan is validated before use.
 
 ---
 
 ## 8. Open architectural questions
 
-Tracked in [PROGRESS.md](PROGRESS.md#unresolved-decisions): test framework [D-18], backend deployment model [D-16], Gemini model/SDK [D-17], commander cadence and reinforcement sourcing [D-15], map/tile/resolution [D-19].
+Tracked in [PROGRESS.md](PROGRESS.md#unresolved-decisions): test framework [D-18], map/tile/resolution [D-19].

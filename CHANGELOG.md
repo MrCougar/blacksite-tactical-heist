@@ -11,6 +11,21 @@ All notable changes to this project are documented here. Format based on [Keep a
 - Optional security intelligence (D-38): cabinet in the Security Office, I / *Intel* for 2 AP, once per mission, irreversible; HUD status, results banner and `[RESULT]` log line.
 - 36 new automated tests (233 total), including a 144-command route that collects the intel and wins.
 
+### Added — M4 deterministic security commander
+- `core/security_commander.gd`: for each authorized incident report, assigns the nearest available investigators and up to two interceptors holding the exits of the incident area; other guards keep patrolling. Uses only the facility's view (no player position, no undiscovered takedowns).
+- `core/directive_validator.gd`: validates every plan; invalid plans fall back to the previous broadcast. `GameRules` group "Security commander (M4)", including an enable flag.
+- `Guard.InfoSource.COMMAND`, `dispatch` events, `HOLD` marker for interception posts.
+- `tools/evaluate_commander.gd`; 11 new automated tests (244 total).
+
+### Changed — M4
+- M4 review: approved after manual verification; GDD §6.7 wording corrected (interceptors receive a post, not the report); limitations, deferred verification and the M5A handoff recorded in PROGRESS.md.
+- Reports no longer send every guard to the same tile (GDD §6.7, §9).
+- The local-LLM experiment is closed: no language-model commander, no bundled runtime, no Full/Lite distributions (D-41, D-43, D-44 withdrawn; D-42 resolved; D-15 resolved). Findings kept in PROGRESS.md; PoC source, runtime and model kept outside the repository.
+
+### Changed — M4 planning
+- M4 revised for fully offline play: offline hybrid commander (deterministic commander plus optional bundled `llama-server` model), nonblocking inference with deterministic fallback, Full and Lite distributions. D-41, D-43 and D-44 resolved; D-16 and D-17 superseded; D-42 opened. GDD §9, ROADMAP M4, ARCHITECTURE, TESTING, README and CLAUDE.md updated.
+- Initial proof of concept (Qwen3-1.7B Q4_K_M): reliable structured output and acceptable latency, but 81 % valid directives and no measurable tactical gain; results in PROGRESS.md.
+
 ### Changed — M3C.3
 - M3C.3 closed without implementation (approved): no confirmed gameplay defects or material exploits. M4 to be re-planned for offline play with a bundled local model.
 

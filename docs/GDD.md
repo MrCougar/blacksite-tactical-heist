@@ -17,7 +17,7 @@ All numeric values are **configurable defaults**, not hardcoded rules (see [ARCH
 | Engine / language | Godot 4 (Compatibility renderer), GDScript |
 | Platform | Windows |
 | Scope of initial release | One polished, replayable mission |
-| AI | Optional Gemini-backed security commander via Python/Flask backend, with deterministic offline fallback |
+| AI | Deterministic security commander that coordinates guard responses (§9) |
 
 ### Mission premise
 
@@ -229,12 +229,13 @@ Moving adjacent to a guard never causes an immediate capture: capture is only ch
 ### 6.7 Information sharing (D-21)
 
 - Noise is **local**: only guards within the noise radius hear it.
-- A **new detection** broadcasts a sighting report (observed tile, turn number, sequence number) to every other active guard that does not currently see the player. Receivers investigate the reported tile.
-- Receiving a report is **not** a detection: it never sets Pursue, never enables capture, and the receiver does not track the player afterwards.
+- A **new detection** produces a sighting report (observed tile, turn number, sequence number). Since M4 the security commander (§9) decides who responds: **investigators** receive the report and go to the reported tile; **interceptors** receive only an exit to hold, not the report; the rest keep patrolling.
+- Receiving a report or an interception post is **not** a detection: it never sets Pursue, never enables capture, and the guard does not track the player afterwards.
 - Continuous observation by the spotter updates only the spotter's own knowledge; it does not re-broadcast.
 - Older reports never overwrite newer knowledge.
-- **Camera reports (M3B):** a camera observation is broadcast to every active guard that does not currently see the player; they investigate the reported tile. Receiving one is not a detection (§8.2).
-- **Discovery reports (M3B):** a discovered incapacitated guard's tile is broadcast with lower priority than player observations (§8.5).
+- **Camera reports (M3B):** a camera observation is a report like a sighting; the commander assigns responders. Receiving one is not a detection (§8.2).
+- **Discovery reports (M3B):** a discovered incapacitated guard's tile is reported with lower priority than player observations (§8.5); the commander sends one investigator.
+- **Broadcast fallback:** with the commander disabled (`commander_enabled = false`) or if its plan fails validation, a report goes to every eligible guard, as before M4.
 
 ### 6.8 Patrol schedules (M3C.2, D-37)
 
@@ -324,7 +325,7 @@ The mission must be completable without using the stun device or takedowns. Sinc
 
 ### 8.3 Doors (D-10)
 
-- States: **open**, **closed**, **locked**, set per door in the level layout. There is no automatic locking or unlocking; commander-controlled locking is M4.
+- States: **open**, **closed**, **locked**, set per door in the level layout. There is no automatic locking or unlocking; commander-controlled locking is not implemented (out of M4 scope).
 - **Player:** opening or closing costs **1 AP** and requires orthogonal adjacency and explicit interaction (key Q or the HUD button, through the targeting mode). It makes noise of radius **2 at the player's tile**, emitted after the door changes (so a door being closed blocks its own noise). Locked doors cannot be opened. An occupied doorway cannot be closed. Invalid attempts cost nothing. A successful door interaction is irreversible for movement rollback.
 - **Environment:** closed and locked doors block movement, vision and noise; open doors permit all three. Perception, camera coverage, noise reach and pathfinding update immediately.
 - **Guards:** can open unlocked doors. Opening uses one tile of the guard's movement allowance; entering the doorway uses another. Guards leave doors open, make no noise when opening, and never pass locked doors.
@@ -333,7 +334,7 @@ The mission must be completable without using the stun device or takedowns. Sinc
 
 All events use one ordered log (`MissionState.events`) with structured fields: `id` (increasing), `turn`, `phase`, `type`, `reporter`, `pos` (observed location or none), `alert_from` / `alert_to`, `authorized`, plus player-facing `text`.
 
-- Types: `sighting`, `camera_sighting`, `lost_contact`, `disturbance`, `report`, `discovery`, `door`, `alert_change`, `search_end`, `abandon`, `recovery`, `capture` (authorized), and `gear`, `incapacitated`, `intel` (player-only: the facility does not know about them).
+- Types: `sighting`, `camera_sighting`, `lost_contact`, `disturbance`, `report`, `dispatch` (commander interception post), `discovery`, `door`, `alert_change`, `search_end`, `abandon`, `recovery`, `capture` (authorized), and `gear`, `incapacitated`, `intel`, `command` (rejected commander plan) (player-only or internal: not in the feed).
 - `Mission.security_feed()` exposes only authorized events and only the structured fields. It is the interface for the M4 commander and never contains the player's unobserved position. Door events name the door tile and a "door sensor" reporter, not the player.
 
 ### 8.5 Discovery of incapacitated guards (D-11)
@@ -369,20 +370,19 @@ All events use one ordered log (`MissionState.events`) with structured fields: `
 
 ## 9. AI security commander
 
-The commander is an **advisory** layer. The game engine remains authoritative over all state and rules.
+A **deterministic security commander** (M4) coordinates the existing guards when the facility receives an authorized incident report. It is part of the engine, needs no external runtime or model, and never changes movement, perception, alert or capture rules: it only decides which guards receive which report.
 
-- **Input:** a structured summary of recent security events and relevant non-secret state. It never includes the player's hidden position.
-- **Output:** one directive chosen from an authorized set:
-  - Reinforce sector — sourcing of reinforcements (reassign existing guards vs spawn): [D-15].
-  - Investigate disturbance.
-  - Lock an authorized security door.
-  - Maintain patrols.
-- **Validation:** every directive is schema-checked and rule-checked before use. A directive is rejected if it targets an unauthorized object, is malformed, or would make the mission impossible (e.g. a lock that removes every path to the terminal or extraction).
-- **Staleness:** each request carries a state version; a response whose version no longer matches the relevant state is discarded.
-- **Fallback:** a deterministic offline commander produces directives from the same summary. The game is fully playable with the AI backend absent.
-- **Bounded frequency:** at most one request in flight, and requests only at defined points with a minimum interval. Cadence: [D-15].
-- **Non-blocking:** gameplay never waits on the network.
-- **Credentials:** the Gemini API key exists only on the backend. The game client never stores or transmits it. Deployment model for release: [D-16].
+- **Input (authorized information only):** the incident tile from the report (guard sighting, camera sighting or discovery), the facility's view of its guards (position, state, current task; an incapacitated guard nobody has discovered looks like a patrolling guard) and the facility map. It never receives the player's position.
+- **Roles:**
+  - **Investigate:** the nearest available guards go to the reported tile: 2 for a player sighting (a guard already pursuing counts as one), 1 for a discovery.
+  - **Intercept** (player sightings only): up to 2 guards hold the exits of the area around the incident (a cordon). An exit is a door, or a one-tile passage with no detour within 8 steps. The exit on the route to the extraction comes first, then the nearest. Only guards within 12 steps of an exit are sent.
+  - **Everyone else keeps patrolling.**
+- **Availability:** patrolling guards, and investigating guards whose current task has no higher priority (player sightings and interception posts rank above discoveries, which rank above noise). Pursuing, searching and known-incapacitated guards are never reassigned.
+- **Execution:** assignments use the existing knowledge rule (§6.1): investigators receive the report itself; interceptors receive their post as a destination. They move, look around and resume patrol under the usual rules (§6.2, §6.4). On the map, a post reads `HOLD`.
+- **Validation:** every plan is checked before use (known and available guards, no guard twice, investigators sent to the reported tile, interception posts are chokepoints and answer player sightings only, targets passable and reachable, role limits). An invalid plan is discarded and the report is broadcast instead (§6.7).
+- **Determinism:** stateless; the same view and incident always give the same plan. Dispatches are logged (`dispatch` events for interceptors) and, like other guard knowledge changes, make earlier movement irreversible (§5.4).
+- **Configuration:** `GameRules` group "Security commander (M4)": enable flag, investigators per incident type, number of interceptors, minimum exit distance, maximum interceptor distance.
+- A language-model commander was evaluated and rejected (PROGRESS.md, "M4 LLM experiment").
 
 ---
 

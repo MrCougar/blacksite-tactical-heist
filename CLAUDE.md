@@ -19,7 +19,7 @@ Project-specific instructions only. General engineering rules come from the user
 - Godot 4.7.2, Compatibility renderer (`gl_compatibility`). Not on PATH: the executable is found through the `GODOT_BIN` environment variable (path to the `_console.exe` build). Never commit machine-specific paths.
 - Run tests: `powershell -File tools/run_tests.ps1` (see README for `GODOT_BIN` setup).
 - Do not hand-edit `project.godot` or `*.import` files unless necessary; prefer editor-equivalent settings and explain changes.
-- Do not install dependencies (GUT, Flask, Gemini SDK, pytest) without approval.
+- Do not install dependencies (GUT, Python packages, runtimes) or download models without approval.
 
 ## Code conventions
 - GDScript with static typing; Godot style guide naming (snake_case, PascalCase classes); tabs (Godot default).
@@ -35,10 +35,11 @@ Project-specific instructions only. General engineering rules come from the user
 - Performance: check `tools/measure_performance.gd` after level or rule changes; keep expensive searches out of the test suite.
 - Security-relevant state changes go through `MissionState.log_event()` with structured fields; anything the commander may see must be `authorized` and must never contain the player's unobserved position.
 
-## AI commander / backend
-- API keys only in backend environment variables; never in the Godot project, logs, client requests or commits. Commit `.env.example` only.
-- Validate every directive in the game client; the engine is authoritative.
-- Real Gemini API calls cost money: use mocks in tests; run live calls only when explicitly authorized.
+## Security commander (M4)
+- Deterministic and in-engine (`core/security_commander.gd`): no external runtimes, models, network access or API keys.
+- It sees only the facility view and authorized reports (never the player's position or undiscovered takedowns); every plan goes through `DirectiveValidator`, with the broadcast as fallback.
+- After changing commander logic, check `tools/evaluate_commander.gd` against the broadcast (`commander_enabled = false`).
+- Never commit experimental binaries, models or generated results; the closed LLM experiment lives outside the repo (`../llm-poc/`).
 
 ## Milestone completion
 - Run the full headless suite; complete the milestone's manual checklist.

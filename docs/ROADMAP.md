@@ -1,6 +1,6 @@
 # Blacksite: Tactical Heist — Roadmap
 
-Status: M0, M1, M2, M3A, M3A.1, M3B, M3C.1 and M3C.2 complete (2026-11-27). M3C.3 closed without implementation (no confirmed defects or material exploits); comprehensive balancing moved to M5E. Next: M4, being re-planned for an offline, bundled local model (architecture review pending approval). M3C is split into M3C.1, M3C.2 and M3C.3. M3 is split into M3A, M3A.1, M3B and M3C. No fixed release deadline; priority is a complete, reliable game with steady progress.
+Status: M0, M1, M2, M3A, M3A.1, M3B, M3C.1 and M3C.2 complete (2026-11-27). M3C.3 closed without implementation (no confirmed defects or material exploits); comprehensive balancing moved to M5E. M4 (deterministic security commander) complete. The local-LLM experiment is closed. Next: M5A — Visual Development (sub-stages and criteria to be defined at its start). M3C is split into M3C.1, M3C.2 and M3C.3. M3 is split into M3A, M3A.1, M3B and M3C. No fixed release deadline; priority is a complete, reliable game with steady progress.
 
 Each milestone must be **independently testable**: its acceptance criteria are verified by automated headless tests where possible and by the manual checklists in [TESTING.md](TESTING.md). A milestone is not complete until its criteria pass, [PROGRESS.md](PROGRESS.md) and [CHANGELOG.md](../CHANGELOG.md) are updated, and any rule changes are in [GDD.md](GDD.md).
 
@@ -25,7 +25,7 @@ M0 ─► M1 ─► M2 ─► M3A ─► M3A.1 ─► M3B ─► M3C.1 ─► M3
 | M3C.1 | M3B | D-28 (resolved) |
 | M3C.2 | M3C.1 | D-29, D-36, D-37, D-38, D-39, D-40 |
 | M3C.3 | M3C.2 | — (closed without implementation) |
-| M4 | M3C.3 | D-15, D-16, D-17 |
+| M4 | M3C.3 | D-15 (resolved) |
 | M5 | M3C.3 (rules), M4 (commander UI) | D-12, D-13; M5E: D-25, D-27, D-30 |
 | M6 | M5 | — |
 
@@ -241,19 +241,20 @@ Acceptance criteria (if reopened): each fix has a reproducing test; all tests pa
 
 ---
 
-## M4 — AI security commander, backend, validation, offline fallback
+## M4 — Deterministic security commander (revised 2026-11-27)
 
-**Scope:** CommanderClient, OfflineCommander, RemoteCommander, DirectiveValidator, Flask service with Gemini integration.
+**Status:** complete (2026-11-27); manual verification passed. Limitations and deferred verification: PROGRESS.md.
+
+**Scope:** a lightweight, deterministic commander in the engine that coordinates existing guards on authorized incidents (complementary investigation and interception roles), with plan validation and broadcast fallback. No external runtime, model or network dependency. The local-LLM experiment is closed (PROGRESS.md).
 
 Acceptance criteria:
-1. Game is fully playable with the backend absent; offline commander produces deterministic directives (same summary → same directive).
-2. Network calls never block a frame for gameplay; at most one request in flight; request rate never exceeds the configured cadence (tests with a fake clock/transport).
-3. Validator rejects: malformed JSON, unknown directive types, unauthorized targets, directives breaking solvability, and stale `state_version` (one test each).
-4. Commander summary contains no hidden information (test asserts the player's unobserved position is absent).
-5. Backend tests run against a mocked Gemini client; the API key is read only from the server environment and never appears in responses or logs.
-6. Timeout, connection failure and backend error each fall back to the offline commander (tests).
-7. One manual end-to-end session with the real Gemini API, only when authorized (cost).
-
+1. Incidents no longer pull every guard: a bounded number investigate, interceptors hold exits, the rest keep patrolling. *(test_security_commander)*
+2. Roles are complementary and based only on authorized information; plans do not depend on the player's true position or on undiscovered takedowns. *(test_security_commander)*
+3. Movement, perception, alert and capture rules are unchanged; engaged guards (pursuing, searching) are never reassigned. *(test_security_commander, full suite)*
+4. Every plan is validated; invalid plans fall back to the broadcast; the commander can be disabled by configuration. *(test_security_commander)*
+5. Deterministic; dispatches are logged and are irreversible boundaries for movement rollback. *(test_security_commander)*
+6. Measured against the broadcast on representative incidents (`tools/evaluate_commander.gd`); all previous tests pass. *(tool, full suite)*
+7. Manual: coordinated responses are readable and feel fair (TESTING.md §4).
 ---
 
 ## M5 — Visual assets, animation, audio, interface, balancing
@@ -275,7 +276,7 @@ Acceptance criteria:
 
 Acceptance criteria:
 1. Full automated suite passes headless; manual regression checklist completed on the exported build.
-2. Windows export runs on a machine without Godot or Python installed (offline commander active).
-3. Export contains no backend code, `.env`, keys or test files.
-4. README covers install, play and optional backend setup; docs reflect the shipped rules.
+2. Windows export runs on a machine without Godot or other software installed.
+3. Export contains no test files, developer tools or local configuration.
+4. README covers install and play; docs reflect the shipped rules.
 5. Release tagged and CHANGELOG finalized.

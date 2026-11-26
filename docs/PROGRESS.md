@@ -4,8 +4,75 @@ Last updated: 2026-11-27
 
 ## Current milestone
 
-**M3C.2 — Gameplay depth: complete.** Automated tests pass; manual verification performed and M3C.2 and its implementation decisions approved by the project owner (2026-11-27).
-Previous: M3C.1 complete (`4520118`). **M3C.3 closed without implementation** (approved 2026-11-27; review below). Comprehensive balancing moved to **M5E**. Next: **M4**, being re-planned for a bundled local model (offline, no API fees); its architecture is under review and D-15 – D-17 are being reassessed.
+**M4 — Deterministic security commander: complete.** Automated tests pass; manual verification performed and M4 approved by the project owner (2026-11-27). Committed as `feat: implement deterministic security commander`.
+Previous: M3C.3 closed without implementation; M3C.2 complete (`5137e40`). The local-LLM experiment is closed (below). **Next: M5A — Visual Development** (handoff below; not started).
+
+### Handoff: M5A — Visual Development
+
+- **State:** gameplay rules are complete through M4 and locked for M5A. 244 automated tests pass; the playable mission is the 24 × 18 research facility (`levels/research_facility.gd`); greybox and security levels are test fixtures.
+- **Presentation code:** `scenes/main.gd` (HUD layout, input, log) and `scenes/map_view.gd` (all map drawing in 48-unit design space with one draw transform, D-28). Colours come from `scenes/palette.gd`. There are no sprites, animations or audio yet.
+- **Constraints:** presentation only observes state and sends commands; animations must be driven by events and never change simulation results (ROADMAP M5 criterion 2); no colour-only indicators (GDD §10.4); the HUD must fit 1280 × 720 (`test_map_scaling`); text at least 8 px; scene tests read HUD labels (`_status_label`, `_intel_label`, `_log`), so keep those names or update the tests.
+- **Visual backlog** (known issues below): 8 px tags at 28 px tiles; guard cones overlapping camera coverage; `?` marker under the player; no log scrollback; small `KO n` tag; busy patrol-preview and `HOLD` overlays at the minimum tile size.
+- **Deferred to later M5 sub-stages:** mouse movement (D-24), camera zoom/pan, audio, replayability (D-13), scoring (D-12); comprehensive balancing is M5E (D-25, D-27, D-30).
+- **To decide at M5A start:** M5 sub-stage split and M5A acceptance criteria; art direction and asset sources/licences; sprite and tile resolution against the 28 px baseline tile; whether new dependencies or asset tools are needed (approval required).
+
+### M4 verification (2026-11-27)
+
+| Check | Type | Result |
+|---|---|---|
+| Headless suite (`tools/run_tests.ps1`, leak detection) | Automated | **244 passed, 0 failed** (233 baseline + 11 new), no script errors, no leaks |
+| Mutation checks | Automated | 2 of 2 caught: spotter not counted as an investigator (1 failed); undiscovered takedown visible to the commander (1 failed) |
+| Commander vs. broadcast, 100 scenarios (`tools/evaluate_commander.gd`) | Automated | See below |
+| Interactive play (TESTING.md §4, M4 checklist) | Manual | **Passed** (project owner, 2026-11-27) |
+
+**Evaluation** (research facility; 62 guard-sighting and 38 camera-sighting incidents from the reference routes plus seeded careless play; three intruder stand-ins over 8 turns; ground truth used only for scoring):
+
+| Incident | Responders (investigate + intercept) | Guards still patrolling | Captures: hide / evade / flee (broadcast → commander) |
+|---|---|---|---|
+| Guard sighting | 4.97 → 2.39 (1.42 interceptors) | 0 → 2.55 | 62 → 62 / 24 → 21 / 52 → 54 |
+| Camera sighting | 5.61 → 2.47 (0.79 interceptors) | 0 → 3.13 | 30 → 30 / 9 → 8 / 31 → 28 |
+
+Re-detection rates are within one scenario of the broadcast in every group. The commander halves the number of responding guards and keeps 2.5 – 3 guards on patrol, so one incident no longer empties the facility (tested: a Loading Dock camera sighting leaves the Research Lab guard on patrol), while capture outcomes stay within a few scenarios of the broadcast. A first version that placed interceptors on the routes to the extraction and terminal did worse against evading intruders (17 captures vs. 24); the area cordon replaced it.
+
+### M4 design notes
+
+1. **Hook:** the commander replaces the three report broadcasts in `GuardSystem.update_perception()` (discoveries first, then guard sightings, then camera reports, as before). Each report is planned against the current facility view, so later reports in the same update see earlier assignments.
+2. **Information:** `SecurityCommander.view_guards()` exposes only id, position, facility-known state, task and task priority. Plans are stateless, so no rollback probe is needed; their effects are guard-state changes, already covered.
+3. **Interceptors** use a new knowledge source, `InfoSource.COMMAND` (priority equal to sightings): discovery reports cannot pull them away; newer sightings can.
+4. **Chokepoints:** doors, and straight one-tile passages without a detour within 8 steps. Vehicle-bay lanes qualify; aisles between desks or racks do not.
+5. **Not implemented** (out of the approved scope): commander door locking, reinforcement by spawning, cadence or delayed directives (the commander answers each report at once).
+
+### Known issues and limitations (M4)
+
+- Capture outcomes are about equal to the broadcast (slightly lower against evading intruders after a guard sighting: 21 vs. 24 of 62); the gain is coordination and retained patrol coverage, not more captures against the simple stand-ins. Difficulty tuning belongs to M5E.
+- Interceptors move at investigation speed (1 tile per activation) and are chosen only within 12 steps of an exit, so remote areas (e.g. the Loading Dock) may get no interceptor.
+- The evaluation uses scripted intruder stand-ins over 8 turns; real-player effectiveness is judged in playtests.
+- **Deferred verification:** the broadcast fallback after a *rejected* plan is covered by validator tests and by the disabled-commander path, but cannot be forced end-to-end in the live game code (the commander's own plans always validate). Add an end-to-end test if the planner gains a way to produce invalid plans.
+
+### M4 LLM experiment (closed 2026-11-27)
+
+**Decision:** no language-model commander. Rationale: the bundled model failed the quality gate (81 % valid directives, poor guard choice), its output is not reproducible across machines, and the measured problem (every guard converging) is solved deterministically without a 1.3 GB runtime and model. The approved offline-hybrid architecture (D-41, D-43, D-44) is withdrawn.
+
+#### Proof-of-concept record (2026-11-27)
+
+**Architecture evaluated:** offline hybrid commander. The engine is authoritative; a deterministic commander is always available; an optional local model runs in a bundled `llama-server` (127.0.0.1 only) and proposes directives that the engine validates. Inference is nonblocking; if no valid response is available when required, the deterministic directive is used without delay. Full (with model) and Lite (without) Windows distributions. Decisions D-41 – D-44.
+
+**Proof of concept** (source, runtime, model and results kept outside the repository in `../llm-poc/`; the source in `../llm-poc/poc-source/`):
+- Runtime: official llama.cpp `b12774` (= stable tag v1.1.0) Windows CPU x64 build; SHA-256 matches the GitHub release digest. Model: `ggml-org/Qwen3-1.7B-GGUF` Q4_K_M (llama.cpp maintainers' conversion of Qwen's weights; Qwen's own GGUF repo offers only Q8_0); SHA-256 matches the Hugging Face LFS hash at a pinned revision. Licences: Qwen3 Apache-2.0; llama.cpp MIT, with MIT, BSD-2, public-domain/Unlicense and Apache-2.0 (LLVM OpenMP) components. All redistributable with notices.
+- 32 scenarios from the research facility (8 each: sighting, lost contact, discovery, disturbance), each a deterministic command sequence ending at a request point where no guard has contact. Both commanders get the same summary (authorized feed and facility-known state only); directives are validated and applied with the existing guard knowledge rule at the next enemy phase; ground truth is used only for scoring (8 enemy phases, a hiding and an evading player stand-in).
+
+| Measure (Ryzen 7 9800X3D, 32 GB) | Result |
+|---|---|
+| Output parses (grammar-constrained) | 32/32 |
+| Valid at application time | **26/32 (81 %)**; 6 named guards that were searching |
+| Decision quality | Nearest available guard chosen 3/32; always `investigate`, never `maintain`; 15 dispatches when no guard was available |
+| Tactical effect (evading player) | No measurable gain: detected 27/32 vs. 28/32 baseline vs. 27/32 no commander; the baseline itself detects earlier than no commander in only 2/32 |
+| Latency, compact output (~37 tokens), 8 / 2 threads | p50 1.67 / 2.76 s; p95 1.94 / 3.29 s; server start about 1 s |
+| Memory (context 2048, prompt RAM cache off) | about 2.1 GB peak (3 – 4.3 GB with default server settings) |
+| Determinism | Identical run to run only with prompt caching off (about 0.4 s slower); differs across thread counts (3/32) |
+| Size | Runtime about 46 MB (server, libraries, CPU variants) + model 1.28 GB |
+
+**Findings:** structured output is reliable, latency is acceptable on this machine, and size and licensing fit the Full/Lite plan. Decision quality is not: the 1.7B model ignores availability rules and does not choose sensible guards, so it fails the ≥ 99 % validity gate. More importantly, existing broadcast reports already pull guards to every incident, so even a sensible deterministic commander barely changes outcomes with one-shot dispatch directives. No larger model was evaluated: the evaluation could not show a benefit for any commander.
 
 ### M3C.3 review and closure (2026-11-27)
 
@@ -281,7 +348,10 @@ No approved decision was changed. The greybox layout is unchanged; only guards w
 - [x] Manual M3C.2 play-through passed; M3C.2 committed and pushed (`feat: implement M3C.2 gameplay depth`).
 - [x] Roadmap revised: M3C.3 limited to confirmed defects and material exploits; comprehensive balancing moved to M5E.
 - [x] M3C.3 closed without implementation (approved 2026-11-27).
-- [ ] Approve the M4 architecture (bundled local model, offline) and reassessed decisions D-15 – D-17, then run the proof of concept.
+- [x] M4 architecture approved (offline hybrid commander, D-41, D-43, D-44); initial PoC done.
+- [x] LLM experiment closed; M4 revised to a deterministic security commander (2026-11-27).
+- [x] Manual M4 play-through passed; M4 committed and pushed (`feat: implement deterministic security commander`).
+- [ ] Define the M5 sub-stages and the M5A acceptance criteria before starting M5A.
 - [ ] Resolve M3C decisions: D-27 – D-30.
 
 ### M2 playtest feedback (project owner, 2026-11-25)
@@ -356,9 +426,13 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | D-12 | Loss conditions beyond capture; mission scoring/rating | Capture only; no score | M5 |
 | D-13 | Replayability mechanism within a single mission | Seeded variants of patrol routes/camera timing, deterministic per seed | M5 (map data may need it earlier) |
 | ~~D-14~~ | **Resolved (M2):** sequential activation in stable ID order; patrol 1, investigate 1, pursue up to 2, search up to 2 tiles; no overlapping actors; deterministic blocked-path handling with bounded retries. | — | — |
-| D-15 | Commander cadence and timing; directive parameter schema; reinforcement source (reassign vs spawn) | Request on alert change or ≥N new events, min interval 3 turns; reassign existing guards only | M4 |
-| D-16 | Backend deployment for release (local Flask process vs hosted service) and key custody | Release ships offline-only; backend optional for developers/advanced users | M4 |
-| D-17 | Gemini model and SDK version | Choose at M4 start from current models; structured JSON output | M4 |
+| ~~D-15~~ | **Resolved (M4, 2026-11-27):** the deterministic commander answers each authorized incident report immediately (no cadence or queue); reinforcement reassigns existing guards only (2 investigators per sighting, 1 per discovery, up to 2 interceptors). | — | — |
+| ~~D-41~~ | **Withdrawn (2026-11-27):** bundled `llama-server` runtime; LLM experiment closed. | — | — |
+| ~~D-42~~ | **Resolved (2026-11-27):** no local model. Qwen3-1.7B Q4_K_M failed the PoC gate; the deterministic commander is used instead. | — | — |
+| ~~D-43~~ | **Withdrawn (2026-11-27):** Full/Lite distributions; a single standard Windows export (M6). | — | — |
+| ~~D-44~~ | **Withdrawn (2026-11-27):** nonblocking inference policy; the deterministic commander runs synchronously. | — | — |
+| ~~D-16~~ | **Superseded (M4 revision, 2026-11-27):** no backend, no hosted service, no keys; local runtime per D-41. | — | — |
+| ~~D-17~~ | **Superseded (M4 revision, 2026-11-27):** no Gemini; local model choice is D-42. | — | — |
 | ~~D-18~~ | **Resolved (M1):** lightweight, dependency-free Godot headless runner. | — | — |
 | ~~D-19~~ | **Resolved (M1):** 12 × 10 map, 48 px tiles, resizable 1280 × 720 baseline window. | — | — |
 | ~~D-20~~ | **Resolved (M1):** display name "Blacksite: Tactical Heist"; `blacksite/` is the repository root; GitHub repo `blacksite-tactical-heist`, private (created 2026-11-25). | — | — |
@@ -408,3 +482,4 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | M3C.1 | Complete; 197/197 automated tests; manual verification passed; committed `4520118` and pushed (`feat: implement M3C.1 facility expansion`) | 2026-11-26 |
 | M3C.2 | Complete; 233/233 automated tests; manual verification passed; committed `5137e40` and pushed (`feat: implement M3C.2 gameplay depth`) | 2026-11-27 |
 | M3C.3 | Closed without implementation: no confirmed defects or material exploits; balancing moved to M5E | 2026-11-27 |
+| M4 | Complete (deterministic security commander); 244/244 automated tests; manual verification passed; committed and pushed (`feat: implement deterministic security commander`) | 2026-11-27 |

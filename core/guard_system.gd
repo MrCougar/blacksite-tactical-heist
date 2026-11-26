@@ -17,6 +17,8 @@ const MissionMap = preload("res://core/mission_map.gd")
 const MissionState = preload("res://core/mission_state.gd")
 const Perception = preload("res://core/perception.gd")
 const SecuritySystem = preload("res://core/security_system.gd")
+const SecurityCommander = preload("res://core/security_commander.gd")
+const DirectiveValidator = preload("res://core/directive_validator.gd")
 
 const CLOCKWISE := {
 	Vector2i.UP: Vector2i.RIGHT, Vector2i.RIGHT: Vector2i.DOWN,
@@ -136,28 +138,71 @@ func update_perception() -> bool:
 		_security.on_guard_sighting(spotter.label(), spotter.target)
 	var camera_reports := _security.evaluate_cameras()
 	var discoveries := _security.evaluate_discovery()
-	# Broadcast after everyone has looked (D-21). Discovery first, so newer player information
-	# (sightings, camera reports) always takes precedence over incident reports.
+	# Reports are handled after everyone has looked (D-21). Discovery first, so newer player
+	# information (sightings, camera reports) always takes precedence over incident reports.
+	# The security commander (M4) assigns complementary roles; without a valid plan the report is
+	# broadcast to every eligible guard as before.
 	for incident in discoveries:
-		for g in _state.guards:
-			if _accepts_discovery_report(g):
-				_receive_info(g, incident["pos"], _state.turn, _next_seq(), Guard.InfoSource.DISCOVERY,
-						"%s responds to %s's report: %s down at %s." % [g.label(), incident["reporter"], incident["guard"].label(), _fmt(incident["pos"])],
-						{"type": "report", "reporter": incident["reporter"], "pos": incident["pos"], "authorized": true})
+		var inform := func(g: Guard) -> void:
+			_receive_info(g, incident["pos"], _state.turn, _next_seq(), Guard.InfoSource.DISCOVERY,
+					"%s responds to %s's report: %s down at %s." % [g.label(), incident["reporter"], incident["guard"].label(), _fmt(incident["pos"])],
+					{"type": "report", "reporter": incident["reporter"], "pos": incident["pos"], "authorized": true})
+		if not _command(incident["pos"], SecurityCommander.DISCOVERY_PRIORITY, inform):
+			for g in _state.guards:
+				if _accepts_discovery_report(g):
+					inform.call(g)
 	for spotter in new_spotters:
-		for g in _state.guards:
-			if g != spotter and not g.sees_player and g.state != Guard.State.INCAPACITATED:
-				_receive_info(g, spotter.target, spotter.info_turn, spotter.info_seq, Guard.InfoSource.SIGHTING,
-						"%s received %s's sighting report (%s, turn %d)." % [g.label(), spotter.label(), _fmt(spotter.target), spotter.info_turn],
-						{"type": "report", "reporter": spotter.label(), "pos": spotter.target, "authorized": true})
+		var inform := func(g: Guard) -> void:
+			_receive_info(g, spotter.target, spotter.info_turn, spotter.info_seq, Guard.InfoSource.SIGHTING,
+					"%s received %s's sighting report (%s, turn %d)." % [g.label(), spotter.label(), _fmt(spotter.target), spotter.info_turn],
+					{"type": "report", "reporter": spotter.label(), "pos": spotter.target, "authorized": true})
+		if not _command(spotter.target, SecurityCommander.SIGHTING_PRIORITY, inform):
+			for g in _state.guards:
+				if g != spotter and not g.sees_player and g.state != Guard.State.INCAPACITATED:
+					inform.call(g)
 	for report in camera_reports:
 		var seq := _next_seq()
-		for g in _state.guards:
-			if not g.sees_player and g.state != Guard.State.INCAPACITATED:
-				_receive_info(g, report["pos"], _state.turn, seq, Guard.InfoSource.SIGHTING,
-						"%s received %s's report (%s, turn %d)." % [g.label(), report["camera"].label(), _fmt(report["pos"]), _state.turn],
-						{"type": "report", "reporter": report["camera"].label(), "pos": report["pos"], "authorized": true})
+		var inform := func(g: Guard) -> void:
+			_receive_info(g, report["pos"], _state.turn, seq, Guard.InfoSource.SIGHTING,
+					"%s received %s's report (%s, turn %d)." % [g.label(), report["camera"].label(), _fmt(report["pos"]), _state.turn],
+					{"type": "report", "reporter": report["camera"].label(), "pos": report["pos"], "authorized": true})
+		if not _command(report["pos"], SecurityCommander.SIGHTING_PRIORITY, inform):
+			for g in _state.guards:
+				if not g.sees_player and g.state != Guard.State.INCAPACITATED:
+					inform.call(g)
 	return not new_spotters.is_empty()
+
+
+## Coordinated response to one authorized incident (M4). The commander sees only the facility
+## view (never the player's position); its plan is validated before anything changes. Returns
+## false if the commander is disabled or the plan was rejected: the caller then broadcasts.
+## `inform` delivers the original report to one investigator, exactly as a broadcast would.
+func _command(pos: Vector2i, priority: int, inform: Callable) -> bool:
+	if not _rules.commander_enabled:
+		return false
+	var view := SecurityCommander.view_guards(_state.guards)
+	var incident := {"pos": pos, "priority": priority}
+	var plan := SecurityCommander.plan(incident, view, _map, _rules)
+	var rejection := DirectiveValidator.validate(plan, incident, view, _map, _rules)
+	if not rejection.is_empty():
+		_log("command", "Security commander plan rejected (%s); report broadcast instead." % rejection)
+		return false
+	for a in plan:
+		var g := _guard_by_id(a["guard_id"])
+		if a["role"] == SecurityCommander.INVESTIGATE:
+			inform.call(g)
+		else:
+			_receive_info(g, a["target"], _state.turn, _next_seq(), Guard.InfoSource.COMMAND,
+					"%s moves to intercept at %s." % [g.label(), _fmt(a["target"])],
+					{"type": "dispatch", "reporter": "COMMAND", "pos": a["target"], "authorized": true})
+	return true
+
+
+func _guard_by_id(id: int) -> Guard:
+	for g in _state.guards:
+		if g.id == id:
+			return g
+	return null
 
 
 ## Discovery reports never override a direct player observation (D-11): pursuing and searching

@@ -64,3 +64,17 @@ extends Resource
 @export var intel_cost: int = 2
 ## Noise at the player's tile when collecting the intelligence (same as the terminal).
 @export var intel_noise: int = 1
+
+@export_group("Security commander (M4)")
+## Coordinated response to authorized incidents (GDD §6.7, §9). When false, every report is
+## broadcast to all active guards (the M2/M3 behaviour, also used if a plan fails validation).
+@export var commander_enabled: bool = true
+## Guards sent to the incident tile, including guards already pursuing or heading there.
+@export var commander_investigators_sighting: int = 2
+@export var commander_investigators_discovery: int = 1
+## Guards sent to chokepoints between a sighting and the extraction / terminal routes.
+@export var commander_interceptors: int = 2
+## An interception point is the first chokepoint at least this many tiles from the incident.
+@export var commander_intercept_min_distance: int = 3
+## Interceptors are chosen only among guards within this path distance of the point.
+@export var commander_intercept_max_guard_distance: int = 12

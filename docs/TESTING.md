@@ -125,7 +125,16 @@ Status: M1 runner and suites implemented (2026-11-25). Later sections remain pro
 
 **Mutation checks (M3C.2):** no perception update after a camera rotation (2 failed); pingpong routes never reverse (2 failed). Both were reverted.
 
+### 2.1.8 M4 suites
+
+| File | Covers (ROADMAP M4 criteria) |
+|---|---|
+| `test_security_commander.gd` | 1–5: complementary roles on a camera sighting, broadcast fallback when disabled, distant areas stay guarded, spotter counted, discovery response, engaged guards never reassigned, no hidden information (player position, undiscovered takedowns), cordon exits, validator rejections, rollback boundary, determinism |
+
+No existing test was changed. **Mutation checks (M4):** spotter not counted (1 failed); undiscovered takedown visible to the commander (1 failed). Both reverted.
+
 **Tools (not in the suite):**
+- `tools/evaluate_commander.gd [count]` compares the commander with the broadcast on generated incidents (about 10 s for 100).
 - `tools/measure_performance.gd` prints timings for all levels.
 - `tools/find_stealth_route.gd` supports greybox/security breadth-first search and research best-first or waypoint search; `@file` arguments avoid shell quoting problems. The research route command is in CLAUDE.md.
 
@@ -151,7 +160,7 @@ Fixtures: `tests/test_case.gd` provides `ROOM`, `room_mission()`, `guard_spec()`
 | Perception | Range/FOV/LOS tables, walls and closed doors blocking | M2 |
 | Solvability | Automated search proves the mission is winnable with no stun/takedown; also used by DirectiveValidator | M3 |
 | Config injection | Changing a balance value changes behavior without code changes | M1+ |
-| Commander | Validator rejection cases, staleness, cadence bound, fallback paths (fake transport + fake clock) | M4 |
+| Commander | Complementary roles, no hidden information, validator rejection cases, broadcast fallback, determinism, rollback boundary | M4 |
 
 ### 2.3 Conventions
 
@@ -161,12 +170,9 @@ Fixtures: `tests/test_case.gd` provides `ROOM`, `room_mission()`, `guard_spec()`
 
 ---
 
-## 3. Backend tests (Python)
+## 3. Backend tests
 
-- Introduced in M4 with `pytest` (dependency added then, with approval).
-- Gemini client is **mocked** for routine runs; no network or cost.
-- Cases: request schema validation, response schema validation, unauthorized directive filtering, timeout/error responses, API key never present in responses or logs.
-- Real Gemini calls only for an explicitly authorized manual integration check.
+None. There is no backend; the security commander is tested in the GDScript suite.
 
 ---
 
@@ -234,7 +240,7 @@ Checklists are kept per milestone and recorded in [PROGRESS.md](PROGRESS.md) wit
   10. Restart restores doors, cameras, alert level and guards.
   11. The undetected reference route wins with the alert never reaching 2. Keys, one group per turn: `S D D D Enter` · `S S D D Enter` · `W D D D Enter` · `2 W Enter` · `E Enter` · `Enter` · `2 D Enter` · `1 S S Q Enter S Enter` (door: Q then Enter) · `S S S`.
 - **M3:** equipment targeting previews; event log text; alert indicator includes text/icon.
-- **M4:** play with backend off, on, and killed mid-mission — no stalls or errors.
+- **M4:** see the M4 checklist below.
 - **M5:** accessibility pass (grayscale screenshot review), audio levels, full playtests.
 - **M6:** exported build on a clean Windows machine; export content inspection.
 - **M3C.1:** the main scene now plays the **research facility** (24 × 18). Launch as before, then check:
@@ -254,6 +260,12 @@ Checklists are kept per milestone and recorded in [PROGRESS.md](PROGRESS.md) wit
   5. Reach the Security Office through Storage (door (2,6)), stand orthogonally next to the INTEL cabinet and press I: 2 AP, `[INTEL]`, HUD `COLLECTED`, cabinet `OK`. Diagonal or repeated attempts are refused for free; earlier moves can no longer be undone.
   6. Win with and without the intel: the banner and the `[RESULT]` line state the intel status. Restart clears it.
   7. The HUD fits at 1280 × 720; text and buttons are readable; turns stay instant.
+- **M4:** launch the main scene, then check:
+  1. Get seen by a camera (e.g. Storage or the Loading Dock): only about two guards head for the reported tile (`?`), one or two move to nearby exits (`HOLD`), and the others keep patrolling. The log shows who was dispatched.
+  2. Get spotted by a guard: it pursues; one more guard investigates; capture works as before.
+  3. Escape the area: guards holding exits can spot you; the responders search, then return to patrol.
+  4. A takedown that is discovered brings one investigator, not the whole facility.
+  5. The responses feel fair and readable; nothing stalls; undo and restart behave as before.
 
 ---
 

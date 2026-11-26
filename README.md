@@ -5,12 +5,12 @@ A single-player, turn-based tactical stealth game in 2D top-down view. Infiltrat
 - **Engine:** Godot 4.7 (Compatibility renderer), GDScript
 - **Platform:** Windows
 - **Turn budget:** 4 action points per turn.
-- **Optional AI:** Python/Flask backend using the Gemini API acts as a security commander. The game is fully playable offline with a deterministic fallback.
+- **Security commander (M4):** a deterministic commander coordinates guard responses (investigators, exit cordons, patrols kept). Fully offline; no accounts, API keys, models or internet.
 - **Visual direction:** dark cyberpunk atmosphere, minimalist tactical visuals
 
 ## Status
 
-**Milestone M3C.2 (gameplay depth): complete.** M3C.3 closed without implementation. Next: M4 (AI security commander), being re-planned to run fully offline. Comprehensive balancing moved to M5E. It adds rotating cameras, patrol stops and back-and-forth routes, a patrol preview (P), and an optional security-intelligence objective (I). M3C.1 (facility expansion) is complete. The playable mission is now a 24 × 18 research facility with nine areas, six guards, five cameras and eight doors. The map scales to fit the window. The earlier 12 × 10 levels remain as test fixtures. M3B (facility security) is complete. The playable mission now has interactive doors, security cameras, a three-level facility alert, and discovery of incapacitated guards. The original greybox remains as a test fixture. The greybox prototype has grid movement with walk/quiet/sprint modes, action points and turns, two patrolling guards with vision cones, hearing, pursuit, search, sighting reports and capture, plus the terminal objective, extraction and restart. See [docs/PROGRESS.md](docs/PROGRESS.md) for verification details and open decisions.
+**Milestone M3C.2 (gameplay depth): complete.** M3C.3 closed without implementation. **M4 (deterministic security commander): complete.** Next: M5A — Visual Development. Comprehensive balancing moved to M5E. It adds rotating cameras, patrol stops and back-and-forth routes, a patrol preview (P), and an optional security-intelligence objective (I). M3C.1 (facility expansion) is complete. The playable mission is now a 24 × 18 research facility with nine areas, six guards, five cameras and eight doors. The map scales to fit the window. The earlier 12 × 10 levels remain as test fixtures. M3B (facility security) is complete. The playable mission now has interactive doors, security cameras, a three-level facility alert, and discovery of incapacitated guards. The original greybox remains as a test fixture. The greybox prototype has grid movement with walk/quiet/sprint modes, action points and turns, two patrolling guards with vision cones, hearing, pursuit, search, sighting reports and capture, plus the terminal objective, extraction and restart. See [docs/PROGRESS.md](docs/PROGRESS.md) for verification details and open decisions.
 
 | Milestone | Scope |
 |---|---|
@@ -20,7 +20,7 @@ A single-player, turn-based tactical stealth game in 2D top-down view. Infiltrat
 | M3A | Equipment, player abilities, incapacitation and recovery |
 | M3B | Cameras, doors, facility alert levels, security events |
 | M3C | 24 × 18 facility (M3C.1), gameplay depth (M3C.2), defect and exploit review (M3C.3) |
-| M4 | AI security commander, backend integration, validation, offline fallback |
+| M4 | Deterministic security commander: coordinated guard responses, validation |
 | M5 | Visual assets, animation, audio, interface; comprehensive balancing (M5E) |
 | M6 | Regression testing, documentation, Windows export, release |
 
@@ -38,7 +38,7 @@ A single-player, turn-based tactical stealth game in 2D top-down view. Infiltrat
 Requirements:
 
 - Godot **4.7.2** stable, standard build (not .NET).
-- Python 3 is needed only for the optional AI backend (M4).
+- Players need no additional software. Python 3 is used only for developer scripts.
 
 ### Configure `GODOT_BIN`
 
@@ -87,4 +87,4 @@ This runs every `tests/test_*.gd` headless. It exits non-zero if any test fails 
 
 ## Repository
 
-Private. Generated caches (`.godot/`), build output, local environment files and credentials are excluded via `.gitignore`. API keys belong only in the backend's environment and must never be committed.
+Private. Generated caches (`.godot/`), build output, local environment files and credentials are excluded via `.gitignore`. Experimental binaries, models and generated results are kept outside the repository.

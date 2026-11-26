@@ -269,7 +269,11 @@ func _draw_target(g: Guard, font: Font) -> void:
 	var corners := PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)])
 	for i in 4:
 		draw_dashed_line(corners[i], corners[(i + 1) % 4], Palette.SUSPICION, 2.0, 4.0)
-	_draw_label(font, rect, "?", Palette.SUSPICION, 18)
+	# Interception posts assigned by the security commander (M4) read HOLD instead of "?".
+	if g.info_source == Guard.InfoSource.COMMAND:
+		_draw_label(font, rect, "HOLD", Palette.SUSPICION, 10)
+	else:
+		_draw_label(font, rect, "?", Palette.SUSPICION, 18)
 
 
 ## Guard: square body with id, a facing wedge, and a state tag at the top of the tile.

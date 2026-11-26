@@ -5,7 +5,8 @@ extends RefCounted
 enum State { PATROL, INVESTIGATE, PURSUE, SEARCH, INCAPACITATED }
 ## Where the guard's current destination came from. Discovery reports never override knowledge
 ## that came from a player observation (own sighting, sighting report or camera report; D-11).
-enum InfoSource { NONE, SIGHTING, NOISE, DISCOVERY, RECOVERY }
+## COMMAND: an interception post assigned by the security commander (M4).
+enum InfoSource { NONE, SIGHTING, NOISE, DISCOVERY, RECOVERY, COMMAND }
 
 const STATE_NAMES := {
 	State.PATROL: "PATROL",
