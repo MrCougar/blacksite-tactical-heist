@@ -20,19 +20,19 @@ func _key(main: Control, keycode: Key) -> void:
 	main._unhandled_input(event)
 
 
-func test_p_toggles_preview_without_changing_state() -> void:
+func test_q_toggles_preview_without_changing_state() -> void:
 	var main := _launch()
 	var m = main.mission
 	var before: Dictionary = m.state.to_dict()
 	assert_true(not main._map_view.show_patrols, "off by default")
-	_key(main, KEY_P)
-	assert_true(main._map_view.show_patrols and main._patrols_button.button_pressed, "P turns it on")
+	_key(main, KEY_Q)
+	assert_true(main._map_view.show_patrols and main._patrols_button.button_pressed, "Q turns it on")
 	await tree.process_frame # draws the overlay once
 	assert_eq(m.state.to_dict(), before, "preview is presentation only")
 	main._patrols_button.emit_signal("pressed")
 	assert_true(not main._map_view.show_patrols, "button turns it off")
-	main._begin_targeting(main.DOOR_ACTION) # may be refused; either way P keeps working
-	_key(main, KEY_P)
+	main._begin_targeting(ActionSystem.Equipment.DECOY) # may be refused; either way Q keeps working
+	_key(main, KEY_Q)
 	assert_true(main._map_view.show_patrols, "available in any mode")
 	main.queue_free()
 	await tree.process_frame
@@ -40,7 +40,7 @@ func test_p_toggles_preview_without_changing_state() -> void:
 
 func test_preview_survives_enemy_phase_and_restart() -> void:
 	var main := _launch()
-	_key(main, KEY_P)
+	_key(main, KEY_Q)
 	main._on_end_turn_pressed()
 	await tree.process_frame
 	assert_true(main._map_view.show_patrols, "stays on through the enemy phase")

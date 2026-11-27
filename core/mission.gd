@@ -162,7 +162,7 @@ func undo_move() -> ActionResult:
 	var pos: Vector2i = entry["pos"]
 	var ap: int = entry["ap"]
 	# Defensive: the restored state must be one this turn already had.
-	if ap < state.ap or ap > rules.ap_per_turn or not map.is_walkable(pos) or _guards.guard_at(pos) != null:
+	if ap < state.ap or ap > rules.ap_per_turn or not map.is_walkable(pos) or _guards.active_guard_at(pos) != null:
 		_history.commit("Movement history no longer matches the facility")
 		return ActionResult.new(false, ActionResult.Code.NOTHING_TO_UNDO, "Cannot undo: %s." % _history.locked_reason)
 	_history.pop()

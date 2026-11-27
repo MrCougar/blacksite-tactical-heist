@@ -99,14 +99,14 @@ func test_takedown_duration_three_phases() -> void:
 	assert_eq(g.facing, Vector2i.DOWN, "acts normally from the next phase (looks around)")
 
 
-func test_incapacitated_guard_blocks_movement() -> void:
+## Revised after the M5B playtest: the player may step over incapacitated guards (see
+## test_downed_guards.gd); guards still cannot pass them.
+func test_downed_guard_blocks_guards_but_not_the_player() -> void:
 	var m := room_mission(Vector2i(1, 1), [guard_spec(1, Vector2i(2, 1), Vector2i.RIGHT)])
 	m.use_equipment(TAKEDOWN, Vector2i(2, 1))
-	m.state.ap = 3 # setup: enough AP that only the blocked path can cause rejection
-	var before := m.state.to_dict()
-	assert_eq(m.move(Vector2i.RIGHT, WALK).code, ActionResult.Code.BLOCKED, "walk into incapacitated guard rejected")
-	assert_eq(m.sprint(Vector2i.RIGHT, 2).code, ActionResult.Code.BLOCKED, "sprint through incapacitated guard rejected")
-	assert_eq(m.state.to_dict(), before, "nothing changed")
+	m.state.ap = 3 # setup
+	assert_true(m.sprint(Vector2i.RIGHT, 2).ok, "the player sprints over the taken-down guard")
+	assert_eq(m.state.player_pos, Vector2i(3, 1), "past it")
 	var c := Mission.new(CORRIDOR, null, [
 		guard_spec(1, Vector2i(4, 2), Vector2i.LEFT),
 		guard_spec(2, Vector2i(6, 2), Vector2i.LEFT, [Vector2i(1, 2)]),

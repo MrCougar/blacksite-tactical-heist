@@ -8,6 +8,7 @@ const ActionSystem = preload("res://core/action_system.gd")
 const Guard = preload("res://core/guard.gd")
 const MapView = preload("res://scenes/map_view.gd")
 const Mission = preload("res://core/mission.gd")
+const MissionMap = preload("res://core/mission_map.gd")
 const MissionState = preload("res://core/mission_state.gd")
 const Palette = preload("res://scenes/palette.gd")
 const GreyboxFacility = preload("res://levels/greybox_facility.gd")
@@ -35,8 +36,8 @@ const EVENT_PREFIX := {
 	"camera": "[CAMERA] ", "discovery": "[ALERT] ", "alert": "[SECURITY] ", "door": "[DOOR] ",
 	"intel": "[INTEL] ",
 }
-## Door interaction reuses the targeting mode (D-10); not an equipment item.
-const DOOR_ACTION := 10
+## Contextual interaction (E): checked in this order when the faced object is not usable.
+const DIRECTIONS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const ALERT_STYLE := {
 	MissionState.Alert.NORMAL: ["[ - ]", Palette.TEXT],
 	MissionState.Alert.SUSPICIOUS: ["[ ! ]", Palette.SUSPICION],
@@ -51,14 +52,13 @@ const EQUIPMENT_NAMES := {
 	ActionSystem.Equipment.DECOY: "DECOY",
 	ActionSystem.Equipment.STUN: "STUN",
 	ActionSystem.Equipment.TAKEDOWN: "TAKEDOWN",
-	DOOR_ACTION: "DOOR",
 }
 const NOT_TARGETING := -1
 const QUIET_RESULTS := ["Moved.", "Moved quietly."]
 const HELP_TEXT := "CONTROLS
 Move  WASD / arrows      Mode  1 Walk  2 Quiet  3 Sprint (3 again: length)
-Act   E terminal  I intel  Q door  F decoy  G stun  T takedown  (Enter confirms a target)
-Turn  Space end turn  Ctrl+Z undo  R restart  P patrol preview
+Act   E interact (door, terminal, intel: what you face first)  F decoy  G stun  T takedown
+      Enter confirms a target   Q patrol preview   Space end turn   Ctrl+Z undo   R restart
 View  mouse wheel or + / - zoom  right / middle drag pan  0 fit map
 Info  hover the map for details  L security comms  H / F1 this help
 MAP   ring under a guard = alert state  ? checking  ! pursuing  Z down
@@ -82,7 +82,10 @@ var _files_label: Label
 var _mode_label: Label
 var _mode_buttons: Array[Button] = []
 var _guards_label: Label
-var _terminal_button: Button
+## Contextual interaction button (E); its text names the action and its AP cost.
+var _interact_button: Button
+## Last movement direction: the interaction prefers the object in front (presentation state).
+var _facing: Vector2i = Vector2i.DOWN
 var _end_turn_button: Button
 var _restart_button: Button
 var _undo_button: Button
@@ -99,8 +102,6 @@ var _target_index: int = 0
 var _equipment_buttons: Array[Button] = []
 var _help_label: Label
 var _alert_label: Label
-var _door_button: Button
-var _intel_button: Button
 var _intel_label: Label
 var _patrols_button: Button
 var _hud: Control
@@ -112,6 +113,7 @@ var _ticker_label: Label
 var _log_button: Button
 var _help_button: Button
 var _help_open: bool = false
+var _shown_alert: int = 0
 ## The [RESULT] debrief line is logged once per mission end.
 var _result_logged: bool = false
 
@@ -142,7 +144,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif EQUIPMENT_KEYS.has(code):
 		_begin_targeting(EQUIPMENT_KEYS[code])
 	elif code == KEY_Q:
-		_begin_targeting(DOOR_ACTION)
+		_on_patrols_toggled()
 	elif MOVE_KEYS.has(code):
 		_move(MOVE_KEYS[code])
 	elif code == KEY_1:
@@ -152,11 +154,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif code == KEY_3:
 		_select_mode(Mode.SPRINT)
 	elif code == KEY_E:
-		_on_terminal_pressed()
-	elif code == KEY_I:
-		_on_intel_pressed()
-	elif code == KEY_P:
-		_on_patrols_toggled()
+		_on_interact_pressed()
 	elif code == KEY_L:
 		_toggle_log()
 	elif code == KEY_H or code == KEY_F1:
@@ -203,6 +201,7 @@ func _toggle_help() -> void:
 
 
 func _move(direction: Vector2i) -> void:
+	_facing = direction
 	match _mode:
 		Mode.WALK:
 			_report(mission.move(direction, ActionSystem.MoveMode.WALK))
@@ -220,16 +219,55 @@ func _select_mode(mode: Mode) -> void:
 	_refresh()
 
 
-func _on_terminal_pressed() -> void:
-	if _targeting != NOT_TARGETING:
-		return
-	_report(mission.interact_terminal())
+## Contextual interaction (E): doors, the terminal and the intelligence locker next to the player.
+## The object in front (last movement direction) wins if it can be used now; otherwise the first
+## usable one in a fixed order (terminal, intel, then doors Up, Right, Down, Left); if none can be
+## used, the faced (or first) object is tried so its refusal reason is shown. Eligibility and costs
+## are the actions' own. Returns {} when nothing is next to the player.
+func _interaction() -> Dictionary:
+	var m := mission
+	var s := m.state
+	var candidates: Array[Dictionary] = []
+	if not s.files_acquired and m.can_reach_terminal():
+		candidates.append({"kind": "terminal", "tile": m.map.terminal, "label": "Download files", "cost": m.rules.terminal_cost})
+	if m.map.has_intel and not s.intel_acquired and m.can_reach_intel():
+		candidates.append({"kind": "intel", "tile": m.map.intel, "label": "Collect intel", "cost": m.rules.intel_cost})
+	for d in DIRECTIONS:
+		var t: Vector2i = s.player_pos + d
+		if m.map.is_door(t):
+			var label: String = {MissionMap.DoorState.OPEN: "Close door", MissionMap.DoorState.CLOSED: "Open door",
+					MissionMap.DoorState.LOCKED: "Door locked"}[m.map.door_state(t)]
+			candidates.append({"kind": "door", "tile": t, "label": label, "cost": m.rules.door_cost})
+	if candidates.is_empty():
+		return {}
+	var faced := s.player_pos + _facing
+	candidates.sort_custom(func(a, b): return int(a["tile"] == faced) > int(b["tile"] == faced))
+	for c in candidates:
+		if _usable(c):
+			return c
+	return candidates[0]
 
 
-func _on_intel_pressed() -> void:
+func _usable(c: Dictionary) -> bool:
+	var s := mission.state
+	if s.phase != MissionState.Phase.PLAYER or s.ap < c["cost"]:
+		return false
+	return c["kind"] != "door" or mission.validate_door(c["tile"]) == null
+
+
+func _on_interact_pressed() -> void:
 	if _targeting != NOT_TARGETING:
 		return
-	_report(mission.interact_intel())
+	var c := _interaction()
+	match c.get("kind", ""):
+		"terminal":
+			_report(mission.interact_terminal())
+		"intel":
+			_report(mission.interact_intel())
+		"door":
+			_report(mission.interact_door(c["tile"]))
+		_:
+			_report(ActionResult.new(false, ActionResult.Code.NOT_ADJACENT, "Nothing to interact with here (stand next to a door, the terminal or the intelligence locker)."))
 
 
 ## Patrol preview (D-29): presentation only, allowed in any phase, also while targeting.
@@ -255,8 +293,6 @@ func _targeting_input(code: int, shift: bool) -> void:
 		KEY_R:
 			_on_restart_pressed()
 		KEY_Q:
-			_begin_targeting(DOOR_ACTION)
-		KEY_P:
 			_on_patrols_toggled()
 		_:
 			if _view_key(code):
@@ -266,12 +302,12 @@ func _targeting_input(code: int, shift: bool) -> void:
 
 
 func _begin_targeting(item: int) -> void:
-	var unavailable := _door_unavailable() if item == DOOR_ACTION else mission.equipment_available(item)
+	var unavailable := mission.equipment_available(item)
 	if unavailable:
 		_end_targeting()
 		_report(unavailable)
 		return
-	var targets := mission.door_targets() if item == DOOR_ACTION else mission.valid_targets(item)
+	var targets := mission.valid_targets(item)
 	if targets.is_empty():
 		_end_targeting()
 		_push_log("[DENIED] %s: no valid target. %s" % [EQUIPMENT_NAMES[item], _restriction(item)])
@@ -292,19 +328,7 @@ func _confirm_target() -> void:
 	var item := _targeting
 	var target := _targets[_target_index]
 	_end_targeting()
-	_report(mission.interact_door(target) if item == DOOR_ACTION else mission.use_equipment(item, target))
-
-
-## Why door interaction is unavailable right now (null if some adjacent door can be used).
-## Reports the specific rejection of an adjacent door, e.g. locked or occupied.
-func _door_unavailable() -> ActionResult:
-	if not mission.door_targets().is_empty():
-		return null
-	for dir in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
-		var tile: Vector2i = mission.state.player_pos + dir
-		if mission.map.is_door(tile):
-			return mission.validate_door(tile)
-	return ActionResult.new(false, ActionResult.Code.NOT_ADJACENT, "No door directly next to you.")
+	_report(mission.use_equipment(item, target))
 
 
 func _cancel_targeting() -> void:
@@ -345,8 +369,6 @@ func _restriction(item: int) -> String:
 			return "Range 1-%d (grid), line of sight, empty floor. Noise radius %d at the target." % [r.decoy_range, r.decoy_noise]
 		ActionSystem.Equipment.STUN:
 			return "Range 1-%d (grid), line of sight, any active guard. Out %d enemy phases; noise radius %d." % [r.stun_range, r.stun_duration, r.stun_noise]
-		DOOR_ACTION:
-			return "Adjacent unlocked door: open or close for %d AP (noise radius %d). Locked doors and occupied doorways are refused." % [r.door_cost, r.door_noise]
 	return "Stand directly behind a guard that is not pursuing you, outside its view. Out %d enemy phases; silent." % r.takedown_duration
 
 
@@ -399,6 +421,7 @@ func _on_restart_pressed() -> void:
 	_transition_id += 1
 	_end_targeting()
 	mission.restart()
+	_map_view.reset_animation()
 	_mode = Mode.WALK
 	_sprint_tiles = mission.rules.sprint_max_tiles
 	_log.clear()
@@ -478,6 +501,12 @@ func _refresh() -> void:
 	_alert_label.text = "%s ALERT %d  %s" % [alert_style[0], s.alert_level, MissionState.ALERT_NAMES[s.alert_level]]
 	_alert_label.add_theme_color_override("font_color", alert_style[1])
 	_alert_label.tooltip_text = s.alert_reason
+	# Brief flash when the alert rises (M5B, presentation only).
+	if s.alert_level > _shown_alert and is_inside_tree():
+		_alert_label.modulate = Color(2.2, 2.2, 2.2)
+		create_tween().tween_property(_alert_label, "modulate", Color.WHITE, 0.6)
+	_shown_alert = s.alert_level
+	_map_view.player_move_mode = _mode
 	_turn_label.text = "TURN  %d" % s.turn
 	_phase_label.text = "PHASE  " + {
 		MissionState.Phase.PLAYER: "PLAYER",
@@ -504,12 +533,15 @@ func _refresh() -> void:
 	var player_turn := s.phase == MissionState.Phase.PLAYER
 	var targeting := _targeting != NOT_TARGETING
 	_end_turn_button.disabled = not player_turn or targeting
-	_terminal_button.disabled = not player_turn or targeting
-	_door_button.disabled = not player_turn
-	_intel_button.visible = mission.map.has_intel
-	_intel_button.disabled = not player_turn or targeting or s.intel_acquired
+	# Contextual interaction: name, AP cost and availability of what E would do right now.
+	var action := _interaction()
+	if action.is_empty():
+		_interact_button.text = "Interact [E]\nnothing here"
+		_interact_button.disabled = true
+	else:
+		_interact_button.text = "%s [E]\n%d AP" % [action["label"], action["cost"]]
+		_interact_button.disabled = targeting or not _usable(action)
 	_patrols_button.button_pressed = _map_view.show_patrols
-	_door_button.button_pressed = _targeting == DOOR_ACTION
 	_undo_button.disabled = targeting or not mission.can_undo()
 	_undo_label.text = _undo_status()
 	_undo_button.tooltip_text = _undo_label.text
@@ -646,15 +678,12 @@ func _build_ui() -> void:
 		button.add_theme_font_size_override("font_size", 11)
 		_equipment_buttons.append(button)
 	var act := _group(bar, "INTERACT")
-	_terminal_button = _button(act[1], "Terminal [E]\n%d AP" % mission.rules.terminal_cost, _on_terminal_pressed)
-	_intel_button = _button(act[1], "Intel [I]\n%d AP" % mission.rules.intel_cost, _on_intel_pressed)
-	_door_button = _button(act[1], "Door [Q]\n%d AP" % mission.rules.door_cost, _on_equipment_pressed.bind(DOOR_ACTION))
-	_door_button.toggle_mode = true
-	for button in [_terminal_button, _intel_button, _door_button]:
-		button.add_theme_font_size_override("font_size", 11)
+	_interact_button = _button(act[1], "Interact [E]", _on_interact_pressed)
+	_interact_button.custom_minimum_size.x = 132
+	_interact_button.add_theme_font_size_override("font_size", 11)
 	var turn := _group(bar, "TURN")
 	_undo_button = _button(turn[1], "Undo\n[Ctrl+Z]", _on_undo_pressed)
-	_patrols_button = _button(turn[1], "Patrols\n[P]", _on_patrols_toggled)
+	_patrols_button = _button(turn[1], "Patrols\n[Q]", _on_patrols_toggled)
 	_patrols_button.toggle_mode = true
 	_restart_button = _button(turn[1], "Restart\n[R]", _on_restart_pressed)
 	_end_turn_button = _button(turn[1], "END TURN\n[Space]", _on_end_turn_pressed)

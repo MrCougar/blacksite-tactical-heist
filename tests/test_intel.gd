@@ -131,10 +131,11 @@ func test_scene_win_with_intel_shows_status_and_results() -> void:
 	var route: Array[String] = StealthRoute.RESEARCH_INTEL_ROUTE
 	var n := route.find("N")
 	assert_eq(StealthRoute.play_route(main.mission, route, n), -1, "approach accepted")
-	_key(main, KEY_I)
-	assert_true(main.mission.state.intel_acquired, "I key collects")
+	assert_true(main._interact_button.text.contains("Collect intel"), "E is offered for the intel (%s)" % main._interact_button.text)
+	_key(main, KEY_E)
+	assert_true(main.mission.state.intel_acquired, "E collects")
 	assert_true(main._intel_label.text.contains("COLLECTED") and not main._intel_label.text.contains("NOT"), "HUD updated")
-	assert_true(main._intel_button.disabled, "button disabled once collected")
+	assert_true(not main._interact_button.text.contains("intel"), "no longer offered once collected")
 	assert_true(_log_text(main).contains("[INTEL]"), "intel event logged")
 	assert_eq(StealthRoute.play_route(main.mission, route, -1, n + 1), -1, "rest of the route accepted")
 	assert_true(main._status_label.text.contains("MISSION COMPLETE") and main._status_label.text.contains("intel collected"), "victory banner with intel")
@@ -156,10 +157,11 @@ func test_scene_win_without_intel_and_restart() -> void:
 	await tree.process_frame
 
 
-func test_scene_intel_button_and_denials() -> void:
+func test_scene_interaction_denied_away_from_objects() -> void:
 	var main := _launch()
-	main._on_intel_pressed()
-	assert_true(_log_text(main).contains("[DENIED] Stand directly next to the intelligence cabinet"), "explained when not adjacent")
+	assert_true(main._interact_button.disabled, "nothing to interact with at the spawn")
+	main._on_interact_pressed()
+	assert_true(_log_text(main).contains("[DENIED] Nothing to interact with here"), "explained when nothing is adjacent")
 	main.queue_free()
 	await tree.process_frame
 

@@ -188,7 +188,8 @@ func use_equipment(item: Equipment, target: Vector2i) -> ActionResult:
 		Equipment.DECOY:
 			_turns.spend_ap(_rules.decoy_cost)
 			_state.decoy_charges -= 1
-			_guards.log_event("gear", "Decoy thrown to %s." % _fmt(target))
+			# Player-only event (not authorized); the position drives presentation effects (M5B).
+			_guards.log_event("gear", "Decoy thrown to %s." % _fmt(target), {"pos": target})
 			_guards.emit_noise(target, _rules.decoy_noise)
 			_guards.update_perception()
 			return ActionResult.new(true, ActionResult.Code.OK, "Decoy deployed at %s (%d left)." % [_fmt(target), _state.decoy_charges])
@@ -318,7 +319,8 @@ func _check_step(target: Vector2i) -> ActionResult:
 	if not _map.is_walkable(target):
 		var what := "The terminal" if _map.tile_at(target) == MissionMap.Tile.TERMINAL else "A wall"
 		return ActionResult.new(false, ActionResult.Code.BLOCKED, "%s blocks that way." % what)
-	if _guards.guard_at(target) != null:
+	# Stunned or knocked-out guards can be stepped over (no extra cost); active guards block.
+	if _guards.active_guard_at(target) != null:
 		return ActionResult.new(false, ActionResult.Code.BLOCKED, "A guard blocks that way.")
 	return null
 

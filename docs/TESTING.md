@@ -231,14 +231,14 @@ Checklists are kept per milestone and recorded in [PROGRESS.md](PROGRESS.md) wit
   1. The top bar shows `[ - ] ALERT 0 NORMAL`. Doors show OPEN (5,4), LOCKED (9,5) and SHUT (10,5). Cameras C1 (west wall) and C2 (middle wall) show scan-line coverage on row 6.
   2. Walk near a guard so it hears you: the indicator changes to `[ ! ] ALERT 1 SUSPICIOUS`, and the log has a `[SECURITY]` line naming the guard. After the guard finishes investigating and two quiet enemy phases pass, it returns to NORMAL.
   3. Step into camera coverage (e.g. (1,6)): `[CAMERA] CAM1 spotted you`, `[!!!] ALERT 2 CONFIRMED INTRUSION`, the coverage turns red, and guards get `[COMMS] … received CAM1's report` and investigate that tile without chasing you afterwards. Standing still does not repeat the report.
-  4. Next to a door, **Q** (or the Door button) selects it; Enter opens or closes it for 1 AP (`[DOOR]` message, noise radius 2). Esc cancels for free. Q next to the locked door, or with no door adjacent, is refused with a reason. You cannot close a door with a guard in it.
+  4. Next to a door, **E** (or the Interact button) opens or closes it for 1 AP (`[DOOR]` message, noise radius 2). Esc cancels for free. Q next to the locked door, or with no door adjacent, is refused with a reason. You cannot close a door with a guard in it.
   5. Closed doors block your movement, guard vision, camera vision and noise; opening one updates cones immediately.
   6. Guards path through closed doors: they spend one move opening and the next entering, and leave the door open. They never pass the locked door.
   7. Stun or take down a guard within another guard's or a camera's view: `[ALERT] … found G… incapacitated`, CONFIRMED INTRUSION, and other patrolling guards investigate the downed guard's tile, not you. Only once per incapacitation.
   8. At CONFIRMED INTRUSION, searching guards look around 5 times instead of 3.
   9. Door use, camera sightings and alert-causing moves cannot be undone; the UNDO line says why. Safe moves afterwards still can.
   10. Restart restores doors, cameras, alert level and guards.
-  11. The undetected reference route wins with the alert never reaching 2. Keys, one group per turn: `S D D D Space` · `S S D D Space` · `W D D D Space` · `2 W Space` · `E Space` · `Space` · `2 D Space` · `1 S S Q Enter S Space` (door: Q then Enter) · `S S S`.
+  11. The undetected reference route wins with the alert never reaching 2. Keys, one group per turn: `S D D D Space` · `S S D D Space` · `W D D D Space` · `2 W Space` · `E Space` · `Space` · `2 D Space` · `1 S S E S Space` (door: Q then Enter) · `S S S`.
 - **M3:** equipment targeting previews; event log text; alert indicator includes text/icon.
 - **M4:** see the M4 checklist below.
 - **M5:** accessibility pass (grayscale screenshot review), audio levels, full playtests.
@@ -260,6 +260,18 @@ Checklists are kept per milestone and recorded in [PROGRESS.md](PROGRESS.md) wit
   5. Reach the Security Office through Storage (door (2,6)), stand orthogonally next to the INTEL cabinet and press I: 2 AP, `[INTEL]`, HUD `COLLECTED`, cabinet `OK`. Diagonal or repeated attempts are refused for free; earlier moves can no longer be undone.
   6. Win with and without the intel: the banner and the `[RESULT]` line state the intel status. Restart clears it.
   7. The HUD fits at 1280 × 720; text and buttons are readable; turns stay instant.
+- **Interaction and movement revision (after the M5B playtest):**
+  1. Next to a door, the terminal or the intel locker, the action bar shows the action and AP cost; E performs it; facing an object picks it first; a locked door explains why it cannot be opened.
+  2. Q toggles the patrol preview; Space ends the turn; Enter only confirms targets.
+  3. Walk, creep and sprint over stunned or knocked-out guards at normal cost; active guards still block.
+  4. Stand on a downed guard until it recovers: it gets up on a neighbouring tile facing away, without catching you on the spot; in a dead end with no free tile it stays down.
+- **M5B:** launch the main scene, then check:
+  1. Walking, quiet movement (crouched, slower) and sprinting (fast, afterimages) glide between tiles in the facing direction; rapid key presses are all applied and the visuals keep up.
+  2. Guards walk their routes, turn (half-turns through a side), fall when stunned or taken down and get up on recovery.
+  3. Decoy: arc and noise rings at the target; stun: bolt and flicker; takedown: lunge and impact.
+  4. Doors slide open and closed; terminal and intel show "+ FILES" / "+ INTEL".
+  5. Detection shows a "!" pop and red ring; a rising alert pulses the screen edge and flashes the indicator; capture shakes; extraction lifts the operative out in a beam.
+  6. Restart and undo never leave stale animation; turns stay quick.
 - **M5A (revised prototype):** launch the main scene, then check:
   1. At 1280 x 720 the map fills the screen between a slim top bar and the action bar; nothing overlaps at the fitted view.
   2. Characters and cameras are recognisable without labels; guards show `?`, `!` or `Z` and a ring only when not patrolling.

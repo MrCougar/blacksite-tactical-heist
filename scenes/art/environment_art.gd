@@ -267,7 +267,8 @@ func draw_ground(canvas: CanvasItem, files_acquired: bool) -> void:
 
 
 ## Object pass for one row (call top to bottom, before that row's characters).
-func draw_row(canvas: CanvasItem, y: int, phase: int, files_acquired: bool, intel_acquired: bool) -> void:
+## `doors` (optional, M5B animation): door tile -> {closed: 0..1}; values between 0 and 1 slide the panels.
+func draw_row(canvas: CanvasItem, y: int, phase: int, files_acquired: bool, intel_acquired: bool, doors: Dictionary = {}) -> void:
 	for c in _rows[y]:
 		canvas.draw_texture_rect_region(c[0], c[1], c[2])
 	for dest in _racks[y]:
@@ -279,7 +280,7 @@ func draw_row(canvas: CanvasItem, y: int, phase: int, files_acquired: bool, inte
 		_draw_prop(canvas, _map.intel, Atlas.PROP_LOCKER + (1 if intel_acquired else 0))
 	for d in _map.doors:
 		if d.y == y:
-			_draw_door(canvas, d)
+			_draw_door(canvas, d, doors[d]["closed"] if doors.has(d) else -1.0)
 
 
 func _draw_prop(canvas: CanvasItem, p: Vector2i, cell_index: int) -> void:
@@ -288,13 +289,27 @@ func _draw_prop(canvas: CanvasItem, p: Vector2i, cell_index: int) -> void:
 	canvas.draw_texture_rect_region(Atlas.PROPS, Rect2(rect.position - Vector2(0, 16 * PX), Vector2(32, 48) * PX), Atlas.cell(cell_index, 32, 48))
 
 
-func _draw_door(canvas: CanvasItem, p: Vector2i) -> void:
+## Door sprite; while `closed` is strictly between 0 and 1 the panels are mid-slide (M5B): the open
+## frame is drawn and the closed panel is cropped to the travelled distance.
+func _draw_door(canvas: CanvasItem, p: Vector2i, closed: float = -1.0) -> void:
 	var rect := Rect2(Vector2(p) * TILE, Vector2(TILE, TILE))
 	var state: int = {MissionMap.DoorState.OPEN: 0, MissionMap.DoorState.CLOSED: 1, MissionMap.DoorState.LOCKED: 2}[_map.door_state(p)]
-	if _is_wall(p + Vector2i.UP) and _is_wall(p + Vector2i.DOWN):
-		canvas.draw_texture_rect_region(Atlas.DOOR_SIDE, Rect2(rect.position - Vector2(0, 10 * PX), Vector2(32, 42) * PX), Atlas.cell(state, 32, 42))
+	var sliding := closed > 0.0 and closed < 1.0
+	var side := _is_wall(p + Vector2i.UP) and _is_wall(p + Vector2i.DOWN)
+	if side:
+		var top := rect.position - Vector2(0, 10 * PX)
+		canvas.draw_texture_rect_region(Atlas.DOOR_SIDE, Rect2(top, Vector2(32, 42) * PX), Atlas.cell(0 if sliding else state, 32, 42))
+		if sliding:
+			# The slab slides out of the north wall pocket.
+			var h := maxf(1.0, roundf(34.0 * closed))
+			canvas.draw_texture_rect_region(Atlas.DOOR_SIDE, Rect2(top + Vector2(13, 2) * PX, Vector2(6, h) * PX), Rect2(32 + 13, 2 + 34 - h, 6, h))
 	else:
-		canvas.draw_texture_rect_region(Atlas.DOOR_FRONT, rect, Atlas.cell(state, 32, 32))
+		canvas.draw_texture_rect_region(Atlas.DOOR_FRONT, rect, Atlas.cell(0 if sliding else state, 32, 32))
+		if sliding:
+			# Two panels slide in from the jambs.
+			var w := maxf(1.0, roundf(12.0 * closed))
+			canvas.draw_texture_rect_region(Atlas.DOOR_FRONT, Rect2(rect.position + Vector2(4, 12) * PX, Vector2(w, 20) * PX), Rect2(32 + 16 - w, 12, w, 20))
+			canvas.draw_texture_rect_region(Atlas.DOOR_FRONT, Rect2(rect.position + Vector2(28 - w, 12) * PX, Vector2(w, 20) * PX), Rect2(32 + 16, 12, w, 20))
 
 
 ## Additive light pools: static lights, door state lights, objective beacons.

@@ -4,8 +4,33 @@ Last updated: 2026-11-27
 
 ## Current milestone
 
-**M5A — Visual development and core gameplay layout: complete.** Manual playtest passed and M5A approved by the project owner (2026-11-27). Committed as `feat: implement M5A visual development and gameplay layout`.
-Previous: M4 complete (`2a7376c`). **Next: M5B — Animations and visual effects.**
+**M5B — Animations and visual effects, with the interaction and movement revision: complete.** Manual playtest passed and approved by the project owner (2026-11-27). Committed as `feat: implement M5B animations and interaction refinements`.
+Previous: M5A complete (`03dede7`). **Next: M5C — Sound and atmosphere.**
+
+### M5B playtest feedback (project owner, 2026-11-27)
+
+| Observation | Follow-up |
+|---|---|
+| Animations, interaction and movement refinements approved after playtesting. | M5B closed |
+| R (restart) sits next to WASD and can restart a mission by accident. | Restart confirmation recorded as D-46, implemented in M5D |
+
+### Interaction and movement revision (M5B playtest, 2026-11-27, approved)
+
+Visuals approved; no further cosmetic changes. Gameplay refinements requested and implemented:
+- **Contextual interaction (E)** for doors, the terminal and the intelligence locker (GDD §5.6): prefers the faced object when usable, otherwise a fixed order (terminal, intel, doors Up/Right/Down/Left); refusals explained. One *Interact* button shows the action and AP cost; the Terminal, Intel and Door buttons, the I key and the door targeting mode were removed. Eligibility and costs unchanged.
+- **Keyboard:** patrol preview moved from P to **Q** (freed by the door change, next to WASD); Space ends the turn; Enter confirms targets; L / H stay.
+- **Downed guards:** the player steps over incapacitated guards at normal cost (walk, quiet, sprint, undo); active guards still block; guards still cannot pass downed guards. A guard recovering under the player gets up on the first free neighbouring tile facing away (no shared tile, no instant sighting or capture); with no free tile it stays down one more phase. This is a third, physical read of the player's position (GuardSystem header, CLAUDE.md).
+- **Verification:** 259/259 automated tests (253 + 5 in `test_downed_guards.gd` + 1 interaction-choice test). Changed tests: door, intel and preview UI tests use E and Q; the documented key route uses E for its door; `test_incapacitation` now asserts the player may cross a taken-down guard while guards still cannot (the revised rule).
+
+### M5B — Animations and visual effects (2026-11-27, approved)
+
+**Implemented** (GDD §10.7): presentation-only animator (`scenes/art/animator.gd`) driving smooth tile-to-tile movement along paths, directional four-frame walk cycles (derived from the approved sprites: stride, passing bob, stride) with idle breathing, crouched quiet movement, sprint afterimages; guard turning, falling (stun, takedown), getting up (recovery) and capture lunge; decoy throw and noise rings; stun bolt and flicker; takedown lunge and impact; sliding doors (reusing the door sheets); "+ FILES" / "+ INTEL" bursts; detection pops and rings; alert-rise screen pulse and indicator flash; capture shake; extraction beam.
+
+**Separation:** the rules resolve instantly; the animator only reads state and new events, never writes them; input is never gated (actions retarget the visuals; lag capped at 3 tiles); picking ignores the shake; restart snaps everything. Two player-only events gained presentation fields (`gear.pos`, `incapacitated.cause`); nothing in the security feed changed.
+
+**Verification:** 253/253 automated tests (246 + 7 in `test_animation.gd`: no state change and convergence, bounded lag and sprint speed, restart snap, decoy and stun effects, capture and objective feedback, door slide, input never gated). Mid-animation screenshots of walking, sprinting, a door sliding, decoy throw and rings, stun bolt and fall, file collection and extraction. Redraws run every frame only while something animates (about 3 ms per full redraw), otherwise five times a second for idle poses and LEDs.
+
+**Limitations:** walk frames are pixel shifts of the base sprites (a pixel artist would add arm swing and richer poses); there is no dedicated takedown or recovery pose (crossfade between standing and down sprites); guard paths are reconstructed with the same pathfinding the guards use, so a guard that waited behind another guard may take a slightly different visual route; enemy-phase moves animate together after the 0.4 s phase pause; camera rotation snaps.
 
 ### M5A playtest feedback (project owner, 2026-11-27)
 
@@ -475,6 +500,7 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | ~~D-43~~ | **Withdrawn (2026-11-27):** Full/Lite distributions; a single standard Windows export (M6). | — | — |
 | ~~D-44~~ | **Withdrawn (2026-11-27):** nonblocking inference policy; the deterministic commander runs synchronously. | — | — |
 | D-45 | **Approved (2026-11-27), scheduled for M5E:** capture revision: immediate capture when the player occupies the orthogonally adjacent tile directly in front of an active guard, regardless of the guard's state; side and rear adjacency do not trigger capture on their own; normal detection and pursuit beyond adjacent range are unchanged. Replaces condition 1 of D-05 (Pursue) for the front tile only. | Implement with tests in M5E; re-validate the undetected routes | M5E |
+| D-46 | **Approved (2026-11-27), scheduled for M5D:** restart confirmation. Restarting a mission in progress (R or the Restart button) asks for confirmation, so an accidental press next to WASD does not discard the run; restarting after the mission has ended needs no confirmation. | Implement with the M5D menus | M5D |
 | ~~D-16~~ | **Superseded (M4 revision, 2026-11-27):** no backend, no hosted service, no keys; local runtime per D-41. | — | — |
 | ~~D-17~~ | **Superseded (M4 revision, 2026-11-27):** no Gemini; local model choice is D-42. | — | — |
 | ~~D-18~~ | **Resolved (M1):** lightweight, dependency-free Godot headless runner. | — | — |
@@ -527,4 +553,5 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | M3C.2 | Complete; 233/233 automated tests; manual verification passed; committed `5137e40` and pushed (`feat: implement M3C.2 gameplay depth`) | 2026-11-27 |
 | M3C.3 | Closed without implementation: no confirmed defects or material exploits; balancing moved to M5E | 2026-11-27 |
 | M4 | Complete (deterministic security commander); 244/244 automated tests; manual verification passed; committed `2a7376c` and pushed (`feat: implement deterministic security commander`) | 2026-11-27 |
-| M5A | Complete (layered pixel art for the whole facility, fullscreen layout, zoom/pan, tooltips, Space ends the turn); 246/246 automated tests; manual playtest passed; committed and pushed (`feat: implement M5A visual development and gameplay layout`) | 2026-11-27 |
+| M5A | Complete (layered pixel art for the whole facility, fullscreen layout, zoom/pan, tooltips, Space ends the turn); 246/246 automated tests; manual playtest passed; committed `03dede7` and pushed (`feat: implement M5A visual development and gameplay layout`) | 2026-11-27 |
+| M5B | Complete (animations and effects; contextual E interaction, Q patrol preview, stepping over downed guards); 259/259 automated tests; manual playtest passed; committed and pushed (`feat: implement M5B animations and interaction refinements`) | 2026-11-27 |

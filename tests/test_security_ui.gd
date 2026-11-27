@@ -50,20 +50,14 @@ func test_alert_indicator_and_security_messages() -> void:
 	await _close(main)
 
 
-func test_door_targeting_with_q() -> void:
+func test_door_interaction_with_e() -> void:
 	var main := _launch()
 	var m = main.mission
 	m.state.player_pos = Vector2i(4, 4) # setup: next to the open corridor door (5,4)
 	main._refresh()
-	var before: Dictionary = m.state.to_dict()
-	_key(main, KEY_Q)
-	assert_eq(main._targeting, main.DOOR_ACTION, "door targeting")
-	assert_eq(main._map_view.cursor, Vector2i(5, 4), "the adjacent door is selected")
-	assert_true(main._door_button.button_pressed, "door button shows the mode")
-	_key(main, KEY_ESCAPE)
-	assert_eq(m.state.to_dict(), before, "cancel changes nothing")
-	_key(main, KEY_Q)
-	_key(main, KEY_ENTER)
+	assert_eq(main._interact_button.text, "Close door [E]\n1 AP", "action bar names the action and cost")
+	assert_true(not main._interact_button.disabled, "available")
+	_key(main, KEY_E)
 	assert_eq(m.map.door_state(Vector2i(5, 4)), MissionMap.DoorState.CLOSED, "door closed")
 	assert_eq(m.state.ap, m.rules.ap_per_turn - 1, "1 AP")
 	assert_true(main._log_label.text.contains("[DOOR] You closed the door at (5, 4)"), "door message")
@@ -74,12 +68,12 @@ func test_door_targeting_with_q() -> void:
 func test_door_refusals_are_explained() -> void:
 	var main := _launch()
 	var m = main.mission
-	_key(main, KEY_Q)
-	assert_eq(main._targeting, main.NOT_TARGETING, "no door nearby")
-	assert_true(main._log_label.text.contains("No door directly next to you"), "reason")
+	_key(main, KEY_E)
+	assert_true(main._log_label.text.contains("Nothing to interact with here"), "reason")
 	m.state.player_pos = Vector2i(9, 4) # setup: next to the locked door (9,5) only
-	_key(main, KEY_Q)
-	assert_eq(main._targeting, main.NOT_TARGETING, "locked door cannot be targeted")
+	main._refresh()
+	assert_true(main._interact_button.text.begins_with("Door locked") and main._interact_button.disabled, "shown, not usable")
+	_key(main, KEY_E)
 	assert_true(main._log_label.text.contains("locked"), "locked reason")
 	assert_eq(m.state.ap, m.rules.ap_per_turn, "nothing spent")
 	await _close(main)
@@ -89,9 +83,9 @@ func test_door_refusals_are_explained() -> void:
 func test_documented_key_route_wins_undetected() -> void:
 	var main := _launch()
 	var m = main.mission
-	var keys := {"S": KEY_S, "D": KEY_D, "W": KEY_W, "E": KEY_E, "Q": KEY_Q, "1": KEY_1, "2": KEY_2, "Enter": KEY_ENTER, "Space": KEY_SPACE}
+	var keys := {"S": KEY_S, "D": KEY_D, "W": KEY_W, "E": KEY_E, "1": KEY_1, "2": KEY_2, "Space": KEY_SPACE}
 	var turns := ["S D D D Space", "S S D D Space", "W D D D Space", "2 W Space", "E Space", "Space",
-			"2 D Space", "1 S S Q Enter S Space", "S S S"]
+			"2 D Space", "1 S S E S Space", "S S S"]
 	for turn in turns:
 		for k in turn.split(" "):
 			_key(main, keys[k])
@@ -99,3 +93,24 @@ func test_documented_key_route_wins_undetected() -> void:
 	assert_true(m.state.alert_level != MissionState.Alert.CONFIRMED, "never confirmed intrusion")
 	assert_eq(count_events(m, "spotted") + count_events(m, "camera"), 0, "never seen")
 	await _close(main)
+
+
+## Contextual interaction picks what the player faces if usable, otherwise a fixed order.
+func test_interaction_prefers_the_faced_object() -> void:
+	var main := _launch()
+	# Setup: a door above, a door to the left, the intel to the right and the terminal below.
+	main.mission = Mission.new(["#######", "#..D..#", "#.DSI.#", "#..T..#", "#....E#", "#######"])
+	var expect := {Vector2i.DOWN: "terminal", Vector2i.RIGHT: "intel", Vector2i.UP: "door", Vector2i.LEFT: "door"}
+	for f in expect:
+		main._facing = f
+		var c: Dictionary = main._interaction()
+		assert_eq(c["kind"], expect[f], "facing %s" % f)
+		if c["kind"] == "door":
+			assert_eq(c["tile"], main.mission.state.player_pos + f, "the faced door")
+	main.mission = Mission.new(["#######", "#..L..#", "#..SI.#", "#..T..#", "#....E#", "#######"])
+	main._facing = Vector2i.UP
+	assert_eq(main._interaction()["kind"], "terminal", "a faced locked door yields to the first usable object (terminal, intel, doors)")
+	main.mission.state.ap = 1
+	assert_eq(main._interaction()["label"], "Door locked", "nothing usable: the faced object, to explain why")
+	main.queue_free()
+	await tree.process_frame

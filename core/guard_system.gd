@@ -2,9 +2,11 @@ extends RefCounted
 ## Guard behaviour (GDD §6): perception updates, hearing, sighting reports, enemy-phase activation
 ## and capture. Deterministic: guards activate in ascending ID order and no randomness is used.
 ##
-## Information hiding: the player's true position is read in exactly two places — `_observes_player`
-## (vision, which yields an *observed* position) and physical collision in `_step_toward`, which
-## only turns the guard to face the blocked tile. Movement planning uses guard knowledge only.
+## Information hiding: the player's true position is read in exactly three places — `_observes_player`
+## (vision, which yields an *observed* position), physical collision in `_step_toward`, which only
+## turns the guard to face the blocked tile, and physical co-location on recovery
+## (`_tick_incapacitation`: a guard the player is standing on gets up beside them, facing away).
+## Movement planning uses guard knowledge only.
 ## (SecuritySystem cameras read it the same way: through the vision rule only.)
 ##
 ## M3B: update_perception() also evaluates cameras and discovery (SecuritySystem) and broadcasts
@@ -78,6 +80,14 @@ func spawn(specs: Array) -> String:
 	return ""
 
 
+## The guard on `pos` that blocks movement (any state except incapacitated), or null.
+func active_guard_at(pos: Vector2i) -> Guard:
+	for g in _state.guards:
+		if g.pos == pos and g.state != Guard.State.INCAPACITATED:
+			return g
+	return null
+
+
 func guard_at(pos: Vector2i) -> Guard:
 	for g in _state.guards:
 		if g.pos == pos:
@@ -100,7 +110,7 @@ func incapacitate(g: Guard, phases: int, verb: String) -> void:
 	g.incapacitated_remaining = phases
 	g.ko_discovered = false # a new incapacitation episode can be discovered once (D-11)
 	_log("incapacitated", "%s %s: out for %d enemy phase%s." % [g.label(), verb, phases, "" if phases == 1 else "s"],
-			{"reporter": g.label(), "pos": g.pos}) # not authorized: the facility does not know yet
+			{"reporter": g.label(), "pos": g.pos, "cause": verb}) # not authorized: the facility does not know yet
 
 
 func log_event(kind: String, text: String, extra: Dictionary = {}) -> void:
@@ -289,6 +299,9 @@ func _tick_incapacitation() -> void:
 		if g.incapacitated_remaining > 0:
 			continue
 		g.incapacitated_remaining = 0
+		if g.pos == _state.player_pos and not _get_up_beside_player(g):
+			g.incapacitated_remaining = 1 # pinned with no free tile: stays down one more phase
+			continue
 		_set_state(g, Guard.State.SEARCH)
 		g.target = g.pos
 		g.has_target = true
@@ -300,6 +313,19 @@ func _tick_incapacitation() -> void:
 				{"type": "recovery", "reporter": g.label(), "pos": g.pos, "authorized": true})
 	if recovered:
 		update_perception()
+
+
+## A guard recovering under the player gets up on the first free neighbouring floor tile (Up,
+## Right, Down, Left), facing away from the player, so it never shares a tile with an active
+## character and does not see the player the moment it wakes. Returns false if no tile is free.
+func _get_up_beside_player(g: Guard) -> bool:
+	for d in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+		var n: Vector2i = g.pos + d
+		if _map.is_walkable(n) and guard_at(n) == null and n != _state.player_pos:
+			g.pos = n
+			g.facing = d
+			return true
+	return false
 
 
 ## Capture (D-05): pursuing guard, player visible and orthogonally adjacent at the start of the

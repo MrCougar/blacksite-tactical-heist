@@ -4,6 +4,16 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Changed — Interaction and movement (M5B playtest)
+- E is the contextual interaction for doors, the terminal and the intelligence locker (prefers the faced object; fixed fallback order); one Interact button with action and AP cost; Terminal / Intel / Door buttons, the I key and door targeting removed.
+- Patrol preview moved from P to Q.
+- The player can step over incapacitated guards; recovery under the player gets the guard up on a free neighbouring tile facing away (or keeps it down if none is free).
+
+### Added — M5B animations and visual effects
+- Presentation-only animator: smooth tile-to-tile movement, four-frame directional walk cycles (new sprite-sheet rows), idle breathing, crouched quiet movement, sprint afterimages; guard turning, falling, recovery and capture lunge.
+- Effects: decoy throw and noise rings, stun bolt, takedown impact, sliding doors, "+ FILES" / "+ INTEL", detection pops and rings, alert pulse, capture shake, extraction beam.
+- Player-only `gear` events carry `pos`; `incapacitated` events carry `cause`. 7 new tests (253 total).
+
 ### Added — M5A facility-wide art (approved)
 - All nine areas themed with floors, wall-face decor, furniture (console desk, lab benches, crates, pillars, server racks), multi-tile props (table, pump plant, security van) and ambient light; objective props (terminal, intelligence locker, extraction lift pad) with pending-objective chevrons.
 - Guards repainted in light steel with crimson accents.

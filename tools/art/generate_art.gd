@@ -345,6 +345,7 @@ func _door_side_sheet() -> Image:
 # --- Characters ------------------------------------------------------------------------------
 
 ## guard.png: 5 cells of 32 x 48 (down, up, right, left, down-and-out). player.png: 4 cells.
+## Four rows: idle, stride, passing, opposite stride (see _with_walk_frames).
 ## Feet at y = 45, centred on x = 16 (the drawing side anchors there).
 func _character_sheet(guard: bool) -> Image:
 	var cells := 5 if guard else 4
@@ -368,7 +369,47 @@ func _character_sheet(guard: bool) -> Image:
 		body.rotate_90(CLOCKWISE)
 		body.resize(32, 20, Image.INTERPOLATE_NEAREST)
 		img.blit_rect(body, Rect2i(0, 0, 32, 20), Vector2i(128, 26))
+	return _with_walk_frames(img, cells)
+
+
+## Adds walk frames below the base (idle) row (M5B): row 1 stride, row 2 passing (1 px body bob),
+## row 3 opposite stride. Derived from the approved base sprites by shifting leg and body pixels,
+## so repainting the base row and rerunning keeps the frames consistent. Non-walking cells
+## (down-and-out) repeat the base pose.
+func _with_walk_frames(base: Image, cells: int) -> Image:
+	var sheet := Image.create_empty(base.get_width(), 48 * 4, false, Image.FORMAT_RGBA8)
+	sheet.blit_rect(base, Rect2i(0, 0, base.get_width(), 48), Vector2i.ZERO)
+	for col in cells:
+		var cell := base.get_region(Rect2i(col * 32, 0, 32, 48))
+		for f in range(1, 4):
+			var frame := cell if col >= 4 else _walk_frame(cell, f, col >= 2)
+			sheet.blit_rect(frame, Rect2i(0, 0, 32, 48), Vector2i(col * 32, f * 48))
+	img = sheet
+	for col in cells:
+		for f in range(1, 4):
+			outline(Rect2i(col * 32, f * 48, 32, 48))
 	return img
+
+
+func _walk_frame(cell: Image, f: int, side: bool) -> Image:
+	var out := Image.create_empty(32, 48, false, Image.FORMAT_RGBA8)
+	const LEGS := 33 # first leg row
+	for y in 48:
+		for x in 32:
+			var sx := x
+			var sy := y
+			if f == 2 and y < LEGS:
+				sy = y + 1 # body bob: upper body one pixel higher
+			elif f != 2 and y >= LEGS:
+				var left := x < 16
+				if side:
+					sx = x + (1 if left else -1) # legs spread fore and aft
+				else:
+					var down := left if f == 1 else not left
+					sy = y - 1 if down else y + 1 # one leg reaches, the other lifts
+			if sx >= 0 and sx < 32 and sy >= 0 and sy < 48:
+				out.set_pixel(x, y, cell.get_pixel(sx, sy))
+	return out
 
 
 func _player(ox: int, d: int) -> void:

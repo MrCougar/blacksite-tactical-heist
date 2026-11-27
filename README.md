@@ -67,8 +67,8 @@ $env:GODOT_BIN = "C:\path\to\Godot_v4.7.2-stable_win64_console.exe"
 |---|---|
 | WASD / arrow keys | Move in the selected mode |
 | 1 / 2 / 3 or mode buttons | Walk (1 AP/tile, noise 1) / Quiet (2 AP/tile, silent) / Sprint (2 AP for up to 3 tiles in a line, noise 4). Press 3 again to change the sprint length |
-| E or *Terminal* | Use the terminal from a directly adjacent tile, no diagonals (2 AP, noise 1) |
-| Q or *Door* | Open or close an adjacent unlocked door (1 AP, noise 2); targets like equipment, Enter confirms, Esc cancels |
+| E or *Interact* | Contextual: open or close an adjacent door (1 AP), download the files at the terminal (2 AP) or collect the intelligence (2 AP); prefers what you face. The action bar shows the action and cost |
+| Q or *Patrols* | Patrol preview: guards' next moves and waypoints |
 | F / G / T or equipment buttons | Decoy (1 AP, 2 charges, range 4, noise 5 at the target) / Stun (2 AP, 1 charge, range 2, guard out 2 enemy phases) / Takedown (2 AP, from directly behind a guard that is not pursuing you and cannot see you, out 3 phases, silent) |
 | While targeting | Tab / Shift+Tab, arrows or WASD cycle targets; click a highlighted tile to select; Enter confirms; Esc cancels (nothing spent) |
 | Space or *End Turn* | End the turn; unused AP is lost |

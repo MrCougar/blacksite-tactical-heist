@@ -103,7 +103,7 @@ Notes:
 - Movement targets must be inside the grid, walkable (floor or extraction) and not occupied by a guard. Walls, the terminal, guards and out-of-bounds tiles are rejected.
 - **Sprint** (D-23): the player chooses a direction and a distance of 1–3 tiles. The entire path is validated (bounds, walls, guards) **before** AP is charged; an invalid path is rejected at no cost. Guards do not move during the player phase, so a validated path stays valid.
 - Each input produces at most one action; held-key repeats do not generate extra moves.
-- Input: keyboard movement (WASD/arrows), movement-mode keys 1/2/3 (Walk/Quiet/Sprint; pressing 3 again cycles the sprint distance 3 → 2 → 1) and HUD controls. **Space** ends the turn; **Enter** only confirms a target (M5A). Mouse-based movement is deferred to M5 (D-24).
+- Input: keyboard movement (WASD/arrows), movement-mode keys 1/2/3 (Walk/Quiet/Sprint; pressing 3 again cycles the sprint distance 3 → 2 → 1) and HUD controls. **Space** ends the turn; **Enter** only confirms a target (M5A). **E** is the contextual interaction for doors, the terminal and the intelligence locker; **Q** toggles the patrol preview (§5.6). Mouse-based movement is deferred to M5 (D-24).
 
 ### 5.2 Terminal interaction
 
@@ -152,11 +152,17 @@ During the player phase, the player may undo recent **safe** movements, most rec
 ### 5.5 Security intelligence (optional objective, M3C.2, D-38)
 
 - An intelligence cabinet (`I` in the layout) stands in the research facility's Security Office. It is impassable and does not block sight.
-- Collecting it follows the terminal rules (§5.2): the player must be **orthogonally adjacent** and **explicitly** interact (key **I** or the *Intel* button). It costs **2 AP** and emits noise of radius 1 from the player's tile.
+- Collecting it follows the terminal rules (§5.2): the player must be **orthogonally adjacent** and **explicitly** interact (**E**, the contextual interaction, §5.6). It costs **2 AP** and emits noise of radius 1 from the player's tile.
 - It can be collected once per mission. Repeated attempts fail without cost; failures for distance, AP or phase cost nothing.
 - Collection is an irreversible boundary for movement rollback (§5.4). The event (`intel`) is player-only: the facility is not told.
 - Victory still requires only the research files and extraction. The intelligence is reachable from the Loading Dock through Storage; the guarantee of an undetected, equipment-free route applies to the primary objective only (D-39).
 
+
+### 5.6 Contextual interaction (revised after the M5B playtest)
+
+- **E** uses the interactable next to the player: a door (open / close), the terminal or the intelligence locker. Eligibility and AP costs are the actions' own (§5.2, §5.5, §8.3).
+- **Choice:** the object in front of the player (the last movement direction) if it can be used now; otherwise the first usable object in a fixed order: terminal, intelligence, then doors Up, Right, Down, Left. If none can be used, the faced (or first) object is tried so its refusal is explained. Nothing adjacent: refused at no cost.
+- The action bar shows what E would do and its AP cost ("Open door [E] 1 AP", "Download files [E] 2 AP", ...), disabled when it cannot be used.
 
 ---
 
@@ -281,9 +287,10 @@ All equipment uses AP from the current player phase. Charges do not regenerate d
 
 ### 7.4 Incapacitation and recovery (D-11)
 
-- **Incapacitated** guards cannot move, see, hear, investigate, receive or send reports, or capture. They **keep occupying their tile**, which blocks the player and other guards. They cannot be targeted by another stun or takedown. Their knowledge is frozen.
+- **Incapacitated** guards cannot move, see, hear, investigate, receive or send reports, or capture. They **keep occupying their tile**, which blocks other guards. The player may **step over** them at normal movement cost (walk, quiet move, sprint; revised after the M5B playtest). They cannot be targeted by another stun or takedown. Their knowledge is frozen.
 - **Duration** counts complete enemy phases. Timers advance at the **end** of each enemy phase, after every guard has activated. A guard disabled for N phases therefore skips exactly N activations, and recovery never grants a move or capture within the final disabled phase.
 - **Recovery:** the guard enters **Search** centred on **its own tile** (look-around budget, then patrol). It gains no knowledge of the player. Perception is re-evaluated immediately: if the player is in view, this is a new detection dated to that turn, so capture still requires the player to have had a turn (§6.6).
+- **Recovery under the player:** if the player stands on the guard's tile when it recovers, the guard gets up on the first free neighbouring floor tile (Up, Right, Down, Left), facing away from the player, so active characters never share a tile and the guard does not see the player the moment it wakes (normal perception and capture rules apply from then on). If no neighbouring tile is free, it stays down for one more enemy phase.
 - The HUD shows the remaining enemy phases ("KO n") and a crossed-out marker.
 - **Discovery (M3B):** see §8.5.
 
@@ -328,7 +335,7 @@ The mission must be completable without using the stun device or takedowns. Sinc
 ### 8.3 Doors (D-10)
 
 - States: **open**, **closed**, **locked**, set per door in the level layout. There is no automatic locking or unlocking; commander-controlled locking is not implemented (out of M4 scope).
-- **Player:** opening or closing costs **1 AP** and requires orthogonal adjacency and explicit interaction (key Q or the HUD button, through the targeting mode). It makes noise of radius **2 at the player's tile**, emitted after the door changes (so a door being closed blocks its own noise). Locked doors cannot be opened. An occupied doorway cannot be closed. Invalid attempts cost nothing. A successful door interaction is irreversible for movement rollback.
+- **Player:** opening or closing costs **1 AP** and requires orthogonal adjacency and explicit interaction (**E**, the contextual interaction, §5.6). It makes noise of radius **2 at the player's tile**, emitted after the door changes (so a door being closed blocks its own noise). Locked doors cannot be opened. An occupied doorway cannot be closed. Invalid attempts cost nothing. A successful door interaction is irreversible for movement rollback.
 - **Environment:** closed and locked doors block movement, vision and noise; open doors permit all three. Perception, camera coverage, noise reach and pathfinding update immediately.
 - **Guards:** can open unlocked doors. Opening uses one tile of the guard's movement allowance; entering the doorway uses another. Guards leave doors open, make no noise when opening, and never pass locked doors.
 
@@ -336,6 +343,7 @@ The mission must be completable without using the stun device or takedowns. Sinc
 
 All events use one ordered log (`MissionState.events`) with structured fields: `id` (increasing), `turn`, `phase`, `type`, `reporter`, `pos` (observed location or none), `alert_from` / `alert_to`, `authorized`, plus player-facing `text`.
 
+- Player-only `gear` events carry the decoy target as `pos`, and `incapacitated` events carry `cause` (stunned / taken down), for presentation (M5B); neither is in the feed.
 - Types: `sighting`, `camera_sighting`, `lost_contact`, `disturbance`, `report`, `dispatch` (commander interception post), `discovery`, `door`, `alert_change`, `search_end`, `abandon`, `recovery`, `capture` (authorized), and `gear`, `incapacitated`, `intel`, `command` (rejected commander plan) (player-only or internal: not in the feed).
 - `Mission.security_feed()` exposes only authorized events and only the structured fields. It is the interface for the M4 commander and never contains the player's unobserved position. Door events name the door tile and a "door sensor" reporter, not the player.
 
@@ -433,9 +441,20 @@ Color is never the sole indicator of a gameplay state. Alert levels, guard state
 - Resizing never changes the logical grid. Mouse targeting and drawing use the same pixel ↔ tile conversion.
 - The guard roster (comms panel) shows two guards per line.
 
+### 10.7 Animation and effects (M5B)
+
+Animation is presentation only: the rules resolve instantly and deterministically; the visuals follow within a fraction of a second and never block input (a new action retargets them; they never lag more than 3 tiles).
+
+- **Movement:** characters walk between tiles along their path (walk about 0.11 s per tile, quiet about 0.17 s with a crouched stance, sprint about 0.06 s with afterimages; guards about 0.14 s per tile). Four-frame directional walk cycles; a short idle breathing pose.
+- **Guards:** turning (half-turns pass through a side facing), falling when stunned or taken down, getting up on recovery, lunging at capture.
+- **Equipment:** decoy throw arc and expanding noise rings; stun bolt and flicker; takedown lunge and impact.
+- **Doors:** panels slide open and closed (front doors from the jambs, side doors from the wall pocket).
+- **Feedback:** "+ FILES" / "+ INTEL" with a burst at the terminal or locker; a "!" pop and red ring on detection (guard or camera); a screen-edge pulse when the alert rises (amber Suspicious, red Confirmed) and a flash of the alert indicator; capture shake and red pulse; an extraction beam lifting the operative out.
+- Effects last 0.2 – 1.2 s. Restart snaps everything to the new state.
+
 ### 10.6 Patrol and camera preview (M3C.2, D-29, D-36)
 
-- **Patrol preview** (key **P** or the *Patrols* button; on demand, available in every phase and while targeting; presentation only): for each **patrolling** guard, a dashed path through its next 6 scheduled activations, with activation numbers on the tiles (several numbers on one tile = a stop), look facings as short ticks, and a diamond on its next waypoint tagged `W<id>` and, if it has a stop, `WAIT n` or `LOOK n`.
+- **Patrol preview** (key **Q** or the *Patrols* button; on demand, available in every phase and while targeting; presentation only): for each **patrolling** guard, a dashed path through its next 6 scheduled activations, with activation numbers on the tiles (several numbers on one tile = a stop), look facings as short ticks, and a diamond on its next waypoint tagged `W<id>` and, if it has a stop, `WAIT n` or `LOOK n`.
 - The forecast is produced by the same patrol code on a copy of the guard, assuming no interference (other guards, the player, new information). Guards that are investigating, searching, pursuing or incapacitated show **OFF ROUTE** instead: their movement is not predictable from the schedule.
 - **Rotating cameras** are tagged `ROT`. A hollow wedge shows the facing after the next enemy phase, and dashed outlines mark the tiles that will newly enter coverage.
 

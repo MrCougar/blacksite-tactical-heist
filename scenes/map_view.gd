@@ -18,6 +18,7 @@ const MissionMap = preload("res://core/mission_map.gd")
 const Palette = preload("res://scenes/palette.gd")
 const Atlas = preload("res://scenes/art/art_atlas.gd")
 const EnvironmentArt = preload("res://scenes/art/environment_art.gd")
+const Animator = preload("res://scenes/art/animator.gd")
 
 signal tile_clicked(tile: Vector2i)
 
@@ -48,8 +49,11 @@ var grid_origin: Vector2 = Vector2.ZERO
 var _env: EnvironmentArt
 var _light_layer: Control
 var _blink: int = 0
-var _player_facing: Vector2i = Vector2i.DOWN
-var _last_player_pos: Vector2i = NO_TILE
+## Presentation-only animation (M5B): visual positions, poses, door slides and effects.
+var _anim := Animator.new()
+var _ticks: int = 0
+## Player movement mode for the animation (0 walk, 1 quiet, 2 sprint); set by the HUD.
+var player_move_mode: int = 0
 var _fit_px: int = TILE_SIZE
 var _zoomed: bool = false
 var _safe_top: float = 0.0
@@ -76,7 +80,7 @@ func _ready() -> void:
 	add_child(_light_layer)
 	# Rack LEDs blink.
 	var timer := Timer.new()
-	timer.wait_time = 0.6
+	timer.wait_time = 0.2 # LED blink every 3 ticks; idle breathing poses in between
 	timer.autostart = true
 	timer.timeout.connect(_on_blink)
 	add_child(timer)
@@ -86,6 +90,7 @@ func _ready() -> void:
 func setup(p_mission: Mission, areas: Array = []) -> void:
 	mission = p_mission
 	_env = EnvironmentArt.new(mission.map, areas)
+	_anim.reset(mission)
 	custom_minimum_size = Vector2(mission.map.width, mission.map.height) * MIN_TILE_PX
 	_update_layout()
 
@@ -287,11 +292,11 @@ func describe_tile(t: Vector2i) -> String:
 				line += " · SEES YOU"
 			lines.append(line)
 	if map.is_door(t):
-		lines.append("Door · %s" % {MissionMap.DoorState.OPEN: "open", MissionMap.DoorState.CLOSED: "closed", MissionMap.DoorState.LOCKED: "locked"}[map.door_state(t)])
+		lines.append("Door · %s" % {MissionMap.DoorState.OPEN: "open · E to close, 1 AP", MissionMap.DoorState.CLOSED: "closed · E to open, 1 AP", MissionMap.DoorState.LOCKED: "locked"}[map.door_state(t)])
 	elif t == map.terminal:
 		lines.append("Terminal · research files" + (" (acquired)" if s.files_acquired else " · E, 2 AP, stand next to it"))
 	elif map.has_intel and t == map.intel:
-		lines.append("Security intelligence (optional)" + (" (collected)" if s.intel_acquired else " · I, 2 AP, stand next to it"))
+		lines.append("Security intelligence (optional)" + (" (collected)" if s.intel_acquired else " · E, 2 AP, stand next to it"))
 	elif t == map.extraction:
 		lines.append("Extraction" + ("" if s.files_acquired else " · needs the research files"))
 	elif map.tile_at(t) == MissionMap.Tile.WALL:
@@ -309,10 +314,28 @@ func describe_tile(t: Vector2i) -> String:
 
 
 func _on_blink() -> void:
-	_blink = 1 - _blink
-	if _env != null and _env.has_styled_area():
+	_ticks += 1
+	if _ticks % 3 == 0:
+		_blink = 1 - _blink
+	queue_redraw()
+
+
+## Advances the presentation-only animation; redraws while anything moves or fades.
+func _process(delta: float) -> void:
+	if mission != null and _anim.update(delta, mission, player_move_mode):
 		queue_redraw()
 
+
+## Snaps all animation to the current state (restart).
+func reset_animation() -> void:
+	if mission != null:
+		_anim.reset(mission)
+		queue_redraw()
+
+
+## Draw origin including the presentation-only screen shake (picking always uses grid_origin).
+func _view_origin() -> Vector2:
+	return grid_origin + _anim.shake_offset() * _scale()
 
 func _scale() -> float:
 	return float(tile_px) / TILE_SIZE
@@ -323,7 +346,7 @@ func _scale() -> float:
 func _draw() -> void:
 	if mission == null:
 		return
-	draw_set_transform(grid_origin, 0.0, Vector2(_scale(), _scale()))
+	draw_set_transform(_view_origin(), 0.0, Vector2(_scale(), _scale()))
 	var map := mission.map
 	var font := get_theme_default_font()
 	var styled := _env != null and _env.has_styled_area()
@@ -360,22 +383,30 @@ func _draw() -> void:
 	for g in mission.state.guards:
 		_draw_target(g, font)
 	_draw_targeting()
-	# Object pass, row by row: lower rows overlap higher ones (layered 3/4 depth).
-	_update_player_facing()
+	# Object pass, row by row: lower rows overlap higher ones (layered 3/4 depth). Characters are
+	# drawn at their animated positions, in the row they are entering.
+	var actors: Array = []
+	for g in s.guards:
+		actors.append([_actor_row(_anim.guards[g.id]["pos"]), _anim.guards[g.id]["pos"].x, 0, g])
+	# The player (1) draws after a downed guard on the same tile (0): they may stand over one.
+	actors.append([_actor_row(_anim.player["pos"]), _anim.player["pos"].x, 1, null])
+	actors.sort_custom(func(a, b): return [a[0], a[1], a[2]] < [b[0], b[1], b[2]])
+	var next_actor := 0
 	for y in map.height:
 		if styled:
-			_env.draw_row(self, y, _blink, s.files_acquired, s.intel_acquired)
-		for cam in mission.state.cameras:
+			_env.draw_row(self, y, _blink, s.files_acquired, s.intel_acquired, _anim.doors)
+		for cam in s.cameras:
 			if cam.pos.y == y:
 				_draw_camera(cam)
-		for x in map.width:
-			for g in mission.state.guards:
-				if g.pos == Vector2i(x, y):
-					_draw_guard(g)
-			if mission.state.player_pos == Vector2i(x, y):
+		while next_actor < actors.size() and actors[next_actor][0] == y:
+			if actors[next_actor][3] == null:
 				_draw_player()
-	# Top overlays: contextual state icons, camera next facing, targeting cursor, hover.
-	for g in mission.state.guards:
+			else:
+				_draw_guard(actors[next_actor][3])
+			next_actor += 1
+	# Top overlays: effects, contextual state icons, camera next facing, targeting cursor, hover.
+	_draw_effects(font)
+	for g in s.guards:
 		_draw_state_icon(g, font)
 	for cam in mission.state.cameras:
 		_draw_camera_overlay(cam, font)
@@ -385,6 +416,7 @@ func _draw() -> void:
 	if _hover != NO_TILE:
 		_draw_brackets(_tile_rect(_hover).grow(-2), Color(Palette.PLAYER, 0.7), 8.0, 1.5)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_draw_vignette()
 	_light_layer.queue_redraw()
 
 
@@ -393,12 +425,31 @@ func _draw_lights() -> void:
 		return
 	if not _env.has_styled_area():
 		return
-	_light_layer.draw_set_transform(grid_origin, 0.0, Vector2(_scale(), _scale()))
+	_light_layer.draw_set_transform(_view_origin(), 0.0, Vector2(_scale(), _scale()))
 	_env.draw_lights(_light_layer, mission.state.files_acquired, mission.state.intel_acquired)
-	# The player's own faint cyan glow helps locate them in the dark.
-	var p := Vector2(mission.state.player_pos) + Vector2(0.5, 0.6)
-	_light_layer.draw_texture_rect(Atlas.GLOW, Rect2((p - Vector2(0.9, 0.9)) * TILE_SIZE, Vector2(1.8, 1.8) * TILE_SIZE), false,
-			Color(Palette.DANGER if mission.state.mission_failed else Atlas.CYAN, 0.22))
+	# The player's own faint cyan glow helps locate them in the dark (follows the animation).
+	var p: Vector2 = _anim.player["pos"] + Vector2(0, 0.1)
+	_glow(p, 0.9, Color(Palette.DANGER if mission.state.mission_failed else Atlas.CYAN, 0.22 * _anim.player["alpha"]))
+	# Effect flashes.
+	for e in _anim.effects:
+		var k := _effect_progress(e)
+		if k < 0.0:
+			continue
+		match e["kind"]:
+			"impact":
+				_glow(e["at"], 0.9, Color(1, 1, 1, 0.6 * (1.0 - k)))
+			"bolt":
+				_glow(e["at"], 0.8, Color(Atlas.CYAN, 0.7 * (1.0 - k)))
+			"collect":
+				_glow(e["at"], 1.4, Color(Atlas.GREEN, 0.5 * (1.0 - k)))
+			"beam":
+				_glow(e["at"], 1.6, Color(Atlas.CYAN, 0.6 * sin(k * PI)))
+			"ring":
+				_glow(e["at"], 1.0, Color(Palette.DANGER, 0.45 * (1.0 - k)))
+
+
+func _glow(center: Vector2, radius: float, color: Color) -> void:
+	_light_layer.draw_texture_rect(Atlas.GLOW, Rect2((center - Vector2(radius, radius)) * TILE_SIZE, Vector2(radius, radius) * 2.0 * TILE_SIZE), false, color)
 
 
 ## Placeholder doors outside styled areas: open = jambs and a dashed panel; closed = solid panel;
@@ -527,17 +578,22 @@ func _draw_target(g: Guard, font: Font) -> void:
 		_draw_label(font, rect, "?", Palette.SUSPICION, 18)
 
 
-## Character sprite standing on its tile (feet near the tile's bottom edge), with a contact shadow.
-func _draw_actor(tex: Texture2D, cell_index: int, pos: Vector2i, tint: Color = Color.WHITE) -> void:
-	var rect := _tile_rect(pos)
-	var feet := Vector2(rect.get_center().x, rect.end.y - 4.0 * PX)
-	draw_texture_rect(Atlas.SHADOW, Rect2(feet - Vector2(12, 4) * PX, Vector2(24, 8) * PX), false)
-	draw_texture_rect_region(tex, Rect2(feet - Vector2(16, 45) * PX, Vector2(32, 48) * PX), Atlas.cell(cell_index, 32, 48), tint)
+## Row in which an animated character is drawn: the lower of the rows it is between.
+func _actor_row(pos: Vector2) -> int:
+	return clampi(ceili(pos.y - 0.5 - 0.001), 0, mission.map.height - 1)
 
 
-func _feet_ring(pos: Vector2i, color: Color, width: float) -> void:
-	var rect := _tile_rect(pos)
-	var c := Vector2(rect.get_center().x, rect.end.y - 4.0 * PX)
+## Character sprite with its feet near the bottom of its (animated) tile, plus a contact shadow.
+## `pos` is the visual centre in tile units; `crouch` < 1 squashes the sprite (quiet movement).
+func _draw_actor(tex: Texture2D, cell_index: int, row: int, pos: Vector2, tint: Color = Color.WHITE, crouch: float = 1.0) -> void:
+	var feet := Vector2(pos.x * TILE_SIZE, (pos.y + 0.5) * TILE_SIZE - 4.0 * PX)
+	draw_texture_rect(Atlas.SHADOW, Rect2(feet - Vector2(12, 4) * PX, Vector2(24, 8) * PX), false, Color(1, 1, 1, tint.a))
+	var h := 48.0 * crouch
+	draw_texture_rect_region(tex, Rect2(feet - Vector2(16, h - 3.0) * PX, Vector2(32, h) * PX), Atlas.cell(cell_index, 32, 48, row * 48), tint)
+
+
+func _feet_ring(pos: Vector2, color: Color, width: float) -> void:
+	var c := Vector2(pos.x * TILE_SIZE, (pos.y + 0.5) * TILE_SIZE - 4.0 * PX)
 	var pts := PackedVector2Array()
 	for i in 25:
 		var a := TAU * i / 24.0
@@ -545,15 +601,24 @@ func _feet_ring(pos: Vector2i, color: Color, width: float) -> void:
 	draw_polyline(pts, color, width)
 
 
-## Guard: armoured officer sprite facing its direction; a state ring only when not patrolling;
-## knocked-out guards lie down (state icons and details: _draw_state_icon, tooltip).
+## Guard: armoured officer walking along its path, turning, falling and getting up (M5B); a
+## state ring only when not patrolling (state icons and details: _draw_state_icon, tooltip).
 func _draw_guard(g: Guard) -> void:
+	var a: Dictionary = _anim.guards[g.id]
+	var pos: Vector2 = a["pos"]
+	if a["lunge_t"] > 0.0:
+		pos += a["lunge"] * sin(a["lunge_t"] / 0.25 * PI)
 	if g.state != Guard.State.PATROL and g.state != Guard.State.INCAPACITATED:
-		_feet_ring(g.pos, state_color(g.state), 2.0)
-	if g.state == Guard.State.INCAPACITATED:
-		_draw_actor(Atlas.GUARD, 4, g.pos, Color(0.6, 0.6, 0.65))
-	else:
-		_draw_actor(Atlas.GUARD, Atlas.facing_cell(g.facing), g.pos)
+		_feet_ring(pos, state_color(g.state), 2.0)
+	var down: float = a["down"]
+	var tint := Color.WHITE
+	if a["flicker"] > 0.0 and int(_anim.time * 30.0) % 2 == 0:
+		tint = Color(0.6, 1.0, 1.0) # stun flicker
+	if down < 1.0:
+		var standing := Color(tint, 1.0 - down)
+		_draw_actor(Atlas.GUARD, Atlas.facing_cell(a["facing"]), _anim.frame(a) if down == 0.0 else 0, pos, standing, 1.0 - 0.15 * down)
+	if down > 0.0:
+		_draw_actor(Atlas.GUARD, 4, 0, pos, Color(0.6, 0.6, 0.65, down))
 
 
 ## Contextual icon above a guard: "?" investigating or searching, "!" pursuing, "Z" down.
@@ -568,37 +633,124 @@ func _draw_state_icon(g: Guard, font: Font) -> void:
 			glyph = "Z"
 	if glyph.is_empty():
 		return
-	var rect := _tile_rect(g.pos)
-	var above := Vector2(rect.get_center().x, rect.end.y - (4.0 + 50.0) * PX)
+	var pos: Vector2 = _anim.guards[g.id]["pos"]
+	var above := Vector2(pos.x * TILE_SIZE, (pos.y + 0.5) * TILE_SIZE - (4.0 + 50.0) * PX)
 	if g.state == Guard.State.INCAPACITATED:
-		above.y = rect.position.y + 6.0
+		above.y = (pos.y - 0.5) * TILE_SIZE + 6.0
 	_draw_icon(font, above, glyph, state_color(g.state))
 
 
-## Diamond badge with a glyph, centred on `at` (design units).
-func _draw_icon(font: Font, at: Vector2, glyph: String, color: Color) -> void:
-	var r := 9.0
+## Diamond badge with a glyph, centred on `at` (design units); `size` scales it (pop effects).
+func _draw_icon(font: Font, at: Vector2, glyph: String, color: Color, size: float = 1.0) -> void:
+	var r := 9.0 * size
 	var pts := PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0)])
 	draw_colored_polygon(pts, Color(Palette.BACKGROUND, 0.92))
 	pts.append(pts[0])
 	draw_polyline(pts, color, 2.0)
-	_draw_label(font, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), glyph, color, 12)
+	_draw_label(font, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), glyph, color, roundi(12 * size))
 
 
-func _update_player_facing() -> void:
-	var pos := mission.state.player_pos
-	if _last_player_pos != NO_TILE and pos != _last_player_pos:
-		var d := pos - _last_player_pos
-		_player_facing = Vector2i(signi(d.x), 0) if absi(d.x) >= absi(d.y) else Vector2i(0, signi(d.y))
-	_last_player_pos = pos
-
-
-## Player: hooded operative (cyan visor and scarf) facing the last move, on a thin cyan ring
-## (red after capture). Facing is presentation only.
+## Player: hooded operative walking, creeping (crouched, quiet mode) or sprinting (afterimages);
+## a thin cyan ring (red after capture); rises away in the extraction beam. Presentation only.
 func _draw_player() -> void:
+	var a: Dictionary = _anim.player
 	var failed := mission.state.mission_failed
-	_feet_ring(mission.state.player_pos, Palette.DANGER if failed else Palette.PLAYER, 1.5)
-	_draw_actor(Atlas.PLAYER, Atlas.facing_cell(_player_facing), mission.state.player_pos, Color(1.0, 0.6, 0.6) if failed else Color.WHITE)
+	var pos: Vector2 = a["pos"]
+	if a["lunge_t"] > 0.0:
+		pos += a["lunge"] * sin(a["lunge_t"] / 0.2 * PI)
+	var alpha: float = a["alpha"]
+	if mission.state.mission_complete:
+		pos.y -= (1.0 - alpha) * 0.6
+	var crouch := 0.9 if player_move_mode == 1 and not failed else 1.0
+	var cell := Atlas.facing_cell(a["facing"])
+	var row := _anim.frame(a)
+	if a["moving"] and a["mode"] == 2:
+		var back := -Vector2(a["facing"])
+		for k in [2, 1]:
+			_draw_actor(Atlas.PLAYER, cell, row, pos + back * 0.22 * k, Color(0.5, 1.0, 1.0, 0.18 * (3 - k) * alpha))
+	_feet_ring(pos, Color(Palette.DANGER if failed else Palette.PLAYER, alpha), 1.5)
+	_draw_actor(Atlas.PLAYER, cell, row, pos, Color(1.0, 0.6, 0.6, alpha) if failed else Color(1, 1, 1, alpha), crouch)
+
+
+## Progress 0..1 of an effect (negative while delayed).
+func _effect_progress(e: Dictionary) -> float:
+	var t: float = e["t"] - e.get("delay", 0.0)
+	return t / e["dur"] if t >= 0.0 else -1.0
+
+
+## Short visual effects (M5B): detection pops and rings, decoy throw and noise, stun bolt,
+## takedown impact, dust, collection feedback, extraction beam.
+func _draw_effects(font: Font) -> void:
+	for e in _anim.effects:
+		var k := _effect_progress(e)
+		if k < 0.0:
+			continue
+		var at: Vector2 = e["at"] * TILE_SIZE
+		match e["kind"]:
+			"pop":
+				var bounce := 1.0 + 0.5 * sin(minf(k * 2.0, 1.0) * PI)
+				_draw_icon(font, at - Vector2(0, (0.5 + 0.2 * k) * TILE_SIZE + 26.0), e["glyph"], Palette.DANGER, bounce)
+			"ring":
+				var color := Palette.DANGER if e["color"] == "danger" else Palette.SUSPICION
+				draw_arc(at, (0.2 + 0.8 * k) * TILE_SIZE, 0.0, TAU, 32, Color(color, 1.0 - k), 3.0)
+			"throw":
+				var from: Vector2 = e["from"] * TILE_SIZE
+				var p := from.lerp(at, k) - Vector2(0, sin(k * PI) * 0.6 * TILE_SIZE)
+				draw_circle(p, 5.0, Palette.BACKGROUND)
+				draw_circle(p, 2.5, Atlas.CYAN if int(k * 10.0) % 2 == 0 else Atlas.AMBER)
+			"noise":
+				for i in 3:
+					var kk := k - i * 0.2
+					if kk > 0.0 and kk < 1.0:
+						draw_arc(at, (0.3 + 2.2 * kk) * TILE_SIZE, 0.0, TAU, 40, Color(Palette.SUSPICION, 0.7 * (1.0 - kk)), 2.0)
+			"bolt":
+				var from: Vector2 = e["from"] * TILE_SIZE - Vector2(0, 0.4 * TILE_SIZE)
+				var to := at - Vector2(0, 0.4 * TILE_SIZE)
+				var pts := PackedVector2Array([from])
+				var n := 7
+				for i in range(1, n):
+					var base := from.lerp(to, float(i) / n)
+					var side := (to - from).orthogonal().normalized() * (8.0 if (i + int(_anim.time * 40.0)) % 2 == 0 else -8.0)
+					pts.append(base + side)
+				pts.append(to)
+				draw_polyline(pts, Color(Atlas.CYAN, 1.0 - k), 3.0)
+				draw_polyline(pts, Color(1, 1, 1, 0.8 * (1.0 - k)), 1.0)
+			"impact":
+				for i in 8:
+					var d := Vector2.from_angle(TAU * i / 8.0)
+					draw_line(at - Vector2(0, 0.4 * TILE_SIZE) + d * (6.0 + 18.0 * k), at - Vector2(0, 0.4 * TILE_SIZE) + d * (12.0 + 26.0 * k), Color(1, 1, 1, 1.0 - k), 2.0)
+			"dust":
+				for i in 5:
+					var d := Vector2(cos(TAU * i / 5.0) * 1.6, -absf(sin(TAU * i / 5.0)) * 0.5)
+					draw_circle(at + Vector2(0, 0.35 * TILE_SIZE) + d * 14.0 * k, 4.0 * (1.0 - k) + 1.0, Color(0.55, 0.6, 0.68, 0.5 * (1.0 - k)))
+			"collect":
+				for i in 10:
+					var x := (i - 4.5) * 4.0
+					var y := -k * (30.0 + (i % 3) * 14.0)
+					draw_rect(Rect2(at + Vector2(x, y - 0.3 * TILE_SIZE), Vector2(3, 3)), Color(Atlas.GREEN, 1.0 - k))
+				_draw_label(font, Rect2(at - Vector2(TILE_SIZE, (0.9 + 0.6 * k) * TILE_SIZE), Vector2(TILE_SIZE * 2.0, 16)), e["text"], Color(Atlas.GREEN, 1.0 - k * k), 14)
+			"beam":
+				var w := TILE_SIZE * 0.5 * sin(k * PI)
+				draw_rect(Rect2(at.x - w / 2.0, at.y - 4.0 * TILE_SIZE, w, 4.0 * TILE_SIZE + 0.4 * TILE_SIZE), Color(Atlas.CYAN, 0.35 * sin(k * PI)))
+				draw_rect(Rect2(at.x - w / 6.0, at.y - 4.0 * TILE_SIZE, w / 3.0, 4.0 * TILE_SIZE + 0.4 * TILE_SIZE), Color(1, 1, 1, 0.5 * sin(k * PI)))
+
+
+## Screen-edge pulse for alert escalation and capture (screen space).
+func _draw_vignette() -> void:
+	var v := _anim.vignette
+	if v.is_empty():
+		return
+	var k: float = v["t"] / v["dur"]
+	var color := Palette.DANGER if v["color"] == "danger" else Palette.SUSPICION
+	var strength := sin(minf(k * 3.0, 1.0) * PI * 0.5) * (1.0 - k)
+	var band := 10.0
+	for i in 6:
+		var c := Color(color, 0.28 * strength * (1.0 - i / 6.0))
+		var inset := i * band
+		draw_rect(Rect2(inset, inset, size.x - inset * 2.0, band), c)
+		draw_rect(Rect2(inset, size.y - inset - band, size.x - inset * 2.0, band), c)
+		draw_rect(Rect2(inset, inset + band, band, size.y - (inset + band) * 2.0), c)
+		draw_rect(Rect2(size.x - inset - band, inset + band, band, size.y - (inset + band) * 2.0), c)
 
 
 ## Objective reach hints on the art: a green frame when the player can use the terminal or the
@@ -726,10 +878,10 @@ func _draw_label(font: Font, rect: Rect2, text: String, color: Color, font_size:
 	if font_size < 0:
 		font_size = 12 if text.length() > 2 else 18
 	var k := _scale()
-	var screen := Rect2(grid_origin + rect.position * k, rect.size * k)
+	var screen := Rect2(_view_origin() + rect.position * k, rect.size * k)
 	var px := maxi(roundi(font_size * k), MIN_FONT_PX)
 	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
 	var baseline := screen.get_center() + Vector2(-text_size.x / 2.0, font.get_ascent(px) / 2.0 - 1.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	draw_string(font, baseline.round(), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
-	draw_set_transform(grid_origin, 0.0, Vector2(k, k))
+	draw_set_transform(_view_origin(), 0.0, Vector2(k, k))
