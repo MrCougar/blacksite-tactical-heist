@@ -452,6 +452,21 @@ Animation is presentation only: the rules resolve instantly and deterministicall
 - **Feedback:** "+ FILES" / "+ INTEL" with a burst at the terminal or locker; a "!" pop and red ring on detection (guard or camera); a screen-edge pulse when the alert rises (amber Suspicious, red Confirmed) and a flash of the alert indicator; capture shake and red pulse; an extraction beam lifting the operative out.
 - Effects last 0.2 – 1.2 s. Restart snaps everything to the new state.
 
+### 10.8 Sound and atmosphere (M5C)
+
+Audio is presentation only: it follows the mission state and event log and never changes either.
+
+- **Music:** an atmospheric synth score in two synchronised layers (24 s loop, A minor). The calm layer plays throughout; a tension layer (pulsing bass, muted hats) fades in at Suspicious and rises at Confirmed Intrusion while the calm layer recedes. Music falls silent on capture and settles back to the calm layer after extraction.
+- **Ambience:** a looping facility hum (mains hum, air handling, distant relay ticks).
+- **Movement:** one footstep per tile, timed with the animation: soft for walking, very soft for quiet movement, quick and sharp for sprinting.
+- **Interaction:** door open and close (servo and hiss), terminal download (data chirps and a confirmation), intelligence collection (drawer and chime).
+- **Equipment:** decoy throw and electronic lure where it lands, stun zap, takedown impact, a body fall after both.
+- **Security:** a sting on detection (guard sighting, camera, discovered takedown; once per update), warning beeps when the alert rises to Suspicious, a siren whoop at Confirmed Intrusion, a soft all-clear when it returns to Normal, a heavy capture hit, a rising extraction chime.
+- **Guard sounds** (guards opening doors, getting up) fade with distance from the player and are silent beyond 18 tiles.
+- **Interface:** clicks for mode changes, panels and target cycling; target on / cancel sweeps; a low buzz for every refused action; end-turn and new-turn cues; an undo cue (undo makes no footsteps); a confirmation on restart.
+- **Volume:** three buses, **Music**, **Ambience** and **SFX** (interface sounds included), each with a linear 0-100 % control (`scenes/audio/audio_settings.gd`); 0 mutes the bus. The mix balance is built in, so 100 % is the intended level. The settings menu and saving the levels are part of M5D.
+- **Assets:** original, synthesised by `tools/audio/generate_audio.gd` (deterministic; no samples or third-party material); see `assets/audio/LICENSE.md`.
+
 ### 10.6 Patrol and camera preview (M3C.2, D-29, D-36)
 
 - **Patrol preview** (key **Q** or the *Patrols* button; on demand, available in every phase and while targeting; presentation only): for each **patrolling** guard, a dashed path through its next 6 scheduled activations, with activation numbers on the tiles (several numbers on one tile = a stop), look facings as short ticks, and a diamond on its next waypoint tagged `W<id>` and, if it has a stop, `WAIT n` or `LOOK n`.

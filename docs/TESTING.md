@@ -161,6 +161,7 @@ Fixtures: `tests/test_case.gd` provides `ROOM`, `room_mission()`, `guard_spec()`
 | Solvability | Automated search proves the mission is winnable with no stun/takedown; also used by DirectiveValidator | M3 |
 | Config injection | Changing a balance value changes behavior without code changes | M1+ |
 | Commander | Complementary roles, no hidden information, validator rejection cases, broadcast fallback, determinism, rollback boundary | M4 |
+| Presentation | Animation and audio never change state; events map to effects and sounds; volume buses; restart resynchronises | M5B |
 
 ### 2.3 Conventions
 
@@ -260,6 +261,15 @@ Checklists are kept per milestone and recorded in [PROGRESS.md](PROGRESS.md) wit
   5. Reach the Security Office through Storage (door (2,6)), stand orthogonally next to the INTEL cabinet and press I: 2 AP, `[INTEL]`, HUD `COLLECTED`, cabinet `OK`. Diagonal or repeated attempts are refused for free; earlier moves can no longer be undone.
   6. Win with and without the intel: the banner and the `[RESULT]` line state the intel status. Restart clears it.
   7. The HUD fits at 1280 × 720; text and buttons are readable; turns stay instant.
+- **M5C:** launch the main scene with speakers or headphones, then check:
+  1. Music and facility hum start at once and loop without clicks or gaps; nothing is harsh or tiring after a few minutes.
+  2. Walk, quiet move and sprint have distinct footsteps that match the animation.
+  3. Doors, terminal and intel collection each have their sound; decoy (throw, then lure), stun, takedown and the body fall are clear.
+  4. Get seen: detection sting; Suspicious beeps and the tension layer fading in; Confirmed siren; when the alert decays, the all-clear and calmer music.
+  5. Capture: heavy hit and the music stops; extraction: rising chime.
+  6. Mode changes, panels, targeting, refused actions, end turn, new turn, undo and restart give short, quiet feedback.
+  7. Guard door openings far away are quiet or silent; nearby ones are audible.
+  8. Balance: effects sit above the music without startling; the volume API (Music / Ambience / SFX) is covered by tests, the menu comes in M5D.
 - **Interaction and movement revision (after the M5B playtest):**
   1. Next to a door, the terminal or the intel locker, the action bar shows the action and AP cost; E performs it; facing an object picks it first; a locked door explains why it cannot be opened.
   2. Q toggles the patrol preview; Space ends the turn; Enter only confirms targets.

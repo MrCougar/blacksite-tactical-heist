@@ -5,6 +5,7 @@ extends Control
 
 const ActionResult = preload("res://core/action_result.gd")
 const ActionSystem = preload("res://core/action_system.gd")
+const AudioDirector = preload("res://scenes/audio/audio_director.gd")
 const Guard = preload("res://core/guard.gd")
 const MapView = preload("res://scenes/map_view.gd")
 const Mission = preload("res://core/mission.gd")
@@ -73,6 +74,8 @@ var mission: Mission
 var _mode: Mode = Mode.WALK
 var _sprint_tiles: int = 3
 var _map_view: MapView
+## M5C sound (presentation only).
+var _audio: AudioDirector
 var _objective_label: Label
 var _status_label: Label
 var _turn_label: Label
@@ -124,6 +127,9 @@ func _ready() -> void:
 	_sprint_tiles = mission.rules.sprint_max_tiles
 	mission.changed.connect(_refresh)
 	_build_ui()
+	_audio = AudioDirector.new()
+	_audio.mission = mission
+	add_child(_audio)
 	_push_log("Infiltration started. Retrieve the research files from the terminal.")
 	_refresh()
 
@@ -191,11 +197,13 @@ func _view_key(code: int) -> bool:
 
 
 func _toggle_log() -> void:
+	_audio.ui("ui_click")
 	_comms_panel.visible = not _comms_panel.visible
 	_refresh()
 
 
 func _toggle_help() -> void:
+	_audio.ui("ui_click")
 	_help_open = not _help_open
 	_refresh()
 
@@ -216,6 +224,7 @@ func _select_mode(mode: Mode) -> void:
 	if mode == Mode.SPRINT and _mode == Mode.SPRINT:
 		_sprint_tiles = _sprint_tiles - 1 if _sprint_tiles > 1 else mission.rules.sprint_max_tiles
 	_mode = mode
+	_audio.ui("ui_click")
 	_refresh()
 
 
@@ -272,6 +281,7 @@ func _on_interact_pressed() -> void:
 
 ## Patrol preview (D-29): presentation only, allowed in any phase, also while targeting.
 func _on_patrols_toggled() -> void:
+	_audio.ui("ui_click")
 	_map_view.show_patrols = not _map_view.show_patrols
 	_refresh()
 
@@ -311,8 +321,10 @@ func _begin_targeting(item: int) -> void:
 	if targets.is_empty():
 		_end_targeting()
 		_push_log("[DENIED] %s: no valid target. %s" % [EQUIPMENT_NAMES[item], _restriction(item)])
+		_audio.ui("ui_refuse")
 		_refresh()
 		return
+	_audio.ui("ui_target")
 	_targeting = item
 	_targets = targets
 	_target_index = 0
@@ -321,6 +333,7 @@ func _begin_targeting(item: int) -> void:
 
 func _cycle_target(step: int) -> void:
 	_target_index = posmod(_target_index + step, _targets.size())
+	_audio.ui("ui_click")
 	_refresh()
 
 
@@ -334,6 +347,7 @@ func _confirm_target() -> void:
 func _cancel_targeting() -> void:
 	var item := _targeting
 	_end_targeting()
+	_audio.ui("ui_cancel")
 	_push_log("%s targeting cancelled." % EQUIPMENT_NAMES[item])
 	_refresh()
 
@@ -350,8 +364,10 @@ func _on_map_tile_clicked(tile: Vector2i) -> void:
 	var index := _targets.find(tile)
 	if index < 0:
 		_push_log("[DENIED] Not a valid %s target. %s" % [EQUIPMENT_NAMES[_targeting], _restriction(_targeting)])
+		_audio.ui("ui_refuse")
 	else:
 		_target_index = index
+		_audio.ui("ui_click")
 	_refresh()
 
 
@@ -379,6 +395,7 @@ func _on_end_turn_pressed() -> void:
 	_report(result)
 	if not result.ok:
 		return
+	_audio.ui("turn_end")
 	_transition_id += 1
 	if enemy_phase_delay <= 0.0:
 		_finish_enemy_phase(_transition_id)
@@ -398,7 +415,10 @@ func _finish_enemy_phase(transition_id: int) -> void:
 func _on_undo_pressed() -> void:
 	if _targeting != NOT_TARGETING:
 		return
-	_report(mission.undo_move())
+	var result := mission.undo_move()
+	if result.ok:
+		_audio.player_undo()
+	_report(result)
 
 
 func _undo_status() -> String:
@@ -422,6 +442,8 @@ func _on_restart_pressed() -> void:
 	_end_targeting()
 	mission.restart()
 	_map_view.reset_animation()
+	_audio.reset()
+	_audio.ui("ui_confirm")
 	_mode = Mode.WALK
 	_sprint_tiles = mission.rules.sprint_max_tiles
 	_log.clear()
@@ -433,6 +455,8 @@ func _on_restart_pressed() -> void:
 
 func _report(result: ActionResult) -> void:
 	_flush_events()
+	if not result.ok:
+		_audio.ui("ui_refuse")
 	if result.ok and QUIET_RESULTS.has(result.message):
 		return # Routine moves are reflected by the map and AP display.
 	var prefix := "" if result.ok else "[DENIED] "
@@ -507,6 +531,7 @@ func _refresh() -> void:
 		create_tween().tween_property(_alert_label, "modulate", Color.WHITE, 0.6)
 	_shown_alert = s.alert_level
 	_map_view.player_move_mode = _mode
+	_audio.move_mode = _mode
 	_turn_label.text = "TURN  %d" % s.turn
 	_phase_label.text = "PHASE  " + {
 		MissionState.Phase.PLAYER: "PLAYER",

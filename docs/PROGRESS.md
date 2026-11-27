@@ -4,8 +4,28 @@ Last updated: 2026-11-27
 
 ## Current milestone
 
-**M5B — Animations and visual effects, with the interaction and movement revision: complete.** Manual playtest passed and approved by the project owner (2026-11-27). Committed as `feat: implement M5B animations and interaction refinements`.
-Previous: M5A complete (`03dede7`). **Next: M5C — Sound and atmosphere.**
+**M5C — Sound and atmosphere: complete.** Audio playtest passed and approved by the project owner (2026-11-28). Committed as `feat: implement M5C sound and atmosphere`.
+Previous: M5B complete (`91a38bb`). **Next: M5D — Menus and settings.**
+
+### M5C playtest feedback (project owner, 2026-11-28)
+
+| Observation | Follow-up |
+|---|---|
+| Audio approved after playtesting. | M5C closed |
+| The Vehicle Bay (garage) vehicle artwork should be improved. | Recorded for the final visual polish pass (ROADMAP M5, "Final visual polish") |
+
+### M5C — Sound and atmosphere (2026-11-27, approved)
+
+**Implemented** (GDD §10.8): an observe-only audio director (`scenes/audio/audio_director.gd`) with layered music (calm layer plus a tension layer cross-faded by alert level; silent after capture), a looping facility ambience, per-mode footsteps timed with the animation, door / terminal / intel sounds, decoy (throw and lure) / stun / takedown / body fall, detection sting, Suspicious beeps, Confirmed siren, all-clear, capture and extraction cues, and interface sounds (clicks, targeting sweeps, refusal buzz, end and new turn, undo, restart). Guard-made sounds fade with distance.
+
+**Volume:** three buses (Music, Ambience, SFX; `default_bus_layout.tres`) and a linear volume API (`scenes/audio/audio_settings.gd`) for the M5D settings menu; mix balance is built into the director.
+
+**Assets:** 30 original sounds (3 MB, 16-bit mono 22.05 kHz WAV) synthesised by `tools/audio/generate_audio.gd` (deterministic, about 3 s; no samples, downloads or dependencies). Licence: `assets/audio/LICENSE.md` (original work of the project). Loops measured seamless; no clipping.
+
+**Verification:** 266/266 automated tests (259 + 7 in `test_audio.gd`: assets load and loops loop, three independent volume controls, footsteps per mode, interaction and equipment sounds, objective / capture / detection cues, music follows the alert without changing state, scene interface sounds and restart). A windowed launch with the real audio driver showed no errors. Listening checks are manual (TESTING.md, M5C).
+
+**Limitations:** synthesised sounds are functional placeholders in a consistent style (a sound designer could replace any file by name); playback is not positional (distance only lowers guard sounds); headless runs record sounds without playing them; volume levels are not saved yet (M5D).
+
 
 ### M5B playtest feedback (project owner, 2026-11-27)
 
@@ -554,4 +574,5 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | M3C.3 | Closed without implementation: no confirmed defects or material exploits; balancing moved to M5E | 2026-11-27 |
 | M4 | Complete (deterministic security commander); 244/244 automated tests; manual verification passed; committed `2a7376c` and pushed (`feat: implement deterministic security commander`) | 2026-11-27 |
 | M5A | Complete (layered pixel art for the whole facility, fullscreen layout, zoom/pan, tooltips, Space ends the turn); 246/246 automated tests; manual playtest passed; committed `03dede7` and pushed (`feat: implement M5A visual development and gameplay layout`) | 2026-11-27 |
-| M5B | Complete (animations and effects; contextual E interaction, Q patrol preview, stepping over downed guards); 259/259 automated tests; manual playtest passed; committed and pushed (`feat: implement M5B animations and interaction refinements`) | 2026-11-27 |
+| M5B | Complete (animations and effects; contextual E interaction, Q patrol preview, stepping over downed guards); 259/259 automated tests; manual playtest passed; committed `91a38bb` and pushed (`feat: implement M5B animations and interaction refinements`) | 2026-11-27 |
+| M5C | Complete (layered music, ambience, effects and interface sounds; Music / Ambience / SFX buses); 266/266 automated tests; audio playtest passed; committed and pushed (`feat: implement M5C sound and atmosphere`) | 2026-11-28 |

@@ -1,6 +1,6 @@
 # Blacksite: Tactical Heist — Roadmap
 
-Status: M0, M1, M2, M3A, M3A.1, M3B, M3C.1 and M3C.2 complete (2026-11-27). M3C.3 closed without implementation (no confirmed defects or material exploits); comprehensive balancing moved to M5E. M4 (deterministic security commander), M5A and M5B complete. The local-LLM experiment is closed. Next: M5C — Sound and atmosphere. M3C is split into M3C.1, M3C.2 and M3C.3. M3 is split into M3A, M3A.1, M3B and M3C. No fixed release deadline; priority is a complete, reliable game with steady progress.
+Status: M0, M1, M2, M3A, M3A.1, M3B, M3C.1 and M3C.2 complete (2026-11-27). M3C.3 closed without implementation (no confirmed defects or material exploits); comprehensive balancing moved to M5E. M4 (deterministic security commander), M5A and M5B complete. The local-LLM experiment is closed. M5C complete. Current: M5D — Menus and settings. M3C is split into M3C.1, M3C.2 and M3C.3. M3 is split into M3A, M3A.1, M3B and M3C. No fixed release deadline; priority is a complete, reliable game with steady progress.
 
 Each milestone must be **independently testable**: its acceptance criteria are verified by automated headless tests where possible and by the manual checklists in [TESTING.md](TESTING.md). A milestone is not complete until its criteria pass, [PROGRESS.md](PROGRESS.md) and [CHANGELOG.md](../CHANGELOG.md) are updated, and any rule changes are in [GDD.md](GDD.md).
 
@@ -264,9 +264,10 @@ Acceptance criteria:
 **Sub-stages (revised 2026-11-27):**
 - **M5A — Visual development and core gameplay layout** (complete 2026-11-27): REPLACED-inspired layered pixel art (prototype: Server Room, then the whole facility after approval); fullscreen map with zoom and pan, compact action bar, contextual indicators and tooltips, collapsible comms, on-demand controls. Status: complete (2026-11-27); manual playtest passed.
 - **M5B — Animations and visual effects** (complete 2026-11-27): smooth movement, directional animation, guard turning and takedown, decoy and stun effects, door animation, objective, detection, alert, capture and extraction feedback; plus the playtest interaction and movement revision (contextual E, Q patrol preview, stepping over downed guards). Status: complete (2026-11-27); manual playtest passed.
-- **M5C — Sound and atmosphere:** music, ambience, movement, interaction, equipment, alert and UI sounds from original or freely licensed local assets; separate music, ambience and effects volume buses ready for the M5D settings menu.
+- **M5C — Sound and atmosphere** (complete 2026-11-28; audio playtest passed): music, ambience, movement, interaction, equipment, alert and UI sounds from original or freely licensed local assets; separate music, ambience and effects volume buses ready for the M5D settings menu.
 - **M5D — Menus and settings:** complete menus and settings, including restart confirmation (D-46).
 - **M5E — Comprehensive gameplay balancing** (below).
+- **Final visual polish** (after M5E, before M6): improved Vehicle Bay (garage) vehicle artwork (M5C playtest feedback), plus any remaining art feedback.
 
 **M5E — Comprehensive gameplay balancing (moved from M3C.3, 2026-11-27):** the approved front-tile capture revision (D-45), difficulty targets (D-30), quiet movement cost (D-27), the line-of-sight capture delay (D-25), patrol-preview difficulty, and tuning of all mission content. Balance changes only through configuration resources. Criteria: measured targets met and recorded; every change justified in the CHANGELOG; all tests pass; playtest feedback recorded.
 

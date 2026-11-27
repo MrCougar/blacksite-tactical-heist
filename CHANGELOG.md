@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added — M5C sound and atmosphere
+- Observe-only audio director: layered music that follows the facility alert, facility ambience, per-mode footsteps, door / terminal / intel, decoy / stun / takedown, detection, alert, capture and extraction cues, interface sounds; guard sounds fade with distance.
+- Music, Ambience and SFX buses with a volume API for the M5D settings menu.
+- 30 original synthesised sounds and their generator (`tools/audio/generate_audio.gd`); licence in `assets/audio/LICENSE.md`.
+
 ### Changed — Interaction and movement (M5B playtest)
 - E is the contextual interaction for doors, the terminal and the intelligence locker (prefers the faced object; fixed fallback order); one Interact button with action and AP cost; Terminal / Intel / Door buttons, the I key and door targeting removed.
 - Patrol preview moved from P to Q.
