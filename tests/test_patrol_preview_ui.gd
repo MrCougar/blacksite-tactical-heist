@@ -44,7 +44,7 @@ func test_preview_survives_enemy_phase_and_restart() -> void:
 	main._on_end_turn_pressed()
 	await tree.process_frame
 	assert_true(main._map_view.show_patrols, "stays on through the enemy phase")
-	main._on_restart_pressed()
+	main.restart_mission()
 	await tree.process_frame
 	assert_eq(main.mission.state.turn, 1, "restarted")
 	main.queue_free()

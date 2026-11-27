@@ -183,7 +183,7 @@ func test_scene_ui_sounds_and_restart() -> void:
 	d.advance(0.05)
 	assert_true(d.played.has("turn_end") and d.played.has("turn_start"), "turn sounds")
 	var count := d.played.size()
-	main._on_restart_pressed()
+	main.restart_mission()
 	d.advance(0.5)
 	assert_eq(d.played.slice(count), ["ui_confirm"], "restart: one confirmation, no replayed events")
 	main.queue_free()

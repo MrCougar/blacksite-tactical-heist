@@ -223,6 +223,12 @@ func can_reach_terminal() -> bool:
 	return _mission_rules.can_reach_terminal()
 
 
+## Read-only query for presentation (M5D mouse-movement paths): the player could step onto
+## `pos` (walkable, no active guard). Commands still validate every step themselves.
+func player_can_enter(pos: Vector2i) -> bool:
+	return map.is_walkable(pos) and _guards.active_guard_at(pos) == null
+
+
 ## Tiles a guard currently sees, computed by the same rule as detection.
 func visible_tiles(g: Guard) -> Array[Vector2i]:
 	return _guards.visible_tiles(g)

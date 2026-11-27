@@ -7,7 +7,7 @@ const MAIN_SCENE := "res://scenes/main.tscn"
 
 func _launch() -> Control:
 	var main_path: String = ProjectSettings.get_setting("application/run/main_scene")
-	assert_eq(main_path, MAIN_SCENE, "project main scene")
+	assert_eq(main_path, "res://scenes/app.tscn", "project main scene: the menu shell (M5D), which hosts this gameplay screen")
 	var packed: PackedScene = load(MAIN_SCENE)
 	assert_true(packed != null, "main scene loads")
 	var main: Control = packed.instantiate()
@@ -56,7 +56,12 @@ func test_main_scene_launches_and_hud_tracks_state() -> void:
 	assert_eq(main.mission.state.turn, 2, "Space ends the turn")
 
 	_key(main, KEY_R)
-	assert_eq(main.mission.state.player_pos, Vector2i(1, 1), "R restarts")
+	assert_true(main.confirm_open() and main.mission.state.turn == 2, "R asks for confirmation mid-mission (D-46)")
+	_key(main, KEY_ESCAPE)
+	assert_true(not main.confirm_open() and main.mission.state.turn == 2, "Esc cancels: nothing restarted")
+	_key(main, KEY_R)
+	_key(main, KEY_ENTER)
+	assert_eq(main.mission.state.player_pos, Vector2i(1, 1), "R + Enter restarts")
 	_hud_matches_state(main, "after restart")
 	main.queue_free()
 	await tree.process_frame
@@ -81,7 +86,7 @@ func test_end_turn_button_disabled_outside_player_phase() -> void:
 	assert_true(main._status_label.text.contains("ENEMY"), "enemy phase shown")
 	_key(main, KEY_RIGHT)
 	assert_eq(main.mission.state.player_pos, Vector2i(1, 1), "no movement during enemy phase")
-	main._on_restart_pressed()
+	main.restart_mission()
 	assert_true(not main._end_turn_button.disabled, "restart returns control to the player")
 	main.queue_free()
 	await tree.process_frame
@@ -128,7 +133,7 @@ func test_movement_mode_controls() -> void:
 	assert_eq(m.state.ap, m.rules.ap_per_turn - 2, "sprint costs 2 AP")
 	_key(main, KEY_1)
 	assert_true(main._mode_label.text.contains("WALK"), "1 returns to walk")
-	main._on_restart_pressed()
+	main.restart_mission()
 	_key(main, KEY_3)
 	assert_true(main._mode_label.text.contains("SPRINT 3 tiles"), "restart resets sprint length")
 	main.queue_free()

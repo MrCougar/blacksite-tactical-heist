@@ -10,7 +10,7 @@ A single-player, turn-based tactical stealth game in 2D top-down view. Infiltrat
 
 ## Status
 
-**Milestone M3C.2 (gameplay depth): complete.** M3C.3 closed without implementation. M4 (deterministic security commander) complete. **M5A (visual development and gameplay layout) and M5B (animations, contextual interaction) complete.** Current: M5C — sound and atmosphere. Comprehensive balancing moved to M5E. M3C.2 added rotating cameras, patrol stops and back-and-forth routes, a patrol preview (Q), and an optional security-intelligence objective. M3C.1 (facility expansion) is complete. The playable mission is now a 24 × 18 research facility with nine areas, six guards, five cameras and eight doors. The map scales to fit the window. The earlier 12 × 10 levels remain as test fixtures. M3B (facility security) is complete. The playable mission now has interactive doors, security cameras, a three-level facility alert, and discovery of incapacitated guards. The original greybox remains as a test fixture. The greybox prototype has grid movement with walk/quiet/sprint modes, action points and turns, two patrolling guards with vision cones, hearing, pursuit, search, sighting reports and capture, plus the terminal objective, extraction and restart. See [docs/PROGRESS.md](docs/PROGRESS.md) for verification details and open decisions.
+**Milestone M3C.2 (gameplay depth): complete.** M3C.3 closed without implementation. M4 (deterministic security commander) complete. **M5A (visual development and gameplay layout) and M5B (animations, contextual interaction) complete.** M5C (sound) complete. Current: M5D — menus, settings and mouse movement. Comprehensive balancing moved to M5E. M3C.2 added rotating cameras, patrol stops and back-and-forth routes, a patrol preview (Q), and an optional security-intelligence objective. M3C.1 (facility expansion) is complete. The playable mission is now a 24 × 18 research facility with nine areas, six guards, five cameras and eight doors. The map scales to fit the window. The earlier 12 × 10 levels remain as test fixtures. M3B (facility security) is complete. The playable mission now has interactive doors, security cameras, a three-level facility alert, and discovery of incapacitated guards. The original greybox remains as a test fixture. The greybox prototype has grid movement with walk/quiet/sprint modes, action points and turns, two patrolling guards with vision cones, hearing, pursuit, search, sighting reports and capture, plus the terminal objective, extraction and restart. See [docs/PROGRESS.md](docs/PROGRESS.md) for verification details and open decisions.
 
 | Milestone | Scope |
 |---|---|
@@ -61,7 +61,11 @@ $env:GODOT_BIN = "C:\path\to\Godot_v4.7.2-stable_win64_console.exe"
 - **Editor:** open `project.godot` in Godot 4.7 and press **F5**.
 - **Command line** (from this folder): `& $env:GODOT_BIN --path .`
 
+The game opens fullscreen at the main menu (Start Mission, Settings, How to Play, Credits, Exit). Settings (display mode, window size, VSync, interface scale, volumes, key bindings) are saved as `user://settings.cfg` (on Windows in the game's folder under `%APPDATA%\Godot\app_userdata\`); delete the file or use Restore Defaults to reset them. Display modes only take effect in the game's own window: the editor's embedded Game view keeps its own window, so turn off Embed Game on Next Play in the Game tab to test them from the editor.
+
 ### Controls
+
+Default keys below. Every keyboard action except Esc, Enter, Tab and Y / N can be remapped in **Settings > Controls**; the HUD, Help panel and How to Play show the active keys.
 
 | Input | Action |
 |---|---|
@@ -72,12 +76,14 @@ $env:GODOT_BIN = "C:\path\to\Godot_v4.7.2-stable_win64_console.exe"
 | F / G / T or equipment buttons | Decoy (1 AP, 2 charges, range 4, noise 5 at the target) / Stun (2 AP, 1 charge, range 2, guard out 2 enemy phases) / Takedown (2 AP, from directly behind a guard that is not pursuing you and cannot see you, out 3 phases, silent) |
 | While targeting | Tab / Shift+Tab, arrows or WASD cycle targets; click a highlighted tile to select; Enter confirms; Esc cancels (nothing spent) |
 | Space or *End Turn* | End the turn; unused AP is lost |
+| Left click | Move to the tile in the current mode (path and reach shown on hover; stops when AP runs out or anything reacts); click an adjacent closed door, the terminal or the intel to use it |
 | Mouse wheel, + / - , 0 | Zoom in or out around the cursor; 0 fits the whole map |
 | Right or middle drag | Pan the map while zoomed |
 | Hover the map | Tooltip: area, guards, cameras, doors, objectives, who watches the tile |
 | L / H or F1 | Security comms panel / controls panel |
-| Ctrl+Z or *Undo Move* | Undo the last safe movement this turn (walk, quiet move or whole sprint). Movement that alerted a guard, or anything before using equipment, the terminal or ending the turn, is locked in |
-| R or *Restart* | Restart the mission |
+| Z or *Undo Move* | Undo the last safe movement this turn (walk, quiet move or whole sprint). Movement that alerted a guard, or anything before using equipment, the terminal or ending the turn, is locked in |
+| R or *Restart* | Restart the mission (asks first while a mission is in progress) |
+| Esc or *Menu* | Pause menu: resume, restart, settings, return to the main menu |
 
 Goal: reach the terminal (**TERM**), take the files, then reach extraction (**LOCK** changes to **EXIT**) without being captured. Guards (numbered squares, wedge = facing) see 5 tiles in a 90° cone. Their state shows as PAT / INV / PUR / SRCH, and their cones are plain, dotted or hatched. A guard that has spotted you can capture you if it starts its move next to you after you've had a turn to react. Wall cameras (C1, C2) watch the scan-lined tiles: they can't catch you, but they raise the facility alert (top bar: NORMAL / SUSPICIOUS / CONFIRMED INTRUSION) and send guards to where they saw you. Doors show OPEN, SHUT or LOCKED.
 

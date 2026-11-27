@@ -1,11 +1,81 @@
 # Blacksite: Tactical Heist — Progress
 
-Last updated: 2026-11-27
+Last updated: 2026-11-28
 
 ## Current milestone
 
-**M5C — Sound and atmosphere: complete.** Audio playtest passed and approved by the project owner (2026-11-28). Committed as `feat: implement M5C sound and atmosphere`.
-Previous: M5B complete (`91a38bb`). **Next: M5D — Menus and settings.**
+**M5E — Comprehensive gameplay balancing: next, not started** (handoff below).
+Previous: M5D complete; manual playtest approved (2026-11-28); committed and pushed (`feat: implement M5D menus, settings and controls`).
+
+### M5E handoff (2026-11-28)
+
+**Scope (ROADMAP M5E):** balance changes only through configuration resources, each justified in the CHANGELOG, with measured targets recorded.
+1. **D-45: front-tile capture (approved and revised 2026-11-28).** Immediate capture on the front tile, checked after every movement step and every guard move or facing change, with no grace period. Side and rear approaches stay safe. Afterwards, regenerate the stealth routes (`tools/find_stealth_route.gd`) and re-check takedowns and the commander evaluation.
+2. **D-25: line-of-sight capture delay.** Under D-05, breaking line of sight grants a fresh reaction turn. Decide first whether "no grace period" applies only to the D-45 front tile or also to pursuit captures; the second option would also settle D-25.
+3. **D-30: difficulty targets.** Agree on numbers before tuning: minimum undetected-route length in turns, number of distinct undetected routes, and capture rate in scripted playtests.
+4. **D-27: quiet movement cost.** Currently 2 AP per tile; the alternative is 1 AP with a reduced noise radius.
+5. **Patrol preview difficulty.** Q reveals full patrol schedules; decide whether to keep, limit or tie it to the intel.
+6. **Content tuning:** guard and camera placement, the intel route and gear charges, measured against D-30.
+
+**Also open:** D-12 (scoring; the results screen shows a debrief only) and D-13 (replayability).
+
+**Polish after M5E, before M6:**
+- Vehicle Bay (garage) vehicle artwork (M5C feedback).
+- Any remaining art feedback.
+- Optional: a bundled title font (system Consolas now) and controller support (not planned).
+
+**Known limitations carried over:** display modes cannot be changed in the editor's embedded Game view; display modes were verified on one 2560 x 1440 monitor; art pixels are uneven at non-integer scales such as 1.5x; mouse paths never span turns; fixed alternate keys cannot be remapped.
+
+### M5D — Menus, settings and mouse movement (2026-11-28, complete)
+
+**Approved** after manual playtesting (2026-11-28): menus, settings, display corrections, How to Play, mouse movement, restart confirmation and key remapping. Final suite: 286/286. Committed and pushed.
+
+**Implemented** (GDD §10.9):
+- **Menu shell** `scenes/app.tscn` (new project main scene) around the unchanged-in-role gameplay screen: main menu over a dimmed live facility view; mission briefing (story, objectives, intel and loadout from level and rules); How to Play (rules plus the in-game controls reference from one source); Credits (original work, Godot licence and components); pause menu (Esc / Menu button; scene tree paused, music continues); results screens for extraction and capture with a debrief from the final state and event log (no score, D-12); fade transitions.
+- **Restart confirmation (D-46)** for R, the Restart button and the pause menu while a mission is in progress; abandoning a mission from the pause menu also asks.
+- **Settings** saved to `user://settings.cfg`: Fullscreen (default) / Borderless / Windowed, window size, VSync, interface scale 80-130 %, Music / Ambience / Effects volume; invalid values fall back to defaults.
+- **Mouse movement (D-24)**: click to move in the current mode through ordinary step commands (shortest path for walk and quiet, straight line for sprint), stopping on AP, refusals or any new event; adjacent door / terminal / intel clicks interact; hover path preview with this turn's reach. Core change: one read-only query, `Mission.player_can_enter()`.
+- One shared UI style (`scenes/ui/ui_style.gd`) for HUD and menus; the HUD look is unchanged.
+
+**Verification:** 280/280 automated tests (266 + 7 in `test_app.gd` + 7 in `test_mouse_movement.gd`, including click-versus-keys state equivalence, ROADMAP M5 criterion 6). Changed tests: restart calls in UI tests use the confirmed `restart_mission()`; key-driven restarts mid-mission confirm with Enter (`test_main_scene` also checks Esc cancels); the project main scene is now `app.tscn`; one targeting test asserted that clicks outside targeting never move the player, now that they move (D-24). Windowed screenshots of every menu, the briefing, settings, pause, restart confirmation, results and the move preview; no runtime errors.
+
+**Playtest corrections (2026-11-28):**
+- *Display modes had no effect, game stuck at 1280 x 720.* Root cause: the playtest ran inside the editor's embedded Game view, which owns its window. Godot ignores window mode and size requests there, and the view showed the project's 1280 x 720 base size. Measured in a standalone window on a 2560 x 1440 monitor, all three modes work: Fullscreen and Borderless at 2560 x 1440, Windowed at the chosen size. Corrections:
+  - Settings detects the embedded view (`Engine.is_embedded_in_editor()`), disables the display controls there and says why.
+  - Settings shows the window's actual pixel size next to the mode.
+  - The project now starts in fullscreen (`display/window/size/mode`), so there is no 1280 x 720 window before the settings apply.
+  - The map snaps its tile size (multiples of 8 screen pixels) and grid origin to the physical pixels of the current resolution, not to the 1280 x 720 layout units. Pixel art stays even at non-integer scales such as 1.5x (1920 x 1080) and 1.07x (1366 x 768), and redraws when only the window's pixel scale changes.
+  - Integer stretch was tried and rejected: it letterboxes 1920 x 1080 to 1280 x 720 and ignores the interface scale.
+  - The interface keeps its 1280 x 720 layout scaled to the screen (`canvas_items`, `expand`). Text and panels render at native resolution.
+- *How to Play hard to read.*
+  - The controls reference is now structured data (`Controls.GROUPS`, `Controls.RULES`).
+  - How to Play shows headed rule sections, then the controls in groups (Movement, Actions and gear, View and information, Map symbols) with key caps.
+  - It scrolls with the wheel, Up / Down and Page Up / Page Down, and its height follows the window and interface scale.
+  - The in-game Help panel is generated from the same data, grouped, with bracketed keys.
+- Tests (281/281):
+  - added `test_app.gd::test_map_snaps_to_physical_pixels_at_any_scale`, which checks tile size, origin, zoom steps and picking at a 1.15 pixel scale;
+  - extended the reference-screen test, which now checks every group, entry, key and rule section, the Help panel text, the frame fit and Page Down scrolling;
+  - changed `test_map_scaling` to treat the tile size as a float. Screenshots were taken in a standalone window at 2560 x 1440 fullscreen and borderless, 1920 x 1080 and 1366 x 768 windowed, and 1280 x 720 at a 130 % interface scale.
+- The display corrections and the revised How to Play were approved after a manual playtest (2026-11-28).
+
+**Control customization (2026-11-28, final M5D addition):**
+- Undo now defaults to **Z** instead of Ctrl+Z. Z was not used by anything else, and Ctrl+Z still reaches undo because modifiers are ignored.
+- `scenes/ui/key_bindings.gd` registers 20 keyboard actions in Godot's InputMap. Each action has one remappable primary key and fixed alternates (arrow keys, F1, keypad zoom keys, Home). Esc, Enter, Tab and Y / N are reserved.
+- `main.gd` maps key events to actions instead of hard-coded keycodes; behaviour with the default keys is unchanged.
+- Settings > Controls lists every action:
+  - select an action, then press a key; Esc cancels, and modifier keys alone are ignored while it waits;
+  - a key already used (including fixed alternates), a reserved key, a modifier combination or an unknown key is refused, and the message names the action that has it;
+  - Reset to Defaults restores every key.
+- Custom keys are saved under `[controls]` in `user://settings.cfg`, and only keys that differ from the defaults are stored. At launch they are applied in two passes, so saved swaps such as W and S work. Unknown actions, wrong types, reserved, non-key or conflicting entries fall back to the default; if a default is no longer free, all keys reset.
+- The HUD buttons, the targeting help, the Help panel and How to Play (including the rules text) all read the active keys. A rebind refreshes them immediately.
+- Tests (286/286):
+  - new `test_key_bindings.gd` (5 tests): unique defaults with Z for undo; conflict, reserved and modifier refusals; the game responding to new keys and alternates; every key reference updating; capture, cancel, persistence, a saved swap and reset; invalid saved entries;
+  - `test_undo_ui` changed from "plain Z does nothing" to "Z undoes; Ctrl+Z still works";
+  - `test_app` resolves keys through the bindings.
+- Screenshots: Settings > Controls with a refused key, and the HUD after a rebind, at 1920 x 1080 in a standalone window.
+
+**Limitations:** display modes and VSync cannot be changed in the editor's embedded Game view (run the game in its own window: turn off Embed Game on Next Play in the Game tab, or use the exported build); they were verified on one 2560 x 1440 monitor only; at non-integer scales such as 1.5x, art pixels alternate between 1 and 2 screen pixels (unavoidable without shrinking the map); the interface scale stops at 130 % because the full HUD needs about 940 px of width; menus use the default UI font plus a system monospace face (Consolas on Windows) for titles; mouse movement never plans across turns (click again next turn); controller support is not included; each action has one remappable key (the fixed alternates cannot be changed or removed, so they cannot be reused for other actions); key names follow the keyboard layout through Godot's physical-key mapping (checked only on this machine's layout); mouse buttons and Esc / Enter / Tab cannot be remapped.
+
 
 ### M5C playtest feedback (project owner, 2026-11-28)
 
@@ -519,8 +589,8 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | ~~D-42~~ | **Resolved (2026-11-27):** no local model. Qwen3-1.7B Q4_K_M failed the PoC gate; the deterministic commander is used instead. | — | — |
 | ~~D-43~~ | **Withdrawn (2026-11-27):** Full/Lite distributions; a single standard Windows export (M6). | — | — |
 | ~~D-44~~ | **Withdrawn (2026-11-27):** nonblocking inference policy; the deterministic commander runs synchronously. | — | — |
-| D-45 | **Approved (2026-11-27), scheduled for M5E:** capture revision: immediate capture when the player occupies the orthogonally adjacent tile directly in front of an active guard, regardless of the guard's state; side and rear adjacency do not trigger capture on their own; normal detection and pursuit beyond adjacent range are unchanged. Replaces condition 1 of D-05 (Pursue) for the front tile only. | Implement with tests in M5E; re-validate the undetected routes | M5E |
-| D-46 | **Approved (2026-11-27), scheduled for M5D:** restart confirmation. Restarting a mission in progress (R or the Restart button) asks for confirmation, so an accidental press next to WASD does not discard the run; restarting after the mission has ended needs no confirmation. | Implement with the M5D menus | M5D |
+| D-45 | **Approved (2026-11-27), revised and approved (2026-11-28), scheduled for M5E:** capture revision: An active guard captures the player at once when the player is on the tile orthogonally adjacent to it and directly in front of it, whatever the guard's state. The check runs after every player movement step and after every guard move or facing change (patrol turns, camera-driven investigation, commander directives), so neither side can step into or turn onto the front tile safely. There is no capture grace period: the front-tile capture does not wait for a reaction turn. Side and rear adjacency never capture on their own, so side and rear approaches stay available for stealth and takedowns. Normal detection and pursuit beyond adjacent range are unchanged. Replaces condition 1 of D-05 (Pursue) for the front tile. | Implement with tests in M5E; re-validate the undetected routes, takedown eligibility and commander evaluation; settle the D-25 interaction first (see M5E handoff) | M5E |
+| ~~D-46~~ | **Implemented (M5D, 2026-11-28):** restart confirmation. Restarting a mission in progress (R or the Restart button) asks for confirmation, so an accidental press next to WASD does not discard the run; restarting after the mission has ended needs no confirmation. | Implement with the M5D menus | M5D |
 | ~~D-16~~ | **Superseded (M4 revision, 2026-11-27):** no backend, no hosted service, no keys; local runtime per D-41. | — | — |
 | ~~D-17~~ | **Superseded (M4 revision, 2026-11-27):** no Gemini; local model choice is D-42. | — | — |
 | ~~D-18~~ | **Resolved (M1):** lightweight, dependency-free Godot headless runner. | — | — |
@@ -529,7 +599,7 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | ~~D-21~~ | **Resolved (M2):** noise is local; confirmed sightings broadcast location and turn to active guards; a report is not detection and receivers investigate; no hidden coordinates in planning; older reports never overwrite newer. Cameras: M3. | — | — |
 | ~~D-22~~ | **Resolved (M1):** orthogonal adjacency, explicit initiation, 2 AP, single action, acquired once. Terminal tile is impassable. | — | — |
 | ~~D-23~~ | **Resolved (M2):** walk 1 AP/1 tile; quiet 2 AP/1 tile; sprint 2 AP for up to 3 tiles in one direction; validated before charging; per-step collision, noise and detection; explicit mode controls. | — | — |
-| ~~D-24~~ | **Resolved (M1 review):** keyboard movement and HUD controls are sufficient for M1; mouse-based movement is deferred to M5. | — | — |
+| ~~D-24~~ | **Resolved (M1 review):** keyboard movement and HUD controls are sufficient for M1; mouse-based movement is deferred to M5. **Implemented in M5D** (GDD §10.9): clicks issue the same validated step commands. | — | — |
 | D-25 | **Provisionally retained (M2 review):** reacquiring sight grants a fresh reaction turn before capture. Recorded as a potential exploit (repeated line-of-sight breaking delays capture) requiring balancing. | Final decision in balancing | M5E (M3C.3 only if confirmed material) |
 | ~~D-26~~ | **Resolved (M2 review):** Investigate uses the same 3-activation look-around budget as Search. | — | — |
 | D-27 | Quiet movement cost (currently 2 AP/tile; playtest: may need rebalancing; kept at 2 AP in the M3A.1 review pending M3C balancing) | Evaluate 1 AP + reduced radius vs. 2 AP; decide with M3C data | M5E |
@@ -575,4 +645,5 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | M4 | Complete (deterministic security commander); 244/244 automated tests; manual verification passed; committed `2a7376c` and pushed (`feat: implement deterministic security commander`) | 2026-11-27 |
 | M5A | Complete (layered pixel art for the whole facility, fullscreen layout, zoom/pan, tooltips, Space ends the turn); 246/246 automated tests; manual playtest passed; committed `03dede7` and pushed (`feat: implement M5A visual development and gameplay layout`) | 2026-11-27 |
 | M5B | Complete (animations and effects; contextual E interaction, Q patrol preview, stepping over downed guards); 259/259 automated tests; manual playtest passed; committed `91a38bb` and pushed (`feat: implement M5B animations and interaction refinements`) | 2026-11-27 |
-| M5C | Complete (layered music, ambience, effects and interface sounds; Music / Ambience / SFX buses); 266/266 automated tests; audio playtest passed; committed and pushed (`feat: implement M5C sound and atmosphere`) | 2026-11-28 |
+| M5C | Complete (layered music, ambience, effects and interface sounds; Music / Ambience / SFX buses); 266/266 automated tests; audio playtest passed; committed `e9e2fc1` and pushed (`feat: implement M5C sound and atmosphere`) | 2026-11-28 |
+| M5D | Complete (menu shell, briefing, pause, results, display / audio settings, How to Play, restart confirmation D-46, mouse movement D-24, key remapping); 286/286 automated tests; manual playtest passed; committed and pushed (`feat: implement M5D menus, settings and controls`) | 2026-11-28 |

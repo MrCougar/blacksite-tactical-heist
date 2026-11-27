@@ -21,6 +21,8 @@ const EnvironmentArt = preload("res://scenes/art/environment_art.gd")
 const Animator = preload("res://scenes/art/animator.gd")
 
 signal tile_clicked(tile: Vector2i)
+## The hovered tile changed (NO_TILE when the mouse leaves the map); drives the move preview.
+signal tile_hovered(tile: Vector2i)
 
 const TILE_SIZE := 48
 const NO_TILE := Vector2i(-1, -1)
@@ -40,10 +42,14 @@ var targets: Array[Vector2i] = []
 var cursor: Vector2i = NO_TILE
 ## Patrol preview overlay (D-29), toggled by the HUD. Presentation state only.
 var show_patrols: bool = false
+## Mouse movement preview (M5D, set by the HUD; display only): the path to the hovered tile and
+## how many of its steps the remaining AP covers this turn.
+var move_preview: Array[Vector2i] = []
+var move_preview_reach: int = 0
 ## Enemy-phase activations shown by the patrol preview.
 const FORECAST_ACTIVATIONS := 6
 ## Current on-screen tile size in pixels and the grid's top-left corner in local coordinates.
-var tile_px: int = TILE_SIZE
+var tile_px: float = TILE_SIZE
 var grid_origin: Vector2 = Vector2.ZERO
 
 var _env: EnvironmentArt
@@ -54,7 +60,7 @@ var _anim := Animator.new()
 var _ticks: int = 0
 ## Player movement mode for the animation (0 walk, 1 quiet, 2 sprint); set by the HUD.
 var player_move_mode: int = 0
-var _fit_px: int = TILE_SIZE
+var _fit_px: float = TILE_SIZE
 var _zoomed: bool = false
 var _safe_top: float = 0.0
 var _safe_bottom: float = 0.0
@@ -67,6 +73,8 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST # crisp pixel art
 	tooltip_text = " " # enables _get_tooltip()
 	resized.connect(_update_layout)
+	# The window can change its pixel scale without changing this control's size (stretch mode).
+	get_viewport().size_changed.connect(_update_layout)
 	mouse_exited.connect(_on_mouse_exited)
 	# Additive light pools above the map content (presentation only).
 	_light_layer = Control.new()
@@ -106,17 +114,17 @@ func _safe_rect() -> Rect2:
 	return Rect2(0.0, _safe_top, size.x, maxf(size.y - _safe_top - _safe_bottom, 1.0))
 
 
-## Fits the grid into the safe area (whole pixels, multiples of 8 for crisp art) unless zoomed.
+## Fits the grid into the safe area unless zoomed. Tile sizes and the grid origin snap to the
+## screen's physical pixels (multiples of 8 per tile), so the pixel art stays even at every
+## resolution and window scale, not only at 1280 x 720.
 func _update_layout() -> void:
 	if mission == null:
 		return
 	var safe := _safe_rect()
 	var w := mission.map.width
 	var h := mission.map.height
-	var fit := floori(minf(safe.size.x / w, safe.size.y / h)) if safe.size.x > 0 and safe.size.y > 0 else TILE_SIZE
-	if fit >= MIN_TILE_PX:
-		fit -= fit % 8
-	_fit_px = clampi(fit, MIN_TILE_PX, MAX_TILE_PX)
+	var fit := minf(safe.size.x / w, safe.size.y / h) if safe.size.x > 0 and safe.size.y > 0 else float(TILE_SIZE)
+	_fit_px = _snap_tile(clampf(fit, MIN_TILE_PX, MAX_TILE_PX))
 	if not _zoomed or tile_px <= _fit_px:
 		_zoomed = false
 		tile_px = _fit_px
@@ -128,20 +136,21 @@ func _update_layout() -> void:
 func zoom_step(direction: int, anchor: Vector2) -> void:
 	if mission == null:
 		return
-	var levels: Array[int] = [_fit_px]
+	var levels: Array[float] = [_fit_px]
 	for s in ZOOM_STEPS:
-		if s > _fit_px:
-			levels.append(s)
+		var step := _snap_tile(s)
+		if step > _fit_px:
+			levels.append(step)
 	var i := levels.find(tile_px)
 	if i < 0:
 		i = 0
-	var next: int = levels[clampi(i + direction, 0, levels.size() - 1)]
+	var next: float = levels[clampi(i + direction, 0, levels.size() - 1)]
 	if next == tile_px:
 		return
 	var grid_point := (anchor - grid_origin) / tile_px
 	tile_px = next
 	_zoomed = next != _fit_px
-	grid_origin = (anchor - grid_point * next).floor()
+	grid_origin = _snap_point(anchor - grid_point * next)
 	_clamp_origin(not _zoomed)
 	queue_redraw()
 
@@ -158,7 +167,7 @@ func is_zoomed() -> bool:
 func pan_by(delta: Vector2) -> void:
 	if not _zoomed:
 		return
-	grid_origin = (grid_origin + delta).floor()
+	grid_origin = _snap_point(grid_origin + delta)
 	_clamp_origin(false)
 	queue_redraw()
 
@@ -171,7 +180,7 @@ func ensure_visible(tile: Vector2i) -> void:
 	var r := tile_rect_px(tile)
 	if safe.size.x > 0 and safe.size.y > 0 and safe.encloses(r):
 		return
-	grid_origin = (_safe_rect().get_center() - (Vector2(tile) + Vector2(0.5, 0.5)) * tile_px).floor()
+	grid_origin = _snap_point(_safe_rect().get_center() - (Vector2(tile) + Vector2(0.5, 0.5)) * tile_px)
 	_clamp_origin(false)
 	queue_redraw()
 
@@ -182,11 +191,35 @@ func _clamp_origin(center: bool) -> void:
 	var grid := Vector2(mission.map.width, mission.map.height) * tile_px
 	for axis in 2:
 		if center or grid[axis] <= safe.size[axis]:
-			grid_origin[axis] = floorf(safe.position[axis] + (safe.size[axis] - grid[axis]) / 2.0)
+			grid_origin[axis] = safe.position[axis] + (safe.size[axis] - grid[axis]) / 2.0
 		else:
 			var low := safe.end[axis] - grid[axis] - tile_px
 			var high := safe.position[axis] + tile_px
 			grid_origin[axis] = clampf(grid_origin[axis], low, high)
+	grid_origin = _snap_point(grid_origin)
+
+
+## Physical screen pixels per local unit (window stretch times any canvas scaling).
+func _pixel_scale() -> float:
+	var s := get_global_transform_with_canvas().get_scale().x
+	if is_inside_tree():
+		s *= get_viewport().get_final_transform().get_scale().x
+	return maxf(s, 0.01)
+
+
+## A tile size (local units) rounded down to a whole multiple of 8 physical pixels.
+func _snap_tile(size_local: float) -> float:
+	var s := _pixel_scale()
+	var phys := floorf(size_local * s + 0.001)
+	if phys >= 8.0:
+		phys -= fmod(phys, 8.0)
+	return maxf(phys, 1.0) / s
+
+
+## A local point moved onto the physical pixel grid.
+func _snap_point(point: Vector2) -> Vector2:
+	var s := _pixel_scale()
+	return (point * s + Vector2(0.001, 0.001)).floor() / s
 
 
 ## Pixel rectangle of a grid tile in this control's local coordinates.
@@ -220,8 +253,8 @@ static func state_color(state: Guard.State) -> Color:
 
 # --- Input -----------------------------------------------------------------------------------
 
-## Left click picks equipment targets (mouse movement is deferred, D-24); wheel zooms; right or
-## middle drag pans; hovering shows details in a tooltip.
+## Left click picks equipment targets or moves (M5D, handled by the HUD); wheel zooms; right or
+## middle drag pans; hovering shows details in a tooltip and the move preview.
 func _gui_input(event: InputEvent) -> void:
 	if mission == null:
 		return
@@ -249,6 +282,7 @@ func _gui_input(event: InputEvent) -> void:
 		var tile := tile_at_point(motion.position)
 		if tile != _hover:
 			_hover = tile
+			tile_hovered.emit(tile)
 			queue_redraw()
 
 
@@ -256,6 +290,7 @@ func _on_mouse_exited() -> void:
 	_dragging = false
 	if _hover != NO_TILE:
 		_hover = NO_TILE
+		tile_hovered.emit(NO_TILE)
 		queue_redraw()
 
 
@@ -338,7 +373,7 @@ func _view_origin() -> Vector2:
 	return grid_origin + _anim.shake_offset() * _scale()
 
 func _scale() -> float:
-	return float(tile_px) / TILE_SIZE
+	return tile_px / TILE_SIZE
 
 
 # --- Drawing ---------------------------------------------------------------------------------
@@ -413,6 +448,7 @@ func _draw() -> void:
 	if styled:
 		_draw_objective_beacons(map)
 	_draw_cursor()
+	_draw_move_preview()
 	if _hover != NO_TILE:
 		_draw_brackets(_tile_rect(_hover).grow(-2), Color(Palette.PLAYER, 0.7), 8.0, 1.5)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -526,6 +562,22 @@ func _draw_targeting() -> void:
 		for i in 4:
 			draw_dashed_line(corners[i], corners[(i + 1) % 4], Palette.PLAYER, 1.5, 4.0)
 		draw_circle(rect.get_center() + Vector2(0, 14), 2.5, Palette.PLAYER)
+
+
+## Mouse movement preview: dots along the path, solid within this turn's AP, hollow beyond;
+## the destination gets a ring (cyan if reachable this turn, amber otherwise).
+func _draw_move_preview() -> void:
+	if move_preview.is_empty():
+		return
+	for i in move_preview.size():
+		var c := _tile_rect(move_preview[i]).get_center()
+		if i < move_preview_reach:
+			draw_circle(c, 3.5, Color(Palette.PLAYER, 0.9))
+		else:
+			draw_arc(c, 3.5, 0.0, TAU, 12, Color(Palette.SUSPICION, 0.9), 1.5)
+	var end := _tile_rect(move_preview[move_preview.size() - 1]).get_center()
+	var reachable := move_preview_reach >= move_preview.size()
+	draw_arc(end, 11.0, 0.0, TAU, 24, Palette.PLAYER if reachable else Palette.SUSPICION, 2.0)
 
 
 ## Selected target: solid frame with corner brackets (above everything).

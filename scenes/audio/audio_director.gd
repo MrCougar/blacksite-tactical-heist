@@ -34,6 +34,8 @@ const MUSIC_LEVELS := {
 }
 const MUSIC_ENDED_SUCCESS := [0.32, 0.0]
 const MUSIC_ENDED_FAILURE := [0.0, 0.0]
+## Menus (M5D, no mission): the calm layer only.
+const MUSIC_MENU := [0.4, 0.0]
 ## Linear volume change per second for music crossfades.
 const MUSIC_FADE := 0.4
 const AMBIENCE_DB := -13.0
@@ -71,6 +73,10 @@ var _files := false
 var _complete := false
 
 
+func _init() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS # music and menu sounds continue while the game is paused
+
+
 func _ready() -> void:
 	AudioSettings.ensure_buses()
 	_rng.seed = 2077 # presentation only: pitch variation
@@ -95,6 +101,8 @@ func _ready() -> void:
 func reset() -> void:
 	_queue.clear()
 	if mission == null:
+		_music = MUSIC_MENU.duplicate()
+		_apply_music()
 		return
 	var s: MissionState = mission.state
 	_events_seen = s.events.size()
@@ -153,11 +161,10 @@ func advance(delta: float) -> void:
 	for q in due:
 		_queue.erase(q)
 		play(q["name"], 0.0, q["db"])
-	if mission != null:
-		var target: Array = _music_target(mission.state)
-		for i in 2:
-			_music[i] = move_toward(_music[i], target[i], MUSIC_FADE * delta)
-		_apply_music()
+	var target: Array = _music_target(mission.state) if mission != null else MUSIC_MENU
+	for i in 2:
+		_music[i] = move_toward(_music[i], target[i], MUSIC_FADE * delta)
+	_apply_music()
 
 
 ## Current linear music levels [calm, tension] (tests and diagnostics).

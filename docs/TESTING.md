@@ -64,7 +64,7 @@ Status: M1 runner and suites implemented (2026-11-25). Later sections remain pro
 | File | Covers (ROADMAP M3A.1 criteria) |
 |---|---|
 | `test_undo.gd` | 1–19: budget and costs, configurable 3 AP, safe/sequential/quiet/sprint undo, backward walk vs undo, extraction without files, every irreversible boundary, post-boundary undo, turn end, invalid actions, AP bound, restart, victory/defeat, determinism |
-| `test_undo_ui.gd` | 18 and HUD: Ctrl+Z and button, plain Z ignored, status text, targeting, equipment lock reason, enemy phase, restart, defeat |
+| `test_undo_ui.gd` | 18 and HUD: Z (Ctrl+Z also reaches it) and button, status text, targeting, equipment lock reason, enemy phase, restart, defeat |
 | `test_equipment.gd` (amendment) | 21: takedown eligibility checked separately for Patrol, Investigate, Search (accepted) and Pursue, Incapacitated (rejected, no AP), earlier awareness, vision-cone requirement (360° cone) |
 | `test_undo.gd` (amendment) | 21: a takedown locks the preceding (silent) approach |
 
@@ -217,14 +217,14 @@ Checklists are kept per milestone and recorded in [PROGRESS.md](PROGRESS.md) wit
   10. Restart during targeting or after using equipment restores 2/2 decoys, 1/1 stun and all guards.
 - **M3A.1:** launch as before, then check:
   1. The HUD shows `AP 4 / 4` at the start of every turn; costs on the buttons are unchanged.
-  2. Walk two tiles away from any guard, then press **Ctrl+Z** twice (or the *Undo Move* button): you step back tile by tile and AP returns to 4. The UNDO line counts the undoable moves.
+  2. Walk two tiles away from any guard, then press **Z** twice (or the *Undo Move* button): you step back tile by tile and AP returns to 4. The UNDO line counts the undoable moves.
   3. A quiet move undoes back to +2 AP; a sprint undoes as one action back to its start.
   4. Walk right behind a guard (it hears you): the log shows `(Locked in: G… reacted …)`, the button disables, and the UNDO line says why. Earlier moves this turn are locked too.
   5. Step into a vision cone: `Locked in: G… spotted you`; undo is refused with that reason.
   6. Use a decoy, then walk: only the walk after the decoy can be undone, and the decoy charge is not refunded.
   7. Access the terminal: the movement before it cannot be undone.
   8. Undo is disabled while targeting (F), during the enemy phase, and after victory or capture. **Z** alone does nothing.
-  9. End the turn, then try Ctrl+Z: nothing to undo. Restart clears the UNDO line.
+  9. End the turn, then try Z: nothing to undo. Restart clears the UNDO line.
   10. Walking back by hand still costs AP; only undo refunds.
   11. Takedown (amendment): from the tile directly behind a patrolling, investigating (e.g. after hearing a noise) or searching guard, **T** works: silent, 2 AP, "KO 3". It is refused with a reason against a pursuing guard or from any other tile, and spends nothing. After a takedown, the movement before it cannot be undone.
   12. Tip for finding takedowns: make a noise (or throw a decoy) so a guard investigates, then quietly approach its back.
@@ -261,6 +261,16 @@ Checklists are kept per milestone and recorded in [PROGRESS.md](PROGRESS.md) wit
   5. Reach the Security Office through Storage (door (2,6)), stand orthogonally next to the INTEL cabinet and press I: 2 AP, `[INTEL]`, HUD `COLLECTED`, cabinet `OK`. Diagonal or repeated attempts are refused for free; earlier moves can no longer be undone.
   6. Win with and without the intel: the banner and the `[RESULT]` line state the intel status. Restart clears it.
   7. The HUD fits at 1280 × 720; text and buttons are readable; turns stay instant.
+- **M5D:** launch the game in its own window, not the editor's embedded Game view (that view cannot change display modes): turn off Embed Game on Next Play in the Game tab before F5, or run `--path .`. Then check:
+  1. It opens fullscreen at the main menu; keyboard (arrows / Tab, Enter, Esc) and mouse both navigate; menu music plays.
+  2. Start Mission shows the briefing; Begin Infiltration fades into the mission; Back returns.
+  3. Settings: Fullscreen and Borderless cover the screen at the desktop resolution (the size next to Mode shows it), Windowed uses the chosen window size; the map art stays crisp and evenly pixelled and clicks land on the hovered tile at every size; VSync toggles; interface scale changes the HUD size and the HUD still fits; the three volume sliders act independently; everything persists after quitting and relaunching; Restore Defaults works.
+  4. Esc (or Menu) pauses: guards and animation freeze, music continues; Resume, Settings, Restart Mission (asks first) and Return to Main Menu (asks first) work; nothing reacts to game keys while paused.
+  5. R mid-mission asks for confirmation (Enter confirms, Esc cancels); after the mission ends it restarts at once.
+  6. Extraction and capture each show their results screen after the animation; Retry and Main Menu work.
+  7. Mouse movement: hover shows the path (solid within this turn's AP); clicks move in walk, quiet and sprint (straight line) modes; clicking past the AP stops with an explanation; a sighting on the way stops the movement; clicking a closed door, the terminal or the intel next to you uses it; targeting clicks still select targets.
+  8. Settings > Controls: rebind a few actions (for example Interact to K, Undo to U). The HUD buttons, the Help panel (H) and How to Play show the new keys and the game responds to them. A key in use (W for Interact) is refused with a message, Esc cancels a capture, the bindings survive a relaunch, and Reset to Defaults restores them. Z undoes by default.
+  9. How to Play: headed sections, key caps, scrolls with the wheel and Up / Down / Page keys, fits at every interface scale, and lists the same controls as the in-game Help panel; Credits show the Godot licence; Exit quits.
 - **M5C:** launch the main scene with speakers or headphones, then check:
   1. Music and facility hum start at once and loop without clicks or gaps; nothing is harsh or tiring after a few minutes.
   2. Walk, quiet move and sprint have distinct footsteps that match the animation.

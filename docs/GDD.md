@@ -103,7 +103,7 @@ Notes:
 - Movement targets must be inside the grid, walkable (floor or extraction) and not occupied by a guard. Walls, the terminal, guards and out-of-bounds tiles are rejected.
 - **Sprint** (D-23): the player chooses a direction and a distance of 1–3 tiles. The entire path is validated (bounds, walls, guards) **before** AP is charged; an invalid path is rejected at no cost. Guards do not move during the player phase, so a validated path stays valid.
 - Each input produces at most one action; held-key repeats do not generate extra moves.
-- Input: keyboard movement (WASD/arrows), movement-mode keys 1/2/3 (Walk/Quiet/Sprint; pressing 3 again cycles the sprint distance 3 → 2 → 1) and HUD controls. **Space** ends the turn; **Enter** only confirms a target (M5A). **E** is the contextual interaction for doors, the terminal and the intelligence locker; **Q** toggles the patrol preview (§5.6). Mouse-based movement is deferred to M5 (D-24).
+- Input (default keys; remappable in Settings > Controls, §10.9): keyboard movement (WASD/arrows), movement-mode keys 1/2/3 (Walk/Quiet/Sprint; pressing 3 again cycles the sprint distance 3 → 2 → 1) and HUD controls. **Space** ends the turn; **Enter** only confirms a target (M5A). **E** is the contextual interaction for doors, the terminal and the intelligence locker; **Q** toggles the patrol preview (§5.6). Mouse: click a tile to move there in the current mode, or an adjacent door, terminal or intelligence to use it (M5D, §10.9). **Esc** opens the pause menu.
 
 ### 5.2 Terminal interaction
 
@@ -146,7 +146,7 @@ During the player phase, the player may undo recent **safe** movements, most rec
 - Undo never creates AP beyond the turn's budget and never refunds equipment, objectives or guard consequences.
 - Walking back is a normal action that costs AP; it is not an undo.
 - **Hidden-information rule for future systems:** there is no fog of war yet. Any future system that can reveal previously hidden information (fog of war, camera feeds, intel pickups and similar) must treat a revealing movement as an irreversible boundary, through the irreversibility probe or explicit commit described in ARCHITECTURE.md §6.1.
-- Controls: **Ctrl+Z** or the *Undo* button. The HUD shows how many moves can be undone, or why earlier movement is locked.
+- Controls: **Z** (default since M5D; was Ctrl+Z; remappable) or the *Undo* button. The HUD shows how many moves can be undone, or why earlier movement is locked.
 - Rotating cameras (§8.2) turn only at the end of the enemy phase, so they never affect player-phase undo; camera state is part of the compared snapshots (D-40).
 
 ### 5.5 Security intelligence (optional objective, M3C.2, D-38)
@@ -232,7 +232,12 @@ A guard captures the player only when **all** hold at the **start of that guard'
 
 Moving adjacent to a guard never causes an immediate capture: capture is only checked at guard activation. Capture ends the mission (loss); all gameplay actions are rejected until restart.
 
-**Planned revision (D-45, approved 2026-11-27, to be implemented in M5E; not yet active):** immediate capture when the player occupies the orthogonally adjacent tile directly in front of an active guard, regardless of the guard's state; side and rear adjacency do not trigger capture on their own; normal detection and pursuit beyond adjacent range are unchanged.
+**Planned revision (D-45, approved 2026-11-27 and revised 2026-11-28; to be implemented in M5E; not yet active):**
+- An active guard captures the player immediately when the player is on the orthogonally adjacent tile directly in front of it, whatever the guard's state.
+- Capture is checked after every player movement step and after every guard move or facing change.
+- There is no grace period: no reaction turn before a front-tile capture.
+- Side and rear adjacency do not trigger capture on their own, so side and rear approaches remain available for stealth and takedowns.
+- Normal detection and pursuit beyond adjacent range are unchanged.
 
 ### 6.7 Information sharing (D-21)
 
@@ -299,7 +304,7 @@ All equipment uses AP from the current player phase. Charges do not regenerate d
 - Selecting equipment (keys **F** decoy, **G** stun, **T** takedown, or HUD buttons) enters a targeting mode if the item is available and has at least one valid target; otherwise the reason is shown and nothing changes.
 - Valid targets are highlighted, nearest first. **Tab / Shift+Tab**, arrow keys or WASD cycle the selection; a **mouse click** on a highlighted tile selects it. **Enter** confirms, and **Esc** cancels without spending anything.
 - While targeting, movement, End Turn and terminal interaction are disabled, so Enter can only confirm a target. Restart remains available and exits targeting.
-- Mouse-based player movement remains deferred to M5 (D-24); the mouse is used only to select targets.
+- While targeting, the mouse only selects targets; outside targeting a click moves the player (M5D, §10.9).
 
 ### 7.6 Nonlethal-free completion
 
@@ -421,13 +426,13 @@ Dark cyberpunk atmosphere with minimalist tactical visuals: readable grid tiles,
 ### 10.3 HUD layout
 
 Since M5A the map is the fullscreen gameplay view and the HUD floats over it:
-- **Top status bar:** objective, mission status banner and the latest comms line; turn, phase, AP, alert, files and optional-intelligence status; Comms and Help toggles.
-- **Bottom action bar:** movement mode (Walk / Quiet / Sprint), gear (with charges), interactions (terminal, intel, door), and turn controls (undo, patrol preview, restart, end turn), in captioned groups.
+- **Top status bar:** objective, mission status banner and the latest comms line; turn, phase, AP, alert, files and optional-intelligence status; Menu, Comms and Help toggles.
+- **Bottom action bar:** movement mode (Walk / Quiet / Sprint), gear (with charges), the contextual interaction, and turn controls (undo, patrol preview, restart, end turn), in captioned groups.
 - **Security comms panel** (L, collapsible): event log, guard roster, undo status.
 - **Help panel** (H or F1): controls and map legend; it also opens by itself during targeting with the item's restrictions.
 - **On the map:** no persistent entity labels. Hovering a tile shows a tooltip (area, guard id, state and facing, camera rotation, door state, objective, who watches the tile). Contextual icons appear over guards only when they are not patrolling: `?` checking, `!` pursuing, `Z` down; a coloured ring under a guard marks its alert state.
-- **Results:** the end banner and a `[RESULT]` log line state the outcome and whether the optional intelligence was collected.
-- Complete menus and settings: M5D.
+- **Results:** the end banner and a `[RESULT]` log line state the outcome and whether the optional intelligence was collected; the results screen follows (§10.9).
+- Menus, settings and the results screen: §10.9 (M5D).
 
 ### 10.4 Accessibility
 
@@ -472,6 +477,18 @@ Audio is presentation only: it follows the mission state and event log and never
 - **Patrol preview** (key **Q** or the *Patrols* button; on demand, available in every phase and while targeting; presentation only): for each **patrolling** guard, a dashed path through its next 6 scheduled activations, with activation numbers on the tiles (several numbers on one tile = a stop), look facings as short ticks, and a diamond on its next waypoint tagged `W<id>` and, if it has a stop, `WAIT n` or `LOOK n`.
 - The forecast is produced by the same patrol code on a copy of the guard, assuming no interference (other guards, the player, new information). Guards that are investigating, searching, pursuing or incapacitated show **OFF ROUTE** instead: their movement is not predictable from the schedule.
 - **Rotating cameras** are tagged `ROT`. A hollow wedge shows the facing after the next enemy phase, and dashed outlines mark the tiles that will newly enter coverage.
+
+### 10.9 Menus, settings and mouse movement (M5D)
+
+- **Flow:** the game starts at the **main menu** (Start Mission, Settings, How to Play, Credits, Exit) over a dimmed live view of the facility. Start Mission opens the **mission briefing** (story, objectives, facility intel from the level data, loadout from the rules), then the mission. Screen changes fade through black (0.25 s each way).
+- **Pause menu** (Esc or the *Menu* button when no panel, targeting or confirmation is open): Resume, Restart Mission, Settings, Return to Main Menu. The game is paused (no enemy phase, animation or input); music continues. Returning to the main menu mid-mission asks for confirmation.
+- **Results** (1.6 s after the mission ends, so the capture or extraction plays): *Extraction successful* or *Operative captured*, with turns, files, optional intel, highest alert, times detected, guards neutralised and gear used (read from the final state and event log; no score, D-12). Retry Mission or Main Menu.
+- **Restart confirmation (D-46):** R, the Restart button or the pause menu ask "Restart mission?" while a mission is in progress (a later turn or AP spent); Enter / Y confirms, Esc / N cancels. Before any action and after the mission has ended, restart is immediate.
+- **Settings** (apply at once, saved to `user://settings.cfg`): display mode **Fullscreen** (default, exclusive), **Borderless window** or **Windowed**; window size for windowed mode (1280 x 720 up to 3840 x 2160, limited to the screen); **VSync**; **interface scale** 80-130 % (the largest keeps the full HUD inside 1280 x 720); **Music**, **Ambience** and **Effects and interface** volume. Restore Defaults. Invalid saved values fall back to defaults.
+- **Resolution:** the interface keeps its 1280 x 720 layout, scaled to the window; text and panels render at native resolution. The map snaps tile size and position to the screen's physical pixels, so pixel art stays even at every resolution. Inside the editor's embedded Game view the display options are disabled, because that view keeps its own window.
+- **Controls** (Settings > Controls): every keyboard action is listed with its key. Select one and press the new key, or Esc to cancel. A key can belong to only one action, so a key already in use is refused with the name of its action. Esc, Enter, Tab and Y / N are fixed. The arrow keys, F1 and keypad zoom keys are fixed extra keys and are also refused. Custom keys are saved in `user://settings.cfg` and applied at launch; unknown, malformed, reserved or conflicting saved entries fall back to the defaults. Reset to Defaults restores all keys. The HUD buttons, the Help panel and How to Play always show the active keys. Undo defaults to **Z**, a key not used by anything else; Ctrl+Z still works because modifiers are ignored.
+- **How to Play** shows the rules in headed sections and the controls in groups with key caps (scrollable). The in-game Help panel is generated from the same controls reference. **Credits** list the project's original work and the Godot Engine licence and third-party components.
+- **Mouse movement (D-24):** left-clicking a map tile moves there in the current mode with the same commands as the keyboard, one validated step at a time: walk and quiet move follow the shortest path of enterable tiles (no walls, closed doors or active guards); sprint only in a straight line up to the selected length. Movement stops when the AP runs out (the log says how many tiles remain), when a step is refused, or when anything reacts (a new event, e.g. a sighting or noise response), so a click never does more than the same keys would. Clicking a closed or locked door, the terminal or the intelligence next to the player uses it (as E while facing it). Hovering shows the path: solid dots for this turn's AP, hollow amber dots beyond, a ring on the destination. Targeting keeps its own click selection.
 
 ---
 

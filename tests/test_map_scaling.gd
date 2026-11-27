@@ -103,7 +103,7 @@ func test_zoom_and_pan_keep_picking_accurate() -> void:
 	var main := _launch()
 	var view = main._map_view
 	view.size = Vector2(1280, 720)
-	var fit: int = view.tile_px
+	var fit: float = view.tile_px
 	var anchor: Vector2 = view.tile_rect_px(Vector2i(12, 9)).get_center()
 	view.zoom_step(1, anchor)
 	assert_true(view.tile_px > fit and view.is_zoomed(), "zoomed in (%d -> %d px)" % [fit, view.tile_px])

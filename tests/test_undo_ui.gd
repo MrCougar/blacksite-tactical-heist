@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## M3A.1 undo controls in the real main scene: Ctrl+Z, button state, status text, and
+## M3A.1 undo controls in the real main scene: Z (M5D default; was Ctrl+Z), button state, status text, and
 ## unavailability while targeting, during the enemy phase and after the mission ends.
 
 const MAIN_SCENE := "res://scenes/main.tscn"
@@ -26,7 +26,7 @@ func _close(main: Control) -> void:
 	await tree.process_frame
 
 
-func test_ctrl_z_undoes_safe_movement() -> void:
+func test_z_undoes_safe_movement() -> void:
 	var main := _launch()
 	var m = main.mission
 	assert_true(main._undo_button.disabled, "nothing to undo at start")
@@ -35,13 +35,15 @@ func test_ctrl_z_undoes_safe_movement() -> void:
 	_key(main, KEY_S)
 	assert_true(not main._undo_button.disabled, "undo enabled after safe moves")
 	assert_true(main._undo_label.text.contains("2 moves can be undone"), "count shown")
-	_key(main, KEY_Z, true)
-	assert_eq([m.state.player_pos, m.state.ap], [Vector2i(2, 1), 3], "Ctrl+Z undid the last move")
+	_key(main, KEY_Z)
+	assert_eq([m.state.player_pos, m.state.ap], [Vector2i(2, 1), 3], "Z (the default undo key) undid the last move")
+	assert_true(main._undo_button.text.contains("[Z]"), "button names the key")
 	main._on_undo_pressed()
 	assert_eq([m.state.player_pos, m.state.ap], [Vector2i(1, 1), 4], "button undid the first move")
 	assert_true(main._log_label.text.contains("Undid walk"), "undo logged")
-	_key(main, KEY_Z) # plain Z is not undo
-	assert_eq(m.state.ap, 4, "Z without Ctrl does nothing")
+	_key(main, KEY_D)
+	_key(main, KEY_Z, true)
+	assert_eq(m.state.ap, 4, "Ctrl+Z still reaches undo (modifiers are ignored)")
 	await _close(main)
 
 
@@ -80,7 +82,7 @@ func test_undo_unavailable_in_enemy_phase_and_after_mission() -> void:
 	main._on_end_turn_pressed()
 	assert_true(main._undo_button.disabled, "disabled in the enemy phase")
 	assert_true(main._undo_label.text.contains("enemy phase"), "status explains")
-	main._on_restart_pressed()
+	main.restart_mission()
 	main.enemy_phase_delay = 0.0
 	assert_true(main._undo_label.text.contains("no movement"), "restart clears undo")
 	var helper = preload("res://tests/test_stealth_and_replay.gd").new()

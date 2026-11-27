@@ -4,6 +4,20 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added — M5D menus, settings and mouse movement
+- M5D review: approved after manual playtesting. The front-tile capture revision (D-45) was revised and recorded for M5E: capture is evaluated after every movement and facing change, there is no grace period, and side and rear approaches are preserved.
+- Menu shell as the new main scene: main menu, mission briefing, How to Play, Credits, pause menu (Esc / Menu), results screens for extraction and capture, fade transitions.
+- Settings saved to `user://settings.cfg`: fullscreen by default, borderless and windowed modes, window size, VSync, interface scale, persistent Music / Ambience / Effects volume.
+- Restart confirmation while a mission is in progress (D-46); confirmation before abandoning a mission.
+- Mouse movement (D-24): click to move with the same validated commands and AP rules, hover path preview, click adjacent doors and objectives to use them.
+- Keyboard remapping in Settings > Controls through Godot's InputMap (`scenes/ui/key_bindings.gd`). Keys in use are refused with the name of their action, custom keys are saved and applied at launch, invalid saved keys fall back to the defaults, and Reset to Defaults restores them. The HUD, Help panel and How to Play show the active keys.
+- Undo defaults to Z instead of Ctrl+Z (Ctrl+Z still reaches it).
+- Playtest corrections:
+  - The game starts in fullscreen, and Settings shows the actual window size.
+  - Settings disables display modes inside the editor's embedded Game view, which ignores them, and says so.
+  - Map tiles snap to physical screen pixels at every resolution.
+  - How to Play has headed sections, key caps and keyboard scrolling, from the same data as the in-game Help panel.
+
 ### Added — M5C sound and atmosphere
 - Observe-only audio director: layered music that follows the facility alert, facility ambience, per-mode footsteps, door / terminal / intel, decoy / stun / takedown, detection, alert, capture and extraction cues, interface sounds; guard sounds fade with distance.
 - Music, Ambience and SFX buses with a volume API for the M5D settings menu.
