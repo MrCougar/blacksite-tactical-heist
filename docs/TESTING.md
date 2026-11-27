@@ -186,7 +186,7 @@ Checklists are kept per milestone and recorded in [PROGRESS.md](PROGRESS.md) wit
   3. Player (P), walls, terminal (TERM) and extraction (LOCK/EXIT) can be told apart without relying on color.
   4. WASD and arrow keys each move one tile per press; holding a key does not repeat; AP display updates.
   5. Bumping a wall shows a `[DENIED]` message and AP is unchanged.
-  6. End Turn (button and Enter) shows the enemy phase briefly, then AP returns to 3 and the turn counter goes up by one.
+  6. End Turn (button and Space) shows the enemy phase briefly, then AP returns to 3 and the turn counter goes up by one.
   7. Pressing E (or the button) away from the terminal is denied; from an adjacent tile it acquires the files (FILES ACQUIRED, terminal shows OK, extraction shows EXIT).
   8. Entering extraction without the files shows a message and does not win; with the files, the MISSION COMPLETE banner appears and input is locked.
   9. Restart (button and R) restores the initial screen, mid-mission and after victory.
@@ -202,7 +202,7 @@ Checklists are kept per milestone and recorded in [PROGRESS.md](PROGRESS.md) wit
   9. Standing next to a guard that has just spotted you does not end the game at once. Staying there one more turn gets you captured: CAPTURED banner, red X marker, input locked.
   10. Restart (R/button) after capture resets guards, cones, log and mode.
   11. The undetected reference route can be followed to a win with no `[ALERT]`. Keys, one line per turn, starting in Walk mode:
-      `S D D Enter` · `D S S Enter` · `D D W Enter` · `D D D Enter` · `W E Enter` · `Enter` · `2 D Enter` (quiet) · `1 S S S Enter` · `S S S`
+      `S D D Space` · `D S S Space` · `D D W Space` · `D D D Space` · `W E Space` · `Space` · `2 D Space` (quiet) · `1 S S S Space` · `S S S`
 - **M3A:** launch as before, then check:
   1. The M2 checklist still holds; the reference route still wins with no equipment used.
   2. The equipment buttons show name, key, AP cost and charges (Decoy 2/2, Stun 1/1, Takedown no limit).
@@ -238,7 +238,7 @@ Checklists are kept per milestone and recorded in [PROGRESS.md](PROGRESS.md) wit
   8. At CONFIRMED INTRUSION, searching guards look around 5 times instead of 3.
   9. Door use, camera sightings and alert-causing moves cannot be undone; the UNDO line says why. Safe moves afterwards still can.
   10. Restart restores doors, cameras, alert level and guards.
-  11. The undetected reference route wins with the alert never reaching 2. Keys, one group per turn: `S D D D Enter` · `S S D D Enter` · `W D D D Enter` · `2 W Enter` · `E Enter` · `Enter` · `2 D Enter` · `1 S S Q Enter S Enter` (door: Q then Enter) · `S S S`.
+  11. The undetected reference route wins with the alert never reaching 2. Keys, one group per turn: `S D D D Space` · `S S D D Space` · `W D D D Space` · `2 W Space` · `E Space` · `Space` · `2 D Space` · `1 S S Q Enter S Space` (door: Q then Enter) · `S S S`.
 - **M3:** equipment targeting previews; event log text; alert indicator includes text/icon.
 - **M4:** see the M4 checklist below.
 - **M5:** accessibility pass (grayscale screenshot review), audio levels, full playtests.
@@ -260,6 +260,15 @@ Checklists are kept per milestone and recorded in [PROGRESS.md](PROGRESS.md) wit
   5. Reach the Security Office through Storage (door (2,6)), stand orthogonally next to the INTEL cabinet and press I: 2 AP, `[INTEL]`, HUD `COLLECTED`, cabinet `OK`. Diagonal or repeated attempts are refused for free; earlier moves can no longer be undone.
   6. Win with and without the intel: the banner and the `[RESULT]` line state the intel status. Restart clears it.
   7. The HUD fits at 1280 × 720; text and buttons are readable; turns stay instant.
+- **M5A (revised prototype):** launch the main scene, then check:
+  1. At 1280 x 720 the map fills the screen between a slim top bar and the action bar; nothing overlaps at the fitted view.
+  2. Characters and cameras are recognisable without labels; guards show `?`, `!` or `Z` and a ring only when not patrolling.
+  3. Hover tiles: tooltips name the area, guards (id, state, facing), cameras, doors, objectives and watchers.
+  4. Wheel / + / - zoom around the cursor; right or middle drag pans; 0 fits; clicking targets stays exact when zoomed.
+  5. L opens and closes the comms panel; H / F1 the controls; targeting opens the controls with restrictions.
+  6. In the Server Room: wall thickness and faces, racks, doors, lighting and shadows read as depth; tactical overlays remain clear.
+  7. Rollout: every area has a distinct look (floor, wall decor, furniture, light); terminal, intelligence locker and extraction pad read as objectives and change when used; guards are easy to pick out.
+  8. Space ends the turn; Enter does nothing outside targeting and confirms a target while targeting.
 - **M4:** launch the main scene, then check:
   1. Get seen by a camera (e.g. Storage or the Loading Dock): only about two guards head for the reported tile (`?`), one or two move to nearby exits (`HOLD`), and the others keep patrolling. The log shows who was dispatched.
   2. Get spotted by a guard: it pursues; one more guard investigates; capture works as before.

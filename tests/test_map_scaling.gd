@@ -50,12 +50,16 @@ func test_map_fits_baseline_window_without_overlap() -> void:
 	var map_area: Rect2 = view.get_global_rect()
 	var grid_global := Rect2(map_area.position + view.grid_rect_px().position, view.grid_rect_px().size)
 	assert_true(Rect2(Vector2.ZERO, Vector2(1280, 720)).encloses(grid_global), "map inside the 1280 x 720 window (%s)" % grid_global)
-	for panel in [main._turn_label.get_parent().get_parent(), main._log_label.get_parent().get_parent().get_parent(), main._objective_label.get_parent().get_parent()]:
-		assert_true(not grid_global.intersects((panel as Control).get_global_rect()), "map does not overlap %s" % panel.get_class())
+	# M5A: the map is fullscreen and the HUD floats over it; at the default (fitted) zoom the grid
+	# stays clear of the top status bar and the bottom action bar.
+	for bar in [main._top_bar, main._action_bar]:
+		assert_true(not grid_global.intersects((bar as Control).get_global_rect()), "fitted map clear of %s" % (bar as Control).get_global_rect())
 	_check_alignment(view, "1280x720")
 	var whole: Rect2 = main.get_global_rect()
-	for row in main.get_child(1).get_children():
-		assert_true(Rect2(Vector2.ZERO, Vector2(1280, 720)).encloses((row as Control).get_global_rect()), "HUD row inside the window (%s)" % (row as Control).get_global_rect())
+	for element in main._hud.get_children():
+		if (element as Control).visible:
+			assert_true(Rect2(Vector2.ZERO, Vector2(1280, 720)).encloses((element as Control).get_global_rect()), "HUD element inside the window (%s)" % (element as Control).get_global_rect())
+	assert_eq(view.get_global_rect().size, Vector2(1280, 720), "map is the fullscreen view")
 	assert_eq(whole.size, Vector2(1280, 720), "scene fills the baseline window")
 	await _close(main)
 	tree.root.size = previous
@@ -92,4 +96,42 @@ func test_mouse_targeting_stays_accurate_after_resize() -> void:
 		click.position = view.tile_rect_px(pick).get_center()
 		view._gui_input(click)
 		assert_eq(view.cursor, pick, "click on %s selects exactly that tile" % pick)
+	await _close(main)
+
+
+func test_zoom_and_pan_keep_picking_accurate() -> void:
+	var main := _launch()
+	var view = main._map_view
+	view.size = Vector2(1280, 720)
+	var fit: int = view.tile_px
+	var anchor: Vector2 = view.tile_rect_px(Vector2i(12, 9)).get_center()
+	view.zoom_step(1, anchor)
+	assert_true(view.tile_px > fit and view.is_zoomed(), "zoomed in (%d -> %d px)" % [fit, view.tile_px])
+	assert_eq(view.tile_at_point(anchor), Vector2i(12, 9), "the tile under the cursor stays under the cursor")
+	view.zoom_step(1, anchor) # larger than the window on both axes (an axis that fits stays centred)
+	var before: Vector2 = view.grid_origin
+	view.pan_by(Vector2(-40, -25))
+	assert_eq(view.grid_origin, before + Vector2(-40, -25), "drag pans the map")
+	for t in [Vector2i(0, 0), Vector2i(12, 9), Vector2i(23, 17)]:
+		var r: Rect2 = view.tile_rect_px(t)
+		assert_eq(view.tile_at_point(r.get_center()), t, "picking stays exact after zoom and pan (%s)" % t)
+	view.reset_view()
+	assert_eq([view.tile_px, view.is_zoomed()], [fit, false], "0 / Home returns to the fitted map")
+	view.pan_by(Vector2(100, 100))
+	assert_eq(view.tile_px, fit, "no panning while fitted")
+	await _close(main)
+
+
+func test_tooltip_replaces_entity_labels() -> void:
+	var main := _launch()
+	var view = main._map_view
+	var g = view.mission.state.guards[0]
+	var text: String = view.describe_tile(g.pos)
+	assert_true(text.contains("G1") and text.contains("PATROL") and text.contains("facing"), "guard details on hover (%s)" % text)
+	var cam = view.mission.state.cameras[2]
+	assert_true(view.describe_tile(cam.pos).contains("CAM3") and view.describe_tile(cam.pos).contains("rotating"), "camera details on hover")
+	assert_true(view.describe_tile(Vector2i(7, 2)).contains("locked"), "door state on hover")
+	assert_true(view.describe_tile(view.mission.state.player_pos).contains("You"), "player on hover")
+	assert_true(view.describe_tile(Vector2i(10, 3)).contains("SERVER ROOM") and view.describe_tile(Vector2i(10, 3)).contains("rack"), "area and props named")
+	assert_eq(view.describe_tile(view.NO_TILE), "", "no tooltip outside the map")
 	await _close(main)

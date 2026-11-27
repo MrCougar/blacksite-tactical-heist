@@ -10,7 +10,7 @@ A single-player, turn-based tactical stealth game in 2D top-down view. Infiltrat
 
 ## Status
 
-**Milestone M3C.2 (gameplay depth): complete.** M3C.3 closed without implementation. **M4 (deterministic security commander): complete.** Next: M5A — Visual Development. Comprehensive balancing moved to M5E. It adds rotating cameras, patrol stops and back-and-forth routes, a patrol preview (P), and an optional security-intelligence objective (I). M3C.1 (facility expansion) is complete. The playable mission is now a 24 × 18 research facility with nine areas, six guards, five cameras and eight doors. The map scales to fit the window. The earlier 12 × 10 levels remain as test fixtures. M3B (facility security) is complete. The playable mission now has interactive doors, security cameras, a three-level facility alert, and discovery of incapacitated guards. The original greybox remains as a test fixture. The greybox prototype has grid movement with walk/quiet/sprint modes, action points and turns, two patrolling guards with vision cones, hearing, pursuit, search, sighting reports and capture, plus the terminal objective, extraction and restart. See [docs/PROGRESS.md](docs/PROGRESS.md) for verification details and open decisions.
+**Milestone M3C.2 (gameplay depth): complete.** M3C.3 closed without implementation. M4 (deterministic security commander) complete. **M5A (visual development and gameplay layout): complete.** Next: M5B — animations and visual effects. Comprehensive balancing moved to M5E. It adds rotating cameras, patrol stops and back-and-forth routes, a patrol preview (P), and an optional security-intelligence objective (I). M3C.1 (facility expansion) is complete. The playable mission is now a 24 × 18 research facility with nine areas, six guards, five cameras and eight doors. The map scales to fit the window. The earlier 12 × 10 levels remain as test fixtures. M3B (facility security) is complete. The playable mission now has interactive doors, security cameras, a three-level facility alert, and discovery of incapacitated guards. The original greybox remains as a test fixture. The greybox prototype has grid movement with walk/quiet/sprint modes, action points and turns, two patrolling guards with vision cones, hearing, pursuit, search, sighting reports and capture, plus the terminal objective, extraction and restart. See [docs/PROGRESS.md](docs/PROGRESS.md) for verification details and open decisions.
 
 | Milestone | Scope |
 |---|---|
@@ -71,7 +71,11 @@ $env:GODOT_BIN = "C:\path\to\Godot_v4.7.2-stable_win64_console.exe"
 | Q or *Door* | Open or close an adjacent unlocked door (1 AP, noise 2); targets like equipment, Enter confirms, Esc cancels |
 | F / G / T or equipment buttons | Decoy (1 AP, 2 charges, range 4, noise 5 at the target) / Stun (2 AP, 1 charge, range 2, guard out 2 enemy phases) / Takedown (2 AP, from directly behind a guard that is not pursuing you and cannot see you, out 3 phases, silent) |
 | While targeting | Tab / Shift+Tab, arrows or WASD cycle targets; click a highlighted tile to select; Enter confirms; Esc cancels (nothing spent) |
-| Enter or *End Turn* | End the turn; unused AP is lost |
+| Space or *End Turn* | End the turn; unused AP is lost |
+| Mouse wheel, + / - , 0 | Zoom in or out around the cursor; 0 fits the whole map |
+| Right or middle drag | Pan the map while zoomed |
+| Hover the map | Tooltip: area, guards, cameras, doors, objectives, who watches the tile |
+| L / H or F1 | Security comms panel / controls panel |
 | Ctrl+Z or *Undo Move* | Undo the last safe movement this turn (walk, quiet move or whole sprint). Movement that alerted a guard, or anything before using equipment, the terminal or ending the turn, is locked in |
 | R or *Restart* | Restart the mission |
 
@@ -81,6 +85,7 @@ Goal: reach the terminal (**TERM**), take the files, then reach extraction (**LO
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/run_tests.ps1
+# (imports the PNG art first; a fresh clone needs no editor run)
 ```
 
 This runs every `tests/test_*.gd` headless. It exits non-zero if any test fails or Godot reports a script error. See [docs/TESTING.md](docs/TESTING.md).

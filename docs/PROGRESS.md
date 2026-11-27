@@ -4,8 +4,51 @@ Last updated: 2026-11-27
 
 ## Current milestone
 
-**M4 — Deterministic security commander: complete.** Automated tests pass; manual verification performed and M4 approved by the project owner (2026-11-27). Committed as `feat: implement deterministic security commander`.
-Previous: M3C.3 closed without implementation; M3C.2 complete (`5137e40`). The local-LLM experiment is closed (below). **Next: M5A — Visual Development** (handoff below; not started).
+**M5A — Visual development and core gameplay layout: complete.** Manual playtest passed and M5A approved by the project owner (2026-11-27). Committed as `feat: implement M5A visual development and gameplay layout`.
+Previous: M4 complete (`2a7376c`). **Next: M5B — Animations and visual effects.**
+
+### M5A playtest feedback (project owner, 2026-11-27)
+
+| Observation | Follow-up |
+|---|---|
+| Facility-wide art and the fullscreen layout approved after playtesting. | M5A closed |
+| Approved gameplay revision: Immediate capture when the player occupies the orthogonally adjacent tile directly in front of an active guard, regardless of the guard's state; side and rear adjacency do not trigger capture on their own; normal detection and pursuit beyond adjacent range are unchanged. | Recorded as D-45, implemented in M5E (GDD §6.6 note) |
+
+
+### M5A — Facility-wide visual rollout (2026-11-27, approved)
+
+**Revision 2 approved** for facility-wide implementation, with playtest feedback: keep the protagonist sprite; make guards easier to recognise (lighter steel-grey armour, crimson accents, stronger silhouettes); End Turn moves from Enter to Space (Enter keeps confirming targets).
+
+**Implemented:**
+- **All nine areas themed** (floor, wall-face decor chosen by the room the face looks into, furniture, ambient light): see GDD §10.1. Obstacles inside an area become that area's furniture: single tiles use the area's prop (console desk, lab bench, crates, pillar, server rack); multi-tile blocks get matching large props (break-room table 2 x 1, maintenance pump plant 4 x 3, security van 3 x 2). Wall gaps get threshold grating with guide lights.
+- **Objectives as props:** terminal (green screen; check mark once the files are taken), intelligence locker (crimson lock light; drawer open once collected), extraction lift pad (crimson padlock while locked, green arrow when the files are held). A small green chevron marks pending objectives; a green frame shows when one can be used from the player's tile; beacon lights in the light layer.
+- **Guards** repainted in light steel with crimson visor, shoulder stripes and chest light; the player sprite is unchanged.
+- **Space ends the turn**; Enter only confirms targets (help text, action bar, GDD, README, TESTING updated).
+- **Rendering:** static ground and object draw commands are built once and replayed; per frame only doors, rack blink frames, objectives and overlays are evaluated. A forced full redraw costs about 3 ms per frame with vsync off at 1280 x 720 (the earlier "16 ms" figures were the 60 Hz vsync cap).
+- Fixtures without `AREAS` (greybox, security facility) keep the placeholder shapes, so their tests are unchanged.
+
+**Verification:** 246/246 automated tests. Test changes for the key move only: `test_main_scene` presses Space to end the turn and now also checks that Enter no longer ends it; the documented key route in `test_security_ui` uses Space for turn ends (its door confirmation stays Enter). Screenshots of the fitted facility and zoomed views of every area.
+
+**Limitations:** character and prop art is programmatic pixel art (no animation frames yet); the lab floor and some wall accents repeat noticeably at the fitted zoom; camera next-coverage and patrol overlays can still be busy in rooms with two cameras; tooltips appear after Godot's hover delay.
+
+### M5A — Visual development and core gameplay layout (revision 2, 2026-11-27, approved)
+
+**Revision 1 feedback (not approved):** characters and cameras too small; persistent labels and overlapping indicators cluttered; the interface felt cramped, like a debugging dashboard; the environment lacked depth and detail. The core gameplay layout was moved into M5A; complete menus and settings stay in M5D.
+
+**Asset strategy:** proper PNG sprite sheets and tilesets in `assets/art/` (32 px per tile), imported by Godot as usual (lossless, no mipmaps; nearest filtering on the map). They are original: bootstrapped by `tools/art/generate_art.gd`, which paints them with shading, dithering and an outline pass; after that the PNGs are the source of truth and can be repainted in any pixel editor (layouts in `scenes/art/art_atlas.gd`). No external packs: none matched this style without provenance work and mixed looks. `tools/run_tests.ps1` now runs `--import` first, so fresh clones work.
+
+**Implemented:**
+- **Layered 3/4 environment (Server Room):** walls with caps and ribbed south faces (restrained cyan / violet neon strips, warning plates), server racks that rise above their tile with blinking LED bays, sliding doors seen from the front or the side with state lights, perforated floor and cable grates, ambient occlusion next to walls, contact shadows, and an additive light layer (rack glow, ceiling lamps, door lights, a faint glow around the player). Objects and characters are drawn row by row for depth; every footprint stays on its grid tile.
+- **Characters:** 32 x 48 sprites in four directions (about 1.6x the previous height at the fitted view): armoured guard with crimson visor and rifle, a lying pose when down; hooded operative with cyan visor and scarf. Cameras: 24 px dome sprites per facing.
+- **Layout:** fullscreen map; slim top status bar; compact bottom action bar; collapsible security comms (L) with log, guard roster and undo status; controls panel (H / F1, also during targeting). Zoom (wheel, + / -, 0) and pan (right / middle drag), following the player while zoomed.
+- **Contextual indicators:** persistent guard, camera, door and player labels removed; hover tooltips; `?` / `!` / `Z` icons and an alert-state ring only when a guard is not patrolling; hover brackets. Patrol preview, targeting, objective markers and coverage overlays unchanged.
+- No gameplay, rule or geometry change.
+
+**Verification:** 246/246 automated tests (244 + 2 new: zoom and pan keep mouse picking exact; tooltips carry the removed labels). One test changed with the approved layout: `test_map_fits_baseline_window_without_overlap` now checks that the fitted map stays clear of the top and action bars and that every visible HUD element is inside the window (it previously required the map not to overlap the removed side panel). Screenshots at 1280 x 720, fitted and zoomed. Forced full redraw about 16 ms per frame; redraws happen on state changes, hover, zoom or pan and the 0.6 s LED blink.
+
+**Limitations:** only the Server Room has the new environment; the rest is still flat placeholder art, so the map mixes styles. Objective markers (terminal, intel, extraction) are still placeholders. Character art is programmatic pixel art; a human pixel artist would add more nuance (animation frames are not included yet). Tooltips appear after Godot's standard hover delay. Godot warns once in the scaling tests when they resize the anchored map directly (harmless).
+
+**Next (after approval):** extend the environment area by area (furniture per area, objective props for terminal, intel cabinet and extraction), then decide M5B / M5C.
 
 ### Handoff: M5A — Visual Development
 
@@ -431,6 +474,7 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | ~~D-42~~ | **Resolved (2026-11-27):** no local model. Qwen3-1.7B Q4_K_M failed the PoC gate; the deterministic commander is used instead. | — | — |
 | ~~D-43~~ | **Withdrawn (2026-11-27):** Full/Lite distributions; a single standard Windows export (M6). | — | — |
 | ~~D-44~~ | **Withdrawn (2026-11-27):** nonblocking inference policy; the deterministic commander runs synchronously. | — | — |
+| D-45 | **Approved (2026-11-27), scheduled for M5E:** capture revision: immediate capture when the player occupies the orthogonally adjacent tile directly in front of an active guard, regardless of the guard's state; side and rear adjacency do not trigger capture on their own; normal detection and pursuit beyond adjacent range are unchanged. Replaces condition 1 of D-05 (Pursue) for the front tile only. | Implement with tests in M5E; re-validate the undetected routes | M5E |
 | ~~D-16~~ | **Superseded (M4 revision, 2026-11-27):** no backend, no hosted service, no keys; local runtime per D-41. | — | — |
 | ~~D-17~~ | **Superseded (M4 revision, 2026-11-27):** no Gemini; local model choice is D-42. | — | — |
 | ~~D-18~~ | **Resolved (M1):** lightweight, dependency-free Godot headless runner. | — | — |
@@ -482,4 +526,5 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | M3C.1 | Complete; 197/197 automated tests; manual verification passed; committed `4520118` and pushed (`feat: implement M3C.1 facility expansion`) | 2026-11-26 |
 | M3C.2 | Complete; 233/233 automated tests; manual verification passed; committed `5137e40` and pushed (`feat: implement M3C.2 gameplay depth`) | 2026-11-27 |
 | M3C.3 | Closed without implementation: no confirmed defects or material exploits; balancing moved to M5E | 2026-11-27 |
-| M4 | Complete (deterministic security commander); 244/244 automated tests; manual verification passed; committed and pushed (`feat: implement deterministic security commander`) | 2026-11-27 |
+| M4 | Complete (deterministic security commander); 244/244 automated tests; manual verification passed; committed `2a7376c` and pushed (`feat: implement deterministic security commander`) | 2026-11-27 |
+| M5A | Complete (layered pixel art for the whole facility, fullscreen layout, zoom/pan, tooltips, Space ends the turn); 246/246 automated tests; manual playtest passed; committed and pushed (`feat: implement M5A visual development and gameplay layout`) | 2026-11-27 |

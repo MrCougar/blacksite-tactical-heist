@@ -1,5 +1,6 @@
 extends Control
-## Greybox prototype screen: HUD layout per GDD §10.3 plus input handling.
+## Gameplay screen (M5A layout): fullscreen tactical map with a slim status bar on top, a compact
+## action bar at the bottom, and on-demand panels (security comms, controls). Input handling.
 ## Reads authoritative state from `mission` and sends commands; never mutates state itself.
 
 const ActionResult = preload("res://core/action_result.gd")
@@ -17,7 +18,10 @@ const LEVELS := {"research": ResearchFacility, "security": SecurityFacility, "gr
 
 enum Mode { WALK, QUIET, SPRINT }
 
-const LOG_LINES := 5
+const LOG_LINES := 8
+## HUD bar heights; the fitted map stays clear of them (it may scroll under them when zoomed).
+const TOP_BAR_H := 50
+const ACTION_BAR_H := 72
 const MOVE_KEYS := {
 	KEY_W: Vector2i.UP, KEY_UP: Vector2i.UP,
 	KEY_S: Vector2i.DOWN, KEY_DOWN: Vector2i.DOWN,
@@ -52,11 +56,13 @@ const EQUIPMENT_NAMES := {
 const NOT_TARGETING := -1
 const QUIET_RESULTS := ["Moved.", "Moved quietly."]
 const HELP_TEXT := "CONTROLS
-Move: WASD / arrows    Mode: 1 Walk   2 Quiet   3 Sprint (3 again: length)
-E terminal   I intel (optional)   Enter end turn   Ctrl+Z undo   R restart
-Gear: F decoy  G stun  T takedown   Q door  -  Tab/arrows/click, Enter, Esc
-P patrol preview: 1-6 next moves, W next waypoint, OFF ROUTE unpredictable
-Cones: plain patrol, dots suspicious, hatched pursuit; ROT cam: hollow = next"
+Move  WASD / arrows      Mode  1 Walk  2 Quiet  3 Sprint (3 again: length)
+Act   E terminal  I intel  Q door  F decoy  G stun  T takedown  (Enter confirms a target)
+Turn  Space end turn  Ctrl+Z undo  R restart  P patrol preview
+View  mouse wheel or + / - zoom  right / middle drag pan  0 fit map
+Info  hover the map for details  L security comms  H / F1 this help
+MAP   ring under a guard = alert state  ? checking  ! pursuing  Z down
+      hollow wedge = camera's next facing  HOLD = guard holding an exit"
 
 ## Visible pause for the enemy phase. Tests set this to 0 for a synchronous transition.
 var enemy_phase_delay: float = 0.4
@@ -97,6 +103,15 @@ var _door_button: Button
 var _intel_button: Button
 var _intel_label: Label
 var _patrols_button: Button
+var _hud: Control
+var _top_bar: PanelContainer
+var _action_bar: PanelContainer
+var _comms_panel: PanelContainer
+var _help_panel: PanelContainer
+var _ticker_label: Label
+var _log_button: Button
+var _help_button: Button
+var _help_open: bool = false
 ## The [RESULT] debrief line is logged once per mission end.
 var _result_logged: bool = false
 
@@ -142,13 +157,49 @@ func _unhandled_input(event: InputEvent) -> void:
 		_on_intel_pressed()
 	elif code == KEY_P:
 		_on_patrols_toggled()
-	elif code == KEY_ENTER or code == KEY_KP_ENTER:
+	elif code == KEY_L:
+		_toggle_log()
+	elif code == KEY_H or code == KEY_F1:
+		_toggle_help()
+	elif _view_key(code):
+		pass
+	elif code == KEY_ESCAPE and (_comms_panel.visible or _help_open):
+		_comms_panel.visible = false
+		_help_open = false
+		_refresh()
+	elif code == KEY_SPACE:
+		# Space ends the turn (M5A); Enter is reserved for confirming targets.
 		_on_end_turn_pressed()
 	elif code == KEY_R:
 		_on_restart_pressed()
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+## Zoom keys (M5A): + / - around the map centre, 0 or Home to fit. Returns true if handled.
+func _view_key(code: int) -> bool:
+	var centre := Vector2(_map_view.size.x / 2.0, TOP_BAR_H + (_map_view.size.y - TOP_BAR_H - ACTION_BAR_H) / 2.0)
+	match code:
+		KEY_EQUAL, KEY_KP_ADD:
+			_map_view.zoom_step(1, centre)
+		KEY_MINUS, KEY_KP_SUBTRACT:
+			_map_view.zoom_step(-1, centre)
+		KEY_0, KEY_KP_0, KEY_HOME:
+			_map_view.reset_view()
+		_:
+			return false
+	return true
+
+
+func _toggle_log() -> void:
+	_comms_panel.visible = not _comms_panel.visible
+	_refresh()
+
+
+func _toggle_help() -> void:
+	_help_open = not _help_open
+	_refresh()
 
 
 func _move(direction: Vector2i) -> void:
@@ -208,6 +259,8 @@ func _targeting_input(code: int, shift: bool) -> void:
 		KEY_P:
 			_on_patrols_toggled()
 		_:
+			if _view_key(code):
+				return
 			if EQUIPMENT_KEYS.has(code):
 				_begin_targeting(EQUIPMENT_KEYS[code])
 
@@ -419,6 +472,8 @@ func _refresh() -> void:
 			_objective_label.text += "   Optional: INTEL"
 		_status_label.text = "ENEMY PHASE..." if s.phase == MissionState.Phase.ENEMY else ""
 		_status_label.add_theme_color_override("font_color", Palette.SUSPICION)
+	# Latest comms line, so the log can stay collapsed.
+	_ticker_label.text = _log[_log.size() - 1] if not _log.is_empty() else ""
 	var alert_style: Array = ALERT_STYLE[s.alert_level]
 	_alert_label.text = "%s ALERT %d  %s" % [alert_style[0], s.alert_level, MissionState.ALERT_NAMES[s.alert_level]]
 	_alert_label.add_theme_color_override("font_color", alert_style[1])
@@ -429,16 +484,16 @@ func _refresh() -> void:
 		MissionState.Phase.ENEMY: "ENEMY",
 		MissionState.Phase.ENDED: "ENDED",
 	}[s.phase]
-	_ap_label.text = "AP  %d / %d   [%s]" % [s.ap, rules.ap_per_turn, "#".repeat(s.ap) + "-".repeat(maxi(rules.ap_per_turn - s.ap, 0))]
+	_ap_label.text = "AP  %d / %d  [%s]" % [s.ap, rules.ap_per_turn, "#".repeat(s.ap) + "-".repeat(maxi(rules.ap_per_turn - s.ap, 0))]
 	_files_label.text = "FILES  " + ("ACQUIRED" if s.files_acquired else "NOT ACQUIRED")
 	_files_label.add_theme_color_override("font_color", Palette.OBJECTIVE if s.files_acquired else Palette.TEXT)
 	_intel_label.visible = mission.map.has_intel
 	_intel_label.text = "INTEL (optional)  " + ("COLLECTED" if s.intel_acquired else "NOT COLLECTED")
 	_intel_label.add_theme_color_override("font_color", Palette.OBJECTIVE if s.intel_acquired else Palette.TEXT)
-	_mode_label.text = "MODE  " + _mode_description()
+	_mode_label.text = "MOVE  " + _mode_description()
 	for i in _mode_buttons.size():
 		_mode_buttons[i].button_pressed = i == _mode
-	# Two guards per line so six guards fit the 1280 x 720 layout (M3C.1).
+	# Guard roster (security comms panel): two guards per line.
 	var entries: PackedStringArray = []
 	for g in s.guards:
 		entries.append(("%s  %s%s" % [g.label(), g.state_name(), " (sees you)" if g.sees_player else ""]).rpad(22))
@@ -457,6 +512,9 @@ func _refresh() -> void:
 	_door_button.button_pressed = _targeting == DOOR_ACTION
 	_undo_button.disabled = targeting or not mission.can_undo()
 	_undo_label.text = _undo_status()
+	_undo_button.tooltip_text = _undo_label.text
+	_log_button.button_pressed = _comms_panel.visible
+	_help_button.button_pressed = _help_open
 	var r := mission.rules
 	var labels := [
 		"Decoy [F]\n%d AP  %d/%d" % [r.decoy_cost, s.decoy_charges, r.decoy_charges],
@@ -479,6 +537,9 @@ func _refresh() -> void:
 		_help_label.text = HELP_TEXT
 		_map_view.targets = [] as Array[Vector2i]
 		_map_view.cursor = MapView.NO_TILE
+	# The controls panel opens on request, and by itself while targeting (restrictions, keys).
+	_help_panel.visible = _help_open or targeting
+	_map_view.ensure_visible(s.player_pos)
 	_map_view.queue_redraw()
 
 
@@ -505,123 +566,152 @@ func _build_ui() -> void:
 	theme = _make_theme()
 
 	var background := ColorRect.new()
-	background.color = Palette.BACKGROUND
+	background.color = Color("#05070a")
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
 
-	var root := VBoxContainer.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_theme_constant_override("separation", 6)
-	add_child(root)
-
-	# Top: title, objective, mission status.
-	var top := _panel(root)
-	var top_box := HBoxContainer.new()
-	top_box.add_theme_constant_override("separation", 24)
-	top.add_child(top_box)
-	var title := Label.new()
-	title.text = "BLACKSITE: TACTICAL HEIST"
-	title.add_theme_color_override("font_color", Palette.PLAYER)
-	title.add_theme_font_size_override("font_size", 20)
-	top_box.add_child(title)
-	_objective_label = Label.new()
-	_objective_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_box.add_child(_objective_label)
-	_alert_label = Label.new()
-	top_box.add_child(_alert_label)
-	_status_label = Label.new()
-	top_box.add_child(_status_label)
-
-	# Middle: map (center) and control panel (right).
-	var middle := HBoxContainer.new()
-	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	middle.add_theme_constant_override("separation", 6)
-	root.add_child(middle)
-	# The map view fills the centre area and scales the grid to fit it (D-28).
+	# The map is the fullscreen gameplay view (zoom, pan, tooltips); the HUD floats over it.
 	_map_view = MapView.new()
-	_map_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	middle.add_child(_map_view)
-	_map_view.setup(mission)
+	_map_view.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_map_view)
+	# Level AREAS (optional) name the areas and select the styled ones.
+	_map_view.setup(mission, LEVELS[level_id].get_script_constant_map().get("AREAS", []))
+	_map_view.set_safe_area(TOP_BAR_H, ACTION_BAR_H)
 	_map_view.tile_clicked.connect(_on_map_tile_clicked)
 
-	var right := _panel(middle)
-	right.custom_minimum_size.x = 320
-	var right_box := VBoxContainer.new()
-	right_box.add_theme_constant_override("separation", 6)
-	right.add_child(right_box)
-	_turn_label = _stat_label(right_box)
-	_phase_label = _stat_label(right_box)
-	_ap_label = _stat_label(right_box)
-	_files_label = _stat_label(right_box)
-	_intel_label = _stat_label(right_box, 13)
-	_mode_label = _stat_label(right_box, 14)
-	var mode_row := HBoxContainer.new()
-	right_box.add_child(mode_row)
+	_hud = Control.new()
+	_hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_hud)
+
+	# Top status bar: objective and status (left), turn / AP / alert (right), panel toggles.
+	_top_bar = _panel(_hud)
+	_top_bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_top_bar.offset_bottom = TOP_BAR_H
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 18)
+	_top_bar.add_child(top)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 0)
+	top.add_child(left)
+	_objective_label = _stat_label(left, 14)
+	_objective_label.clip_text = true
+	var status_row := HBoxContainer.new()
+	status_row.add_theme_constant_override("separation", 12)
+	left.add_child(status_row)
+	_status_label = _stat_label(status_row, 13)
+	_ticker_label = _stat_label(status_row, 12)
+	_ticker_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ticker_label.clip_text = true
+	_ticker_label.add_theme_color_override("font_color", Palette.TEXT.darkened(0.35))
+	var stats := GridContainer.new()
+	stats.columns = 3
+	stats.add_theme_constant_override("h_separation", 16)
+	stats.add_theme_constant_override("v_separation", 0)
+	top.add_child(stats)
+	_turn_label = _stat_label(stats, 13)
+	_phase_label = _stat_label(stats, 13)
+	_files_label = _stat_label(stats, 12)
+	_ap_label = _stat_label(stats, 13)
+	_alert_label = _stat_label(stats, 13)
+	_alert_label.mouse_filter = Control.MOUSE_FILTER_PASS # tooltip: alert reason
+	_intel_label = _stat_label(stats, 12)
+	var toggles := HBoxContainer.new()
+	top.add_child(toggles)
+	_log_button = _button(toggles, "Comms [L]", _toggle_log)
+	_log_button.toggle_mode = true
+	_help_button = _button(toggles, "Help [H]", _toggle_help)
+	_help_button.toggle_mode = true
+
+	# Bottom action bar: movement, gear, interaction and turn controls in captioned groups.
+	_action_bar = _panel(_hud)
+	_action_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_action_bar.offset_top = -ACTION_BAR_H
+	_action_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var bar := HBoxContainer.new()
+	bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar.add_theme_constant_override("separation", 22)
+	_action_bar.add_child(bar)
+	var move := _group(bar, "")
+	_mode_label = move[0]
 	for entry in [["Walk [1]", Mode.WALK], ["Quiet [2]", Mode.QUIET], ["Sprint [3]", Mode.SPRINT]]:
-		var button := _button(mode_row, entry[0], _select_mode.bind(entry[1]))
+		var button := _button(move[1], entry[0], _select_mode.bind(entry[1]))
 		button.toggle_mode = true
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_mode_buttons.append(button)
-	var gear_row := HBoxContainer.new()
-	right_box.add_child(gear_row)
+	var gear := _group(bar, "GEAR")
 	for item in [ActionSystem.Equipment.DECOY, ActionSystem.Equipment.STUN, ActionSystem.Equipment.TAKEDOWN]:
-		var gear := _button(gear_row, "", _on_equipment_pressed.bind(item))
-		gear.toggle_mode = true
-		gear.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		gear.add_theme_font_size_override("font_size", 13)
-		_equipment_buttons.append(gear)
-	var interact_row := HBoxContainer.new()
-	right_box.add_child(interact_row)
-	_terminal_button = _button(interact_row, "Term [E] %dAP" % mission.rules.terminal_cost, _on_terminal_pressed)
-	_intel_button = _button(interact_row, "Intel [I] %dAP" % mission.rules.intel_cost, _on_intel_pressed)
-	_door_button = _button(interact_row, "Door [Q] %dAP" % mission.rules.door_cost, _on_equipment_pressed.bind(DOOR_ACTION))
+		var button := _button(gear[1], "", _on_equipment_pressed.bind(item))
+		button.toggle_mode = true
+		button.add_theme_font_size_override("font_size", 11)
+		_equipment_buttons.append(button)
+	var act := _group(bar, "INTERACT")
+	_terminal_button = _button(act[1], "Terminal [E]\n%d AP" % mission.rules.terminal_cost, _on_terminal_pressed)
+	_intel_button = _button(act[1], "Intel [I]\n%d AP" % mission.rules.intel_cost, _on_intel_pressed)
+	_door_button = _button(act[1], "Door [Q]\n%d AP" % mission.rules.door_cost, _on_equipment_pressed.bind(DOOR_ACTION))
 	_door_button.toggle_mode = true
 	for button in [_terminal_button, _intel_button, _door_button]:
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size", 13)
-	_end_turn_button = _button(right_box, "End Turn  [Enter]", _on_end_turn_pressed)
-	var undo_row := HBoxContainer.new()
-	right_box.add_child(undo_row)
-	_undo_button = _button(undo_row, "Undo [Ctrl+Z]", _on_undo_pressed)
-	_patrols_button = _button(undo_row, "Patrols [P]", _on_patrols_toggled)
+		button.add_theme_font_size_override("font_size", 11)
+	var turn := _group(bar, "TURN")
+	_undo_button = _button(turn[1], "Undo\n[Ctrl+Z]", _on_undo_pressed)
+	_patrols_button = _button(turn[1], "Patrols\n[P]", _on_patrols_toggled)
 	_patrols_button.toggle_mode = true
-	_restart_button = _button(undo_row, "Restart [R]", _on_restart_pressed)
-	for button in [_undo_button, _patrols_button, _restart_button]:
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size", 13)
-	_undo_label = Label.new()
-	_undo_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_undo_label.add_theme_font_size_override("font_size", 12)
-	right_box.add_child(_undo_label)
-	# No separators: the M3C.2 intel and preview controls must still fit 1280 x 720.
-	_guards_label = _stat_label(right_box, 14)
+	_restart_button = _button(turn[1], "Restart\n[R]", _on_restart_pressed)
+	_end_turn_button = _button(turn[1], "END TURN\n[Space]", _on_end_turn_pressed)
+	_end_turn_button.custom_minimum_size.x = 110
+	for button in [_undo_button, _patrols_button, _restart_button, _end_turn_button]:
+		button.add_theme_font_size_override("font_size", 11)
 
-	# Bottom: communications / event log (left) and controls (right).
-	var bottom := _panel(root)
-	# Fixed height (fits 5 log lines and the 6-line help) so the map never resizes as the log fills.
-	bottom.custom_minimum_size.y = 144
-	var bottom_row := HBoxContainer.new()
-	bottom_row.add_theme_constant_override("separation", 16)
-	bottom.add_child(bottom_row)
-	var log_box := VBoxContainer.new()
-	log_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom_row.add_child(log_box)
-	var log_title := Label.new()
-	log_title.text = "SECURITY COMMS / EVENT LOG"
-	log_title.add_theme_color_override("font_color", Palette.WALL.lightened(0.3))
-	log_title.add_theme_font_size_override("font_size", 12)
-	log_box.add_child(log_title)
-	_log_label = Label.new()
-	_log_label.add_theme_font_size_override("font_size", 13)
-	_log_label.clip_text = true
-	log_box.add_child(_log_label)
-	_help_label = Label.new()
-	_help_label.custom_minimum_size.x = 470
+	# Security comms (collapsible, L): event log, guard roster, undo status.
+	_comms_panel = _panel(_hud)
+	_comms_panel.anchor_top = 1.0
+	_comms_panel.anchor_bottom = 1.0
+	_comms_panel.offset_left = 8
+	_comms_panel.offset_right = 548
+	_comms_panel.offset_bottom = -ACTION_BAR_H - 8
+	_comms_panel.offset_top = -ACTION_BAR_H - 8
+	_comms_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_comms_panel.visible = false
+	var comms := VBoxContainer.new()
+	_comms_panel.add_child(comms)
+	var comms_title := _stat_label(comms, 11)
+	comms_title.text = "SECURITY COMMS / EVENT LOG"
+	comms_title.add_theme_color_override("font_color", Palette.PLAYER.darkened(0.2))
+	_log_label = _stat_label(comms, 12)
+	_log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_log_label.custom_minimum_size.x = 516 # wrap width (panel width minus margins)
+	_guards_label = _stat_label(comms, 12)
+	_undo_label = _stat_label(comms, 11)
+	_undo_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_undo_label.custom_minimum_size.x = 516
+
+	# Controls / targeting help (H or F1; also shown while targeting).
+	_help_panel = _panel(_hud)
+	_help_panel.anchor_left = 1.0
+	_help_panel.anchor_right = 1.0
+	_help_panel.offset_right = -8
+	_help_panel.offset_left = -548
+	_help_panel.offset_top = TOP_BAR_H + 8
+	_help_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_help_panel.visible = false
+	_help_label = _stat_label(_help_panel, 12)
 	_help_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_help_label.add_theme_font_size_override("font_size", 12)
+	_help_label.custom_minimum_size.x = 516
 	_help_label.text = HELP_TEXT
-	bottom_row.add_child(_help_label)
+
+
+## Captioned button group for the action bar: returns [caption label, button row].
+func _group(parent: Control, caption: String) -> Array:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	parent.add_child(box)
+	var label := _stat_label(box, 10)
+	label.text = caption
+	label.add_theme_color_override("font_color", Palette.PLAYER.darkened(0.25))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	box.add_child(row)
+	return [label, row]
 
 
 func _panel(parent: Control) -> PanelContainer:
@@ -651,27 +741,37 @@ func _make_theme() -> Theme:
 	var t := Theme.new()
 	t.set_color("font_color", "Label", Palette.TEXT)
 	t.set_color("font_color", "Button", Palette.TEXT)
-	t.set_color("font_pressed_color", "Button", Palette.BACKGROUND)
+	t.set_color("font_pressed_color", "Button", Palette.PLAYER)
+	t.set_color("font_hover_pressed_color", "Button", Palette.PLAYER)
 	t.set_color("font_disabled_color", "Button", Palette.WALL)
+	t.set_font_size("font_size", "Button", 12)
 	var panel := StyleBoxFlat.new()
-	panel.bg_color = Palette.HUD_PANEL
-	panel.border_color = Palette.WALL.darkened(0.3)
+	panel.bg_color = Color(0.03, 0.045, 0.06, 0.9)
+	panel.border_color = Color("#1f4450")
 	panel.set_border_width_all(1)
-	panel.set_content_margin_all(10)
+	panel.set_content_margin_all(6)
+	panel.content_margin_left = 12
+	panel.content_margin_right = 12
 	t.set_stylebox("panel", "PanelContainer", panel)
+	var tip := panel.duplicate() as StyleBoxFlat
+	tip.border_color = Palette.PLAYER.darkened(0.3)
+	t.set_stylebox("panel", "TooltipPanel", tip)
+	t.set_color("font_color", "TooltipLabel", Palette.TEXT)
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = Palette.FLOOR
-	normal.border_color = Palette.PLAYER.darkened(0.4)
+	normal.bg_color = Color("#0d151c")
+	normal.border_color = Color("#22404a")
 	normal.set_border_width_all(1)
-	normal.set_content_margin_all(6)
+	normal.set_content_margin_all(4)
+	normal.content_margin_left = 8
+	normal.content_margin_right = 8
 	var hover := normal.duplicate() as StyleBoxFlat
 	hover.border_color = Palette.PLAYER
 	var pressed := normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = Palette.PLAYER
+	pressed.bg_color = Color("#123c42")
 	pressed.border_color = Palette.PLAYER
 	var disabled := normal.duplicate() as StyleBoxFlat
-	disabled.bg_color = Palette.HUD_PANEL
-	disabled.border_color = Palette.WALL.darkened(0.3)
+	disabled.bg_color = Color("#0a1015")
+	disabled.border_color = Color("#18232b")
 	t.set_stylebox("normal", "Button", normal)
 	t.set_stylebox("hover", "Button", hover)
 	t.set_stylebox("pressed", "Button", pressed)

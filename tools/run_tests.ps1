@@ -13,6 +13,8 @@ if (-not $env:GODOT_BIN -or -not (Test-Path -LiteralPath $env:GODOT_BIN -PathTyp
 $projectRoot = Split-Path -Parent $PSScriptRoot
 # Godot writes errors to stderr; keep them as output lines instead of terminating (PowerShell 5.1).
 $ErrorActionPreference = 'Continue'
+# Import PNG assets first (M5A): a fresh clone has no .godot/imported cache. Takes a few seconds.
+& $env:GODOT_BIN --headless --path $projectRoot --import 2>&1 | Out-Null
 $output = & $env:GODOT_BIN --headless --path $projectRoot --script res://tests/run_tests.gd 2>&1 | ForEach-Object { "$_" }
 $exitCode = $LASTEXITCODE
 $output | ForEach-Object { Write-Host $_ }

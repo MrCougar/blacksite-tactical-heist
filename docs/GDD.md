@@ -103,7 +103,7 @@ Notes:
 - Movement targets must be inside the grid, walkable (floor or extraction) and not occupied by a guard. Walls, the terminal, guards and out-of-bounds tiles are rejected.
 - **Sprint** (D-23): the player chooses a direction and a distance of 1–3 tiles. The entire path is validated (bounds, walls, guards) **before** AP is charged; an invalid path is rejected at no cost. Guards do not move during the player phase, so a validated path stays valid.
 - Each input produces at most one action; held-key repeats do not generate extra moves.
-- Input: keyboard movement (WASD/arrows), movement-mode keys 1/2/3 (Walk/Quiet/Sprint; pressing 3 again cycles the sprint distance 3 → 2 → 1) and HUD controls. Mouse-based movement is deferred to M5 (D-24).
+- Input: keyboard movement (WASD/arrows), movement-mode keys 1/2/3 (Walk/Quiet/Sprint; pressing 3 again cycles the sprint distance 3 → 2 → 1) and HUD controls. **Space** ends the turn; **Enter** only confirms a target (M5A). Mouse-based movement is deferred to M5 (D-24).
 
 ### 5.2 Terminal interaction
 
@@ -225,6 +225,8 @@ A guard captures the player only when **all** hold at the **start of that guard'
 4. The player has had **at least one player phase since that guard's most recent new detection** (implemented as `detection_turn < current turn`).
 
 Moving adjacent to a guard never causes an immediate capture: capture is only checked at guard activation. Capture ends the mission (loss); all gameplay actions are rejected until restart.
+
+**Planned revision (D-45, approved 2026-11-27, to be implemented in M5E; not yet active):** immediate capture when the player occupies the orthogonally adjacent tile directly in front of an active guard, regardless of the guard's state; side and rear adjacency do not trigger capture on their own; normal detection and pursuit beyond adjacent range are unchanged.
 
 ### 6.7 Information sharing (D-21)
 
@@ -392,6 +394,8 @@ A **deterministic security commander** (M4) coordinates the existing guards when
 
 Dark cyberpunk atmosphere with minimalist tactical visuals: readable grid tiles, geometric/simplified sprites, subtle environmental lighting, clearly differentiated enemy vision indicators, consistent HUD panels.
 
+**M5A direction (approved; facility-wide rollout pending visual review):** cinematic cyberpunk pixel art inspired by REPLACED, adapted to the top-down grid with simulated 3D depth through layered 2D artwork: walls with visible thickness (cap plus south face), dimensional furniture, machinery and doors that rise above their tile, contact shadows, soft additive lighting and restrained cyan, crimson, amber and violet neon. Art is 32 px per tile: original PNG sprite sheets and tilesets in `assets/art/` (bootstrapped by `tools/art/generate_art.gd`, then editable). Each area has its own theme (floor, wall-face decor, furniture, ambient light): Security Office (carpet, monitor walls, console desk, intelligence locker), Server Room (raised floor, racks), Research Lab (clean tiles, lab benches, terminal), Storage (concrete, shelving, crates), Atrium (stone, screens, pillars), Break Room (warm tiles, vending machines, table), Loading Dock (hazard bands, shutters), Maintenance (diamond plate, pipes, pump plant), Vehicle Bay (asphalt, lanes, security van, extraction lift pad). Objectives are real props (terminal, locker, lift pad) with a green chevron while pending. Characters are 32 x 48 sprites in four directions; guards wear light steel armour with crimson accents, the operative is dark with cyan accents. Objects and characters are drawn row by row so nearer rows overlap farther ones; every footprint is unchanged.
+
 ### 10.2 Palette (initial)
 
 | Role | Hex |
@@ -408,11 +412,14 @@ Dark cyberpunk atmosphere with minimalist tactical visuals: readable grid tiles,
 
 ### 10.3 HUD layout
 
-- **Top:** mission objective and security alert level.
-- **Center:** playable facility map.
-- **Right:** turn counter, action points, files and optional-intelligence status, movement mode, equipment (with charges), interactions (terminal, intel, door), end turn, undo / patrol preview / restart, guard states.
+Since M5A the map is the fullscreen gameplay view and the HUD floats over it:
+- **Top status bar:** objective, mission status banner and the latest comms line; turn, phase, AP, alert, files and optional-intelligence status; Comms and Help toggles.
+- **Bottom action bar:** movement mode (Walk / Quiet / Sprint), gear (with charges), interactions (terminal, intel, door), and turn controls (undo, patrol preview, restart, end turn), in captioned groups.
+- **Security comms panel** (L, collapsible): event log, guard roster, undo status.
+- **Help panel** (H or F1): controls and map legend; it also opens by itself during targeting with the item's restrictions.
+- **On the map:** no persistent entity labels. Hovering a tile shows a tooltip (area, guard id, state and facing, camera rotation, door state, objective, who watches the tile). Contextual icons appear over guards only when they are not patrolling: `?` checking, `!` pursuing, `Z` down; a coloured ring under a guard marks its alert state.
 - **Results:** the end banner and a `[RESULT]` log line state the outcome and whether the optional intelligence was collected.
-- **Bottom:** security communications and event log.
+- Complete menus and settings: M5D.
 
 ### 10.4 Accessibility
 
@@ -420,11 +427,11 @@ Color is never the sole indicator of a gameplay state. Alert levels, guard state
 
 ### 10.5 Map presentation and scaling (D-28)
 
-- The map fills the centre area and scales to fit it. Tiles are whole pixels between 16 and 64 px, and the grid is centred. At the 1280 × 720 baseline the 24 × 18 facility draws at 28 px per tile.
+- The map fits the area between the HUD bars and is centred. Fitted tiles are whole pixels between 16 and 64 px, rounded down to a multiple of 8 for crisp art; at the 1280 × 720 baseline the 24 × 18 facility draws at 32 px per tile.
+- **Zoom and pan (M5A):** mouse wheel or + / - zoom in steps (32, 48, 64, 96, 128 px) around the cursor or the centre; right or middle drag pans; 0 or Home returns to the fitted view. While zoomed, the view follows the player when they near the edge. An axis on which the whole grid fits stays centred.
 - Markers, doors, overlays and patterns scale together. Text tags keep a minimum of 8 px.
 - Resizing never changes the logical grid. Mouse targeting and drawing use the same pixel ↔ tile conversion.
-- To fit six guards and the larger map at 1280 × 720, the guard list shows two guards per line, and the bottom panel has a fixed height so the map does not resize as the log fills.
-- Camera controls (zoom, pan) and the final interface redesign are deferred to M5.
+- The guard roster (comms panel) shows two guards per line.
 
 ### 10.6 Patrol and camera preview (M3C.2, D-29, D-36)
 

@@ -4,6 +4,23 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added — M5A facility-wide art (approved)
+- All nine areas themed with floors, wall-face decor, furniture (console desk, lab benches, crates, pillars, server racks), multi-tile props (table, pump plant, security van) and ambient light; objective props (terminal, intelligence locker, extraction lift pad) with pending-objective chevrons.
+- Guards repainted in light steel with crimson accents.
+
+### Changed — M5A
+- M5A review: approved after manual playtesting. Front-tile capture revision approved and recorded for M5E (D-45).
+- End Turn moved from Enter to Space; Enter only confirms targets.
+- Static environment draw commands built once and replayed (about 3 ms per full redraw at 1280 x 720).
+
+### Added — M5A revised visual prototype and gameplay layout (approved)
+- Layered 3/4 pixel art for the Server Room (walls with faces, racks, doors, contact shadows, additive lights); 32 x 48 four-direction player and guard sprites, camera sprites; PNG sheets in `assets/art/` with a bootstrap generator (`tools/art/generate_art.gd`).
+- Fullscreen map with zoom and pan; top status bar, compact action bar, collapsible comms (L), controls panel (H / F1); hover tooltips and contextual state icons replace persistent entity labels.
+- Test wrapper imports assets first; 2 new view tests (246 total); the baseline layout test updated for the fullscreen map.
+
+### Removed — M5A
+- Revision 1 code-defined sprites (`scenes/art/pixel_art.gd`), the permanent side panel and the persistent map labels.
+
 ### Added — M3C.2 gameplay depth
 - Rotating cameras (D-36): 2–3 cardinal facings, one step at the end of each enemy phase with immediate re-evaluation; next facing and next coverage shown. Three facility cameras rotate, two stay stationary.
 - Patrol schedules (D-37): per-waypoint waits and look stops, loop or back-and-forth routes; applied to all six facility guards.

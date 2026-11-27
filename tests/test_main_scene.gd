@@ -50,8 +50,10 @@ func test_main_scene_launches_and_hud_tracks_state() -> void:
 	assert_true(main._log_label.text.contains("[DENIED]"), "invalid action feedback shown")
 
 	_key(main, KEY_ENTER)
+	assert_eq(main.mission.state.turn, 1, "Enter no longer ends the turn (it only confirms targets)")
+	_key(main, KEY_SPACE)
 	_hud_matches_state(main, "after end turn")
-	assert_eq(main.mission.state.turn, 2, "Enter ends the turn")
+	assert_eq(main.mission.state.turn, 2, "Space ends the turn")
 
 	_key(main, KEY_R)
 	assert_eq(main.mission.state.player_pos, Vector2i(1, 1), "R restarts")

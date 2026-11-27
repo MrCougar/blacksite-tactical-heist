@@ -259,9 +259,16 @@ Acceptance criteria:
 
 ## M5 — Visual assets, animation, audio, interface, balancing
 
-**Scope:** final palette application, sprites, lighting, animation, audio, HUD polish, mouse-based movement (deferred from M1, D-24), final mission layout, replayability (D-13). Sub-stages are defined when M5 starts; comprehensive gameplay balancing is the final sub-stage, **M5E**, after visual and audio development.
+**Scope:** final palette application, sprites, lighting, animation, audio, HUD polish, mouse-based movement (deferred from M1, D-24), final mission layout, replayability (D-13). Comprehensive gameplay balancing is the final sub-stage, **M5E**, after visual and audio development.
 
-**M5E — Comprehensive gameplay balancing (moved from M3C.3, 2026-11-27):** difficulty targets (D-30), quiet movement cost (D-27), the line-of-sight capture delay (D-25), patrol-preview difficulty, and tuning of all mission content. Balance changes only through configuration resources. Criteria: measured targets met and recorded; every change justified in the CHANGELOG; all tests pass; playtest feedback recorded.
+**Sub-stages (revised 2026-11-27):**
+- **M5A — Visual development and core gameplay layout** (complete 2026-11-27): REPLACED-inspired layered pixel art (prototype: Server Room, then the whole facility after approval); fullscreen map with zoom and pan, compact action bar, contextual indicators and tooltips, collapsible comms, on-demand controls. Status: complete (2026-11-27); manual playtest passed.
+- **M5B — Animations and visual effects** (next): smooth movement, directional animation, guard turning and takedown, decoy and stun effects, door animation, objective, detection, alert, capture and extraction feedback.
+- **M5C:** to be defined (candidates: audio, mouse movement D-24, replayability D-13).
+- **M5D — Menus and settings:** complete menus and settings.
+- **M5E — Comprehensive gameplay balancing** (below).
+
+**M5E — Comprehensive gameplay balancing (moved from M3C.3, 2026-11-27):** the approved front-tile capture revision (D-45), difficulty targets (D-30), quiet movement cost (D-27), the line-of-sight capture delay (D-25), patrol-preview difficulty, and tuning of all mission content. Balance changes only through configuration resources. Criteria: measured targets met and recorded; every change justified in the CHANGELOG; all tests pass; playtest feedback recorded.
 
 Acceptance criteria:
 1. All HUD regions per GDD §10.3 present; every state indicator passes the "no color-only" checklist.2. Animations are driven by events and do not affect simulation results (replay hash identical with animations on/off).

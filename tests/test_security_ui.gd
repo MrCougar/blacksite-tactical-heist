@@ -89,9 +89,9 @@ func test_door_refusals_are_explained() -> void:
 func test_documented_key_route_wins_undetected() -> void:
 	var main := _launch()
 	var m = main.mission
-	var keys := {"S": KEY_S, "D": KEY_D, "W": KEY_W, "E": KEY_E, "Q": KEY_Q, "1": KEY_1, "2": KEY_2, "Enter": KEY_ENTER}
-	var turns := ["S D D D Enter", "S S D D Enter", "W D D D Enter", "2 W Enter", "E Enter", "Enter",
-			"2 D Enter", "1 S S Q Enter S Enter", "S S S"]
+	var keys := {"S": KEY_S, "D": KEY_D, "W": KEY_W, "E": KEY_E, "Q": KEY_Q, "1": KEY_1, "2": KEY_2, "Enter": KEY_ENTER, "Space": KEY_SPACE}
+	var turns := ["S D D D Space", "S S D D Space", "W D D D Space", "2 W Space", "E Space", "Space",
+			"2 D Space", "1 S S Q Enter S Space", "S S S"]
 	for turn in turns:
 		for k in turn.split(" "):
 			_key(main, keys[k])
