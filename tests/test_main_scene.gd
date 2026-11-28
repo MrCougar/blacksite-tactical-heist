@@ -120,7 +120,7 @@ func test_movement_mode_controls() -> void:
 	assert_true(main._mode_label.text.contains("WALK"), "walk mode by default")
 	_key(main, KEY_2)
 	assert_true(main._mode_label.text.contains("QUIET"), "2 selects quiet")
-	assert_true(main._mode_buttons[1].button_pressed, "quiet button shown as selected")
+	assert_true(main.wheel_items()[1]["active"] and main._mode_icon.icon_name == "quiet", "quiet shown as selected (wheel and HUD)")
 	_key(main, KEY_D)
 	assert_eq(m.state.ap, m.rules.ap_per_turn - 2, "quiet move via keyboard costs 2 AP")
 	main._on_end_turn_pressed()

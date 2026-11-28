@@ -76,8 +76,8 @@ func sprint(direction: Vector2i, tiles: int) -> ActionResult:
 	_turns.spend_ap(_rules.sprint_cost)
 	for i in tiles:
 		var detected := _complete_step(_state.player_pos + direction, _rules.noise_sprint)
-		if _state.mission_complete:
-			break
+		if _state.phase == MissionState.Phase.ENDED:
+			break # extraction or capture
 		if detected:
 			return _step_result(true, "Sprint stopped after %d of %d tiles: you were spotted." % [i + 1, tiles])
 	return _step_result(false, "Sprinted %d tiles (noisy)." % tiles)
@@ -335,6 +335,8 @@ func _complete_step(target: Vector2i, noise_radius: int) -> bool:
 
 
 func _step_result(detected: bool, message: String) -> ActionResult:
+	if _state.mission_failed and _guards.captor != null:
+		return ActionResult.new(true, ActionResult.Code.OK, "Captured by %s. Mission failed." % _guards.captor.label())
 	if _state.mission_complete:
 		return ActionResult.new(true, ActionResult.Code.OK, "Extraction reached with the research files. Mission complete.")
 	if _state.player_pos == _map.extraction:

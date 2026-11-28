@@ -50,9 +50,9 @@ func test_map_fits_baseline_window_without_overlap() -> void:
 	var map_area: Rect2 = view.get_global_rect()
 	var grid_global := Rect2(map_area.position + view.grid_rect_px().position, view.grid_rect_px().size)
 	assert_true(Rect2(Vector2.ZERO, Vector2(1280, 720)).encloses(grid_global), "map inside the 1280 x 720 window (%s)" % grid_global)
-	# M5A: the map is fullscreen and the HUD floats over it; at the default (fitted) zoom the grid
-	# stays clear of the top status bar and the bottom action bar.
-	for bar in [main._top_bar, main._action_bar]:
+	# M5A / M5E: the map is fullscreen and the HUD floats over it; at the default (fitted) zoom the
+	# grid stays clear of the status row, the system buttons and the command row.
+	for bar in [main._status_panel, main._system_bar, main._command_bar]:
 		assert_true(not grid_global.intersects((bar as Control).get_global_rect()), "fitted map clear of %s" % (bar as Control).get_global_rect())
 	_check_alignment(view, "1280x720")
 	var whole: Rect2 = main.get_global_rect()

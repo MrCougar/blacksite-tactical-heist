@@ -166,8 +166,14 @@ func test_hud_fits_at_the_largest_interface_scale() -> void:
 	app.start_mission()
 	var largest: float = GameSettings.UI_SCALES[GameSettings.UI_SCALES.size() - 1]
 	var logical := Vector2(1280, 720) / largest
-	assert_true(app.game._action_bar.get_combined_minimum_size().x <= logical.x, "action bar (%.0f px) fits %.0f px" % [app.game._action_bar.get_combined_minimum_size().x, logical.x])
-	assert_true(app.game._top_bar.get_combined_minimum_size().x <= logical.x, "top bar (%.0f px) fits" % app.game._top_bar.get_combined_minimum_size().x)
+	var game: Control = app.game
+	# Widest case: an interaction is offered, so the command row shows all its buttons.
+	game._interact_button.visible = true
+	var top: float = game._status_panel.get_combined_minimum_size().x + game._system_bar.get_combined_minimum_size().x + 24.0
+	var bottom: float = game._command_bar.get_combined_minimum_size().x + 0.4 * logical.x + 16.0
+	assert_true(top <= logical.x, "status row and system buttons (%.0f px) fit %.0f px" % [top, logical.x])
+	assert_true(bottom <= logical.x, "command row and message ticker (%.0f px) fit" % bottom)
+	assert_true(game._status_panel.get_combined_minimum_size().y + 4.0 <= game.HUD_TOP and game._command_bar.get_combined_minimum_size().y + 4.0 <= game.HUD_BOTTOM, "rows inside their bands")
 	await _close(app)
 
 
@@ -200,18 +206,36 @@ func test_reference_screens_use_the_current_controls() -> void:
 			assert_true(how_to.contains(entry[1]), "How to Play lists '%s'" % entry[1])
 			for key in Controls.entry_keys(entry):
 				assert_true(how_to.contains(key), "key cap %s" % key)
-	for rule in Controls.RULES:
-		assert_true(how_to.contains(rule[0]), "rules section %s" % rule[0])
+	for tab in Controls.TABS:
+		assert_true(how_to.contains(tab), "field manual tab %s" % tab)
+		for card in Controls.manual(tab):
+			assert_true(how_to.contains(card[0]), "manual card %s" % card[0])
+			for paragraph in String(card[1]).split("\n"):
+				assert_true(how_to.contains(paragraph), "card text shown (%s)" % paragraph)
+			assert_true(not String(card[1]).contains("{"), "every placeholder filled in %s" % card[0])
 	app._open_sub(App.Screen.HOW_TO)
 	await tree.process_frame
+	assert_eq(app.manual_tab(), 0, "opens on the first tab")
+	assert_true(app._manual_pages[0].visible and not app._manual_pages[3].visible, "one page at a time")
+	var right := InputEventKey.new()
+	right.physical_keycode = KEY_RIGHT
+	right.pressed = true
+	for i in 3:
+		app._input(right)
+	assert_true(app.manual_tab() == 3 and app._manual_pages[3].visible, "Right walks to the Controls tab")
+	app._manual_buttons[1].emit_signal("pressed")
+	assert_eq(app.manual_tab(), 1, "clicking a tab opens it")
+	app.show_manual_tab(3)
 	await tree.process_frame
+	await tree.process_frame
+	var frame: Control = (app._screens[App.Screen.HOW_TO] as Control).get_child(0)
+	assert_true(frame.get_combined_minimum_size().y <= 720.0, "the manual fits the window (%.0f px)" % frame.get_combined_minimum_size().y)
 	var scroll: ScrollContainer = app._scrolls[App.Screen.HOW_TO][0]
-	assert_true(scroll.size.y + 160.0 <= 720.0, "the frame fits the window (scroll area %.0f px)" % scroll.size.y)
 	var down := InputEventKey.new()
 	down.physical_keycode = KEY_PAGEDOWN
 	down.pressed = true
 	app._input(down)
-	assert_true(scroll.scroll_vertical > 0, "Page Down scrolls How to Play")
+	assert_true(scroll.scroll_vertical > 0, "Page Down scrolls the Controls tab")
 	var game: Control = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	tree.root.add_child(game)
 	assert_eq(game._help_label.text, Controls.help_text(), "the in-game panel uses the same reference")

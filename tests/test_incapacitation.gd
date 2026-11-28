@@ -54,19 +54,20 @@ func test_incapacitated_guard_ignores_noise_and_reports() -> void:
 
 
 func test_incapacitated_guard_cannot_capture() -> void:
-	# Pursuing guard facing the adjacent player, reaction opportunity already granted.
-	var m := room_mission(Vector2i(3, 3), [guard_spec(1, Vector2i(4, 3), Vector2i.LEFT)])
-	var g: Guard = m.state.guards[0]
-	g.detection_turn = 0
-	assert_eq(g.state, Guard.State.PURSUE, "precondition: pursuing")
+	# Stun from (2,3) (two tiles in front: seen, not adjacent), then step into the front tile (3,3)
+	# of the downed guard and stay there through an enemy phase (D-45 front-tile rule).
+	var m := room_mission(Vector2i(2, 3), [guard_spec(1, Vector2i(4, 3), Vector2i.LEFT)])
+	assert_eq(m.state.guards[0].state, Guard.State.PURSUE, "precondition: pursuing")
 	m.use_equipment(STUN, Vector2i(4, 3))
+	m.move(Vector2i.RIGHT, WALK)
+	assert_true(not m.state.mission_failed, "no capture on stepping in front of a downed guard")
 	_phase(m)
 	assert_true(not m.state.mission_failed, "incapacitated guard cannot capture")
 
 
 func test_stun_duration_two_complete_enemy_phases() -> void:
-	# Player (3,3) faces the guard (4,3) which faces left: it will see the player on recovery.
-	var m := room_mission(Vector2i(3, 3), [guard_spec(1, Vector2i(4, 3), Vector2i.LEFT)])
+	# Player (2,3), two tiles in front of the guard (4,3) facing left: it will see the player on recovery.
+	var m := room_mission(Vector2i(2, 3), [guard_spec(1, Vector2i(4, 3), Vector2i.LEFT)])
 	var g: Guard = m.state.guards[0]
 	m.use_equipment(STUN, Vector2i(4, 3))
 	_phase(m) # enemy phase 1
@@ -77,11 +78,12 @@ func test_stun_duration_two_complete_enemy_phases() -> void:
 	assert_true(not m.state.mission_failed, "no capture during the final disabled phase")
 	assert_eq(g.pos, Vector2i(4, 3), "no movement during the final disabled phase")
 	assert_true(g.state == Guard.State.SEARCH or g.state == Guard.State.PURSUE, "active again after phase 2")
-	assert_eq(g.state, Guard.State.PURSUE, "recovered guard sees the player standing in front of it")
+	assert_eq(g.state, Guard.State.PURSUE, "recovered guard sees the player in front of it")
 	assert_eq(g.detection_turn, 2, "detection dated to recovery turn")
+	assert_true(not m.state.mission_failed, "not adjacent: no capture on recovery")
 	m.end_turn()
-	m.run_enemy_phase() # player stayed: capture now legal
-	assert_true(m.state.mission_failed, "capture possible only after the player had a turn")
+	m.run_enemy_phase() # player stayed: the pursuer steps up and faces them
+	assert_true(m.state.mission_failed, "captured in the pursuer's first activation (no grace period, D-45)")
 
 
 func test_takedown_duration_three_phases() -> void:
@@ -141,9 +143,9 @@ func test_restart_restores_inventory_and_guards() -> void:
 	var fresh := room_mission(Vector2i(3, 3), guards).state.to_dict()
 	var m := room_mission(Vector2i(3, 3), guards)
 	assert_true(m.use_equipment(TAKEDOWN, Vector2i(4, 3)).ok, "takedown G1")
-	assert_true(m.use_equipment(DECOY, Vector2i(2, 3)).ok, "decoy")
+	assert_true(m.use_equipment(STUN, Vector2i(3, 1)).ok, "stun G2")
 	_phase(m)
-	assert_true(m.use_equipment(STUN, m.state.guards[1].pos).ok, "stun G2 (it moved toward the decoy)")
+	assert_true(m.use_equipment(DECOY, Vector2i(2, 3)).ok, "decoy")
 	assert_eq([m.state.decoy_charges, m.state.stun_charges], [1, 0], "precondition: inventory spent")
 	assert_true(m.state.to_dict() != fresh, "precondition: state changed")
 	m.restart()

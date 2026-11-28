@@ -1,7 +1,12 @@
 extends Control
-## Gameplay screen (M5A layout): fullscreen tactical map with a slim status bar on top, a compact
-## action bar at the bottom, and on-demand panels (security comms, controls). Input handling.
-## Reads authoritative state from `mission` and sends commands; never mutates state itself.
+## Gameplay screen: the fullscreen tactical map with a minimal floating HUD (M5E). Always visible:
+## a status row top left (AP, movement mode, alert, objectives toggle), system buttons top right
+## (comms, controls, HUD toggle, pause menu), a command row bottom right (contextual interaction,
+## undo, patrol preview, action wheel, End Turn) and the latest security message bottom left.
+## Objectives, security comms and the controls panel expand on request; the radial action wheel
+## (Q, the wheel button or a short right click) holds the movement modes and gear; V hides the HUD.
+## Everything is playable with the mouse alone. Reads authoritative state from `mission` and sends
+## commands; never mutates state itself.
 ## M5D: hosted by scenes/app.gd (menus); it asks for the pause menu (Esc) and reports the mission
 ## end; it also runs stand-alone (tests). Restarting a mission in progress asks first (D-46).
 
@@ -11,8 +16,11 @@ signal mission_finished(success: bool)
 
 const ActionResult = preload("res://core/action_result.gd")
 const ActionSystem = preload("res://core/action_system.gd")
+const ActionWheel = preload("res://scenes/ui/action_wheel.gd")
 const AudioDirector = preload("res://scenes/audio/audio_director.gd")
 const Guard = preload("res://core/guard.gd")
+const IconButton = preload("res://scenes/ui/icon_button.gd")
+const IconView = preload("res://scenes/ui/icon_view.gd")
 const MapView = preload("res://scenes/map_view.gd")
 const Mission = preload("res://core/mission.gd")
 const MissionMap = preload("res://core/mission_map.gd")
@@ -30,9 +38,10 @@ const LEVELS := {"research": ResearchFacility, "security": SecurityFacility, "gr
 enum Mode { WALK, QUIET, SPRINT }
 
 const LOG_LINES := 8
-## HUD bar heights; the fitted map stays clear of them (it may scroll under them when zoomed).
-const TOP_BAR_H := 50
-const ACTION_BAR_H := 72
+## Screen bands the HUD rows use (M5E); the fitted map keeps clear of them while the HUD is shown
+## (it may scroll under them when zoomed). Hiding the HUD gives the map the whole screen.
+const HUD_TOP := 44
+const HUD_BOTTOM := 56
 ## Keyboard actions (KeyBindings, remappable in Settings) and what they do here.
 const MOVE_ACTIONS := {
 	"move_up": Vector2i.UP, "move_down": Vector2i.DOWN, "move_left": Vector2i.LEFT, "move_right": Vector2i.RIGHT,
@@ -61,6 +70,7 @@ const EQUIPMENT_NAMES := {
 	ActionSystem.Equipment.STUN: "STUN",
 	ActionSystem.Equipment.TAKEDOWN: "TAKEDOWN",
 }
+const MODE_IDS := ["walk", "quiet", "sprint"]
 const NOT_TARGETING := -1
 const QUIET_RESULTS := ["Moved.", "Moved quietly."]
 
@@ -75,24 +85,66 @@ var _sprint_tiles: int = 3
 var _map_view: MapView
 ## M5C sound (presentation only).
 var _audio: AudioDirector
+var _hud: Control
+## Status row (top left): AP, movement mode, alert, objectives toggle.
+var _status_panel: PanelContainer
+var _ap_label: Label
+var _ap_pips: Control
+var _mode_icon: Control
+var _mode_label: Label
+var _alert_label: Label
+var _info_button: Button
+## System buttons (top right).
+var _system_bar: HBoxContainer
+var _log_button: Button
+var _help_button: Button
+var _hud_button: Button
+var _menu_button: Button
+## Command row (bottom right).
+var _command_bar: PanelContainer
+## Contextual interaction (E); its text names the action and its AP cost. Hidden when there is none.
+var _interact_button: Button
+var _undo_button: Button
+var _patrols_button: Button
+var _wheel_button: Button
+var _end_turn_button: Button
+## Latest security message (bottom left); click to expand the comms panel.
+var _ticker: Button
+## Expandable panels.
+var _info_panel: PanelContainer
 var _objective_label: Label
-var _status_label: Label
+var _files_label: Label
+var _intel_label: Label
 var _turn_label: Label
 var _phase_label: Label
-var _ap_label: Label
-var _files_label: Label
-var _mode_label: Label
-var _mode_buttons: Array[Button] = []
+var _comms_panel: PanelContainer
+var _log_label: Label
 var _guards_label: Label
-## Contextual interaction button (E); its text names the action and its AP cost.
-var _interact_button: Button
+var _undo_label: Label
+var _help_panel: PanelContainer
+var _help_label: Label
+var _info_open: bool = false
+var _comms_open: bool = false
+var _help_open: bool = false
+## Banner (top centre): enemy phase, targeting (with mouse confirm / cancel), mission result.
+var _banner: PanelContainer
+var _status_label: Label
+var _target_confirm: Button
+var _target_cancel: Button
+## Radial action wheel (M5E) and the HUD visibility toggle.
+var _wheel: ActionWheel
+var _hud_hidden: bool = false
+var _hud_restore: Button
+## Minimal HUD (shown while the HUD is hidden): AP counter top left, wheel button and restore
+## button bottom right.
+var _mini_ap: PanelContainer
+var _mini_ap_label: Label
+var _mini_ap_pips: Control
+var _mini_bar: HBoxContainer
+var _mini_wheel: Button
+var _hud_rows: Array[Control] = []
 ## Last movement direction: the interaction prefers the object in front (presentation state).
 var _facing: Vector2i = Vector2i.DOWN
-var _end_turn_button: Button
-var _restart_button: Button
-var _undo_button: Button
-var _undo_label: Label
-var _log_label: Label
 var _log: PackedStringArray = []
 var _events_shown: int = 0
 var _transition_id: int = 0
@@ -101,20 +153,8 @@ var _transition_id: int = 0
 var _targeting: int = NOT_TARGETING
 var _targets: Array[Vector2i] = []
 var _target_index: int = 0
-var _equipment_buttons: Array[Button] = []
-var _help_label: Label
-var _alert_label: Label
-var _intel_label: Label
-var _patrols_button: Button
-var _hud: Control
-var _top_bar: PanelContainer
-var _action_bar: PanelContainer
-var _comms_panel: PanelContainer
-var _help_panel: PanelContainer
-var _ticker_label: Label
-var _log_button: Button
-var _help_button: Button
-var _help_open: bool = false
+## Target picked by a click: clicking it again confirms (mouse-only targeting, M5E).
+var _armed_target: Vector2i = Vector2i(-1, -1)
 var _shown_alert: int = 0
 ## The [RESULT] debrief line is logged once per mission end.
 var _result_logged: bool = false
@@ -122,7 +162,6 @@ var _finish_signalled: bool = false
 ## Restart confirmation (D-46).
 var _confirm_panel: Control
 var _confirm_label: Label
-var _menu_button: Button
 ## Mouse movement (M5D): the hovered map tile drives the path preview.
 var _hover_tile: Vector2i = Vector2i(-1, -1)
 
@@ -156,15 +195,26 @@ func _unhandled_input(event: InputEvent) -> void:
 			_cancel_restart()
 		get_viewport().set_input_as_handled()
 		return
-	if _targeting != NOT_TARGETING:
-		# Targeting owns the keyboard: no movement, no end turn, no terminal.
-		_targeting_input(code, KeyBindings.action_for_event(key), key.shift_pressed)
+	var action := KeyBindings.action_for_event(key)
+	if _wheel.is_open():
+		# Any key closes the wheel; Esc and the wheel key do nothing else.
+		_wheel.close()
+		if code == KEY_ESCAPE or action == "wheel":
+			get_viewport().set_input_as_handled()
+			return
+	if action == "hud":
+		toggle_hud()
 		get_viewport().set_input_as_handled()
 		return
-	var action := KeyBindings.action_for_event(key)
-	if code == KEY_ESCAPE and (_comms_panel.visible or _help_open):
-		_comms_panel.visible = false
+	if _targeting != NOT_TARGETING:
+		# Targeting owns the keyboard: no movement, no end turn, no terminal.
+		_targeting_input(code, action, key.shift_pressed)
+		get_viewport().set_input_as_handled()
+		return
+	if code == KEY_ESCAPE and (_comms_open or _help_open or _info_open):
+		_comms_open = false
 		_help_open = false
+		_info_open = false
 		_refresh()
 	elif code == KEY_ESCAPE:
 		pause_requested.emit()
@@ -178,6 +228,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		match action:
 			"undo": _on_undo_pressed()
 			"patrols": _on_patrols_toggled()
+			"wheel": open_wheel()
 			"mode_walk": _select_mode(Mode.WALK)
 			"mode_quiet": _select_mode(Mode.QUIET)
 			"mode_sprint": _select_mode(Mode.SPRINT)
@@ -193,7 +244,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Zoom actions (M5A): in / out around the map centre, fit. Returns true if handled.
 func _view_action(action: String) -> bool:
-	var centre := Vector2(_map_view.size.x / 2.0, TOP_BAR_H + (_map_view.size.y - TOP_BAR_H - ACTION_BAR_H) / 2.0)
+	var centre := Vector2(_map_view.size.x / 2.0, HUD_TOP + (_map_view.size.y - HUD_TOP - HUD_BOTTOM) / 2.0)
 	match action:
 		"zoom_in":
 			_map_view.zoom_step(1, centre)
@@ -213,19 +264,20 @@ func refresh_bindings() -> void:
 
 ## Button texts that name keys, from the active bindings (KeyBindings; remappable in Settings).
 func _apply_key_hints() -> void:
-	_log_button.text = "Comms [%s]" % KeyBindings.hint("comms")
-	_help_button.text = "Help [%s]" % KeyBindings.hint("help")
-	for i in _mode_buttons.size():
-		_mode_buttons[i].text = "%s [%s]" % [["Walk", "Quiet", "Sprint"][i], KeyBindings.hint(["mode_walk", "mode_quiet", "mode_sprint"][i])]
-	_undo_button.text = "Undo\n[%s]" % KeyBindings.hint("undo")
-	_patrols_button.text = "Patrols\n[%s]" % KeyBindings.hint("patrols")
-	_restart_button.text = "Restart\n[%s]" % KeyBindings.hint("restart")
-	_end_turn_button.text = "END TURN\n[%s]" % KeyBindings.hint("end_turn")
+	_log_button.text = "[%s]" % KeyBindings.hint("comms")
+	_help_button.text = "[%s]" % KeyBindings.hint("help")
+	_hud_button.text = "[%s]" % KeyBindings.hint("hud")
+	_hud_restore.text = "[%s]" % KeyBindings.hint("hud")
+	_mini_wheel.text = "[%s]" % KeyBindings.hint("wheel")
+	_undo_button.text = "[%s]" % KeyBindings.hint("undo")
+	_patrols_button.text = "[%s]" % KeyBindings.hint("patrols")
+	_wheel_button.text = "[%s]" % KeyBindings.hint("wheel")
+	_end_turn_button.text = "END TURN  [%s]" % KeyBindings.hint("end_turn")
 
 
 func _toggle_log() -> void:
 	_audio.ui("ui_click")
-	_comms_panel.visible = not _comms_panel.visible
+	_comms_open = not _comms_open
 	_refresh()
 
 
@@ -233,6 +285,31 @@ func _toggle_help() -> void:
 	_audio.ui("ui_click")
 	_help_open = not _help_open
 	_refresh()
+
+
+func _toggle_info() -> void:
+	_audio.ui("ui_click")
+	_info_open = not _info_open
+	_refresh()
+
+
+## HUD visibility (M5E, remappable, V by default): hides every HUD row and panel except the banner,
+## leaving the minimal HUD (AP counter top left; action wheel and restore buttons bottom right),
+## and gives the fitted map the whole screen.
+func toggle_hud() -> void:
+	_audio.ui("ui_click")
+	_hud_hidden = not _hud_hidden
+	for row in _hud_rows:
+		row.visible = not _hud_hidden
+	_mini_ap.visible = _hud_hidden
+	_mini_bar.visible = _hud_hidden
+	_hud_restore.visible = _hud_hidden
+	_map_view.set_safe_area(0.0 if _hud_hidden else float(HUD_TOP), 0.0 if _hud_hidden else float(HUD_BOTTOM))
+	_refresh()
+
+
+func hud_hidden() -> bool:
+	return _hud_hidden
 
 
 func _move(direction: Vector2i) -> void:
@@ -255,11 +332,12 @@ func _select_mode(mode: Mode) -> void:
 	_refresh()
 
 
-## Contextual interaction (E): doors, the terminal and the intelligence locker next to the player.
-## The object in front (last movement direction) wins if it can be used now; otherwise the first
-## usable one in a fixed order (terminal, intel, then doors Up, Right, Down, Left); if none can be
-## used, the faced (or first) object is tried so its refusal reason is shown. Eligibility and costs
-## are the actions' own. Returns {} when nothing is next to the player.
+## Contextual interaction (E): doors, the terminal, the intelligence locker and (M5E) takedowns of
+## an eligible guard next to the player. The object in front (last movement direction) wins if it
+## can be used now; otherwise the first usable one in a fixed order (terminal, intel, takedowns,
+## then doors Up, Right, Down, Left); if none can be used, the faced (or first) object is tried so
+## its refusal reason is shown. Eligibility and costs are the actions' own. Returns {} when nothing
+## is next to the player.
 func _interaction() -> Dictionary:
 	var m := mission
 	var s := m.state
@@ -268,6 +346,10 @@ func _interaction() -> Dictionary:
 		candidates.append({"kind": "terminal", "tile": m.map.terminal, "label": "Download files", "cost": m.rules.terminal_cost})
 	if m.map.has_intel and not s.intel_acquired and m.can_reach_intel():
 		candidates.append({"kind": "intel", "tile": m.map.intel, "label": "Collect intel", "cost": m.rules.intel_cost})
+	for d in DIRECTIONS:
+		var t: Vector2i = s.player_pos + d
+		if m.validate_equipment(ActionSystem.Equipment.TAKEDOWN, t) == null:
+			candidates.append({"kind": "takedown", "tile": t, "label": "Take down %s" % _guard_on(t).label(), "cost": m.rules.takedown_cost})
 	for d in DIRECTIONS:
 		var t: Vector2i = s.player_pos + d
 		if m.map.is_door(t):
@@ -291,6 +373,13 @@ func _usable(c: Dictionary) -> bool:
 	return c["kind"] != "door" or mission.validate_door(c["tile"]) == null
 
 
+func _guard_on(tile: Vector2i) -> Guard:
+	for g in mission.state.guards:
+		if g.pos == tile:
+			return g
+	return null
+
+
 func _on_interact_pressed() -> void:
 	if _targeting != NOT_TARGETING:
 		return
@@ -302,8 +391,11 @@ func _on_interact_pressed() -> void:
 			_report(mission.interact_intel())
 		"door":
 			_report(mission.interact_door(c["tile"]))
+		"takedown":
+			# Contextual takedown (M5E): the same validated command as the gear, no targeting step.
+			_report(mission.use_equipment(ActionSystem.Equipment.TAKEDOWN, c["tile"]))
 		_:
-			_report(ActionResult.new(false, ActionResult.Code.NOT_ADJACENT, "Nothing to interact with here (stand next to a door, the terminal or the intelligence locker)."))
+			_report(ActionResult.new(false, ActionResult.Code.NOT_ADJACENT, "Nothing to interact with here (stand next to a door, the terminal or the intelligence locker, or directly behind an unaware guard)."))
 
 
 ## Patrol preview (D-29): presentation only, allowed in any phase, also while targeting.
@@ -311,6 +403,92 @@ func _on_patrols_toggled() -> void:
 	_audio.ui("ui_click")
 	_map_view.show_patrols = not _map_view.show_patrols
 	_refresh()
+
+
+# --- Action wheel (M5E) ---------------------------------------------------------------------
+
+## Opens the wheel, always at the centre of the screen (Q, the wheel buttons or a short right click);
+## not while targeting or while the restart dialog is open.
+func open_wheel() -> void:
+	if confirm_open() or _targeting != NOT_TARGETING:
+		return
+	_audio.ui("ui_click")
+	# The open wheel covers the map: drop its hover, preview and any drag until the wheel closes.
+	_hover_tile = MapView.NO_TILE
+	_map_view.clear_hover()
+	_wheel.open(wheel_items())
+	_update_move_preview()
+
+
+func wheel_open() -> bool:
+	return _wheel.is_open()
+
+
+## The wheel's segments: the three movement modes, then the gear, with costs, charges and
+## availability from the same checks the commands use.
+func wheel_items() -> Array:
+	var r := mission.rules
+	var s := mission.state
+	var items := []
+	var modes := [
+		["WALK", "%d AP / tile" % r.walk_cost, "Walk: %d AP per tile, noise %d." % [r.walk_cost, r.noise_walk]],
+		["QUIET", "%d AP / tile" % r.quiet_cost, "Quiet: %d AP per tile, silent." % r.quiet_cost],
+		["SPRINT %d" % _sprint_tiles, "%d AP" % r.sprint_cost, "Sprint: %d AP for up to %d tiles in a straight line, loud. Select again: length." % [r.sprint_cost, _sprint_tiles]],
+	]
+	for i in 3:
+		items.append({"id": MODE_IDS[i], "icon": MODE_IDS[i], "label": modes[i][0], "info": modes[i][1], "detail": modes[i][2],
+				"key": KeyBindings.hint("mode_" + MODE_IDS[i]), "available": true, "reason": "", "active": int(_mode) == i,
+				"accent": Palette.PLAYER})
+	var gear := [
+		["decoy", "DECOY", "%d/%d  %d AP" % [s.decoy_charges, r.decoy_charges, r.decoy_cost], "Decoy: noise radius %d where it lands, range %d. Draws guards away." % [r.decoy_noise, r.decoy_range]],
+		["stun", "STUN", "%d/%d  %d AP" % [s.stun_charges, r.stun_charges, r.stun_cost], "Stun: any active guard within %d tiles, out %d enemy phases. Noisy." % [r.stun_range, r.stun_duration]],
+		["takedown", "TAKEDOWN", "%d AP" % r.takedown_cost, "Takedown: from directly behind an unaware guard, out %d phases. Silent." % r.takedown_duration],
+	]
+	for g in gear:
+		var item: int = EQUIPMENT_ACTIONS[g[0]]
+		var unavailable := mission.equipment_available(item)
+		var reason := unavailable.message if unavailable != null else ""
+		if reason.is_empty() and mission.valid_targets(item).is_empty():
+			reason = "No valid target in reach. " + _restriction(item)
+		items.append({"id": g[0], "icon": g[0], "label": g[1], "info": g[2], "detail": g[3], "key": KeyBindings.hint(g[0]),
+				"available": reason.is_empty(), "reason": reason, "active": _targeting == item, "accent": Palette.SUSPICION})
+	return items
+
+
+## A segment was clicked: unavailable ones explain themselves in the wheel and keep it open.
+func _on_wheel_selected(id: String) -> void:
+	var items := wheel_items()
+	for it in items:
+		if it["id"] != id:
+			continue
+		if not it["available"]:
+			_audio.ui("ui_refuse")
+			_wheel.update_items(items)
+			return
+		_wheel.close()
+		match id:
+			"walk": _select_mode(Mode.WALK)
+			"quiet": _select_mode(Mode.QUIET)
+			"sprint": _select_mode(Mode.SPRINT)
+			_: _on_equipment_pressed(EQUIPMENT_ACTIONS[id])
+		return
+
+
+func _on_wheel_button() -> void:
+	open_wheel()
+
+
+## Short right click on the map: closes the wheel or cancels targeting, otherwise opens the wheel.
+func _on_map_context(_at: Vector2) -> void:
+	if confirm_open():
+		return
+	if _wheel.is_open():
+		_wheel.close()
+		return
+	if _targeting != NOT_TARGETING:
+		_cancel_targeting()
+		return
+	open_wheel()
 
 
 # --- Equipment targeting (D-31) ------------------------------------------------------------
@@ -359,16 +537,20 @@ func _begin_targeting(item: int) -> void:
 	_targeting = item
 	_targets = targets
 	_target_index = 0
+	_armed_target = MapView.NO_TILE
 	_refresh()
 
 
 func _cycle_target(step: int) -> void:
 	_target_index = posmod(_target_index + step, _targets.size())
+	_armed_target = MapView.NO_TILE
 	_audio.ui("ui_click")
 	_refresh()
 
 
 func _confirm_target() -> void:
+	if _targeting == NOT_TARGETING:
+		return
 	var item := _targeting
 	var target := _targets[_target_index]
 	_end_targeting()
@@ -376,6 +558,8 @@ func _confirm_target() -> void:
 
 
 func _cancel_targeting() -> void:
+	if _targeting == NOT_TARGETING:
+		return
 	var item := _targeting
 	_end_targeting()
 	_audio.ui("ui_cancel")
@@ -387,10 +571,13 @@ func _end_targeting() -> void:
 	_targeting = NOT_TARGETING
 	_targets = []
 	_target_index = 0
+	_armed_target = MapView.NO_TILE
 
 
+## Left click on the map: moves (or interacts) outside targeting. While targeting, a click on a
+## highlighted tile selects it and a second click on the same tile confirms it (mouse only).
 func _on_map_tile_clicked(tile: Vector2i) -> void:
-	if confirm_open():
+	if confirm_open() or _wheel.is_open():
 		return
 	if _targeting == NOT_TARGETING:
 		_click_move(tile)
@@ -399,18 +586,24 @@ func _on_map_tile_clicked(tile: Vector2i) -> void:
 	if index < 0:
 		_push_log("[DENIED] Not a valid %s target. %s" % [EQUIPMENT_NAMES[_targeting], _restriction(_targeting)])
 		_audio.ui("ui_refuse")
+	elif tile == _armed_target and index == _target_index:
+		_confirm_target()
+		return
 	else:
 		_target_index = index
+		_armed_target = tile
 		_audio.ui("ui_click")
 	_refresh()
 
 
-# --- Mouse movement (M5D, D-24) -------------------------------------------------------------
+# --- Mouse movement (M5D, D-24; safe paths M5E) ---------------------------------------------
 # Clicking a tile moves there in the current mode, one validated command per step: walk and quiet
-# move follow the shortest path of enterable tiles; sprint goes in a straight line. Movement stops
-# when AP runs out, a step is refused, or anything reacts (a new event), so nothing happens that
-# the player could not have done with the keyboard. Clicking a closed door, the terminal or the
-# intel next to the player uses it (like E while facing it).
+# move follow the shortest path of enterable tiles; sprint goes in a straight line. Paths never
+# cross a capture tile (directly in front of an active guard, D-45); a destination reachable only
+# through one is refused and previewed in red. Movement stops when AP runs out, a step is refused,
+# or anything reacts (a new event), so nothing happens that the player could not have done with
+# the keyboard. Clicking a closed door, the terminal, the intel or an eligible guard next to the
+# player uses it (like E while facing it); distant guards are never approached automatically.
 
 func _click_move(tile: Vector2i) -> void:
 	var s := mission.state
@@ -425,7 +618,14 @@ func _click_move(tile: Vector2i) -> void:
 		return
 	var path := click_path(tile)
 	if path.is_empty():
-		var why := "Sprint moves in a straight line, up to %d tiles." % _sprint_tiles if _mode == Mode.SPRINT else "No free path there."
+		var why := "No free path there."
+		var g := _guard_on(tile)
+		if g != null and g.state != Guard.State.INCAPACITATED:
+			why = "%s is in the way. Take it down from directly behind (unaware guards only): %s or click it." % [g.label(), KeyBindings.hint("interact")]
+		elif not hazard_path(tile).is_empty():
+			why = "That route crosses a guard's capture tile (marked red). Choose another route."
+		elif _mode == Mode.SPRINT:
+			why = "Sprint moves in a straight line, up to %d tiles." % _sprint_tiles
 		_report(ActionResult.new(false, ActionResult.Code.BLOCKED, "Cannot move to (%d, %d). %s" % [tile.x, tile.y, why]))
 		return
 	if _mode == Mode.SPRINT:
@@ -451,12 +651,14 @@ func _click_move(tile: Vector2i) -> void:
 		_refresh()
 
 
-## Path for a click (excluding the start), or [] if the current mode cannot get there.
-func click_path(goal: Vector2i) -> Array[Vector2i]:
+## Path for a click (excluding the start), or [] if the current mode cannot get there. With
+## `avoid_capture` (the default) capture tiles count as blocked, so the mouse never walks into one.
+func click_path(goal: Vector2i, avoid_capture: bool = true) -> Array[Vector2i]:
 	var m := mission
 	var start := m.state.player_pos
 	var path: Array[Vector2i] = []
-	if goal == start or not m.player_can_enter(goal):
+	var danger: Array[Vector2i] = m.capture_tiles() if avoid_capture else ([] as Array[Vector2i])
+	if goal == start or not m.player_can_enter(goal) or danger.has(goal):
 		return path
 	if _mode == Mode.SPRINT:
 		var d := goal - start
@@ -466,7 +668,7 @@ func click_path(goal: Vector2i) -> Array[Vector2i]:
 		var t := start
 		while t != goal:
 			t += dir
-			if not m.player_can_enter(t):
+			if not m.player_can_enter(t) or danger.has(t):
 				return [] as Array[Vector2i]
 			path.append(t)
 		return path
@@ -478,7 +680,7 @@ func click_path(goal: Vector2i) -> Array[Vector2i]:
 		head += 1
 		for d in DIRECTIONS:
 			var n: Vector2i = cur + d
-			if not came.has(n) and m.player_can_enter(n):
+			if not came.has(n) and m.player_can_enter(n) and not danger.has(n):
 				came[n] = cur
 				frontier.append(n)
 	if not came.has(goal):
@@ -488,6 +690,14 @@ func click_path(goal: Vector2i) -> Array[Vector2i]:
 		path.push_front(c)
 		c = came[c]
 	return path
+
+
+## The route the mouse refuses to take to `goal` because it crosses a capture tile, or [] if a safe
+## route exists (or no route at all).
+func hazard_path(goal: Vector2i) -> Array[Vector2i]:
+	if not click_path(goal).is_empty():
+		return [] as Array[Vector2i]
+	return click_path(goal, false)
 
 
 ## Steps of `path` the remaining AP pays for this turn in the current mode.
@@ -502,11 +712,14 @@ func affordable_steps(path: Array[Vector2i]) -> int:
 	return mini(path.size(), s.ap / r.walk_cost)
 
 
-## A closed or locked door, the terminal or the intel orthogonally next to the player, or {}.
+## A closed or locked door, the terminal, the intel or a guard that can be taken down, orthogonally
+## next to the player, or {}.
 func _clicked_interactable(tile: Vector2i) -> Dictionary:
 	var m := mission
 	if not MissionMap.is_orthogonally_adjacent(tile, m.state.player_pos):
 		return {}
+	if m.validate_equipment(ActionSystem.Equipment.TAKEDOWN, tile) == null:
+		return {"kind": "takedown"}
 	if m.map.is_door(tile) and m.map.door_state(tile) != MissionMap.DoorState.OPEN:
 		return {"kind": "door"}
 	if tile == m.map.terminal and not m.state.files_acquired:
@@ -517,6 +730,8 @@ func _clicked_interactable(tile: Vector2i) -> Dictionary:
 
 
 func _on_map_tile_hovered(tile: Vector2i) -> void:
+	if _wheel.is_open():
+		return
 	_hover_tile = tile
 	_update_move_preview()
 	_map_view.queue_redraw()
@@ -524,14 +739,18 @@ func _on_map_tile_hovered(tile: Vector2i) -> void:
 
 func _update_move_preview() -> void:
 	var path: Array[Vector2i] = []
+	var hazard: Array[Vector2i] = []
 	var reach := 0
 	var s := mission.state
-	if _targeting == NOT_TARGETING and not confirm_open() and s.phase == MissionState.Phase.PLAYER \
+	if _targeting == NOT_TARGETING and not confirm_open() and not _wheel.is_open() and s.phase == MissionState.Phase.PLAYER \
 			and _hover_tile != MapView.NO_TILE and _clicked_interactable(_hover_tile).is_empty():
 		path = click_path(_hover_tile)
 		reach = affordable_steps(path)
+		if path.is_empty():
+			hazard = click_path(_hover_tile, false)
 	_map_view.move_preview = path
 	_map_view.move_preview_reach = reach
+	_map_view.move_hazard = hazard
 
 
 func _on_menu_pressed() -> void:
@@ -554,7 +773,7 @@ func _restriction(item: int) -> String:
 			return "Range 1-%d (grid), line of sight, empty floor. Noise radius %d at the target." % [r.decoy_range, r.decoy_noise]
 		ActionSystem.Equipment.STUN:
 			return "Range 1-%d (grid), line of sight, any active guard. Out %d enemy phases; noise radius %d." % [r.stun_range, r.stun_duration, r.stun_noise]
-	return "Stand directly behind a guard that is not pursuing you, outside its view. Out %d enemy phases; silent." % r.takedown_duration
+	return "Stand directly behind a guard that is not pursuing you, outside its view. Out %d enemy phases; silent. From there %s or a click on the guard does it directly." % [r.takedown_duration, KeyBindings.hint("interact")]
 
 
 func _on_end_turn_pressed() -> void:
@@ -610,6 +829,7 @@ func _undo_status() -> String:
 func _on_restart_pressed() -> void:
 	if restart_needs_confirmation():
 		_end_targeting()
+		_wheel.close()
 		_audio.ui("ui_target")
 		_confirm_panel.visible = true
 		_refresh()
@@ -640,6 +860,7 @@ func restart_mission() -> void:
 	_finish_signalled = false
 	_transition_id += 1
 	_end_targeting()
+	_wheel.close()
 	mission.restart()
 	_map_view.reset_animation()
 	_audio.reset()
@@ -709,13 +930,17 @@ func _refresh() -> void:
 		mission_finished.emit(s.mission_complete)
 	_update_move_preview()
 	var rules := mission.rules
+	var player_turn := s.phase == MissionState.Phase.PLAYER
+	var targeting := _targeting != NOT_TARGETING
+	# Objectives (expandable) and the banner.
+	var restart_key := KeyBindings.hint("restart")
 	if s.mission_complete:
 		_objective_label.text = "OBJECTIVE: Complete"
-		_status_label.text = "MISSION COMPLETE  (%s) - R to restart" % _intel_short()
+		_status_label.text = "MISSION COMPLETE  (%s) - %s to restart" % [_intel_short(), restart_key]
 		_status_label.add_theme_color_override("font_color", Palette.OBJECTIVE)
 	elif s.mission_failed:
 		_objective_label.text = "OBJECTIVE: Failed"
-		_status_label.text = "CAPTURED - MISSION FAILED  (%s) - R to restart" % _intel_short()
+		_status_label.text = "CAPTURED - MISSION FAILED  (%s) - %s to restart" % [_intel_short(), restart_key]
 		_status_label.add_theme_color_override("font_color", Palette.DANGER)
 	else:
 		_objective_label.text = "OBJECTIVE: " + ("Reach extraction (EXIT)" if s.files_acquired else "Retrieve the research files (TERM)")
@@ -723,8 +948,9 @@ func _refresh() -> void:
 			_objective_label.text += "   Optional: INTEL"
 		_status_label.text = "ENEMY PHASE..." if s.phase == MissionState.Phase.ENEMY else ""
 		_status_label.add_theme_color_override("font_color", Palette.SUSPICION)
+	_info_button.tooltip_text = _objective_label.text
 	# Latest comms line, so the log can stay collapsed.
-	_ticker_label.text = _log[_log.size() - 1] if not _log.is_empty() else ""
+	_ticker.text = _log[_log.size() - 1] if not _log.is_empty() else ""
 	var alert_style: Array = ALERT_STYLE[s.alert_level]
 	_alert_label.text = "%s ALERT %d  %s" % [alert_style[0], s.alert_level, MissionState.ALERT_NAMES[s.alert_level]]
 	_alert_label.add_theme_color_override("font_color", alert_style[1])
@@ -742,15 +968,18 @@ func _refresh() -> void:
 		MissionState.Phase.ENEMY: "ENEMY",
 		MissionState.Phase.ENDED: "ENDED",
 	}[s.phase]
-	_ap_label.text = "AP  %d / %d  [%s]" % [s.ap, rules.ap_per_turn, "#".repeat(s.ap) + "-".repeat(maxi(rules.ap_per_turn - s.ap, 0))]
+	_ap_label.text = "AP  %d / %d" % [s.ap, rules.ap_per_turn]
+	_ap_pips.set_pips(s.ap, rules.ap_per_turn)
+	_mini_ap_label.text = _ap_label.text
+	_mini_ap_pips.set_pips(s.ap, rules.ap_per_turn)
 	_files_label.text = "FILES  " + ("ACQUIRED" if s.files_acquired else "NOT ACQUIRED")
 	_files_label.add_theme_color_override("font_color", Palette.OBJECTIVE if s.files_acquired else Palette.TEXT)
 	_intel_label.visible = mission.map.has_intel
 	_intel_label.text = "INTEL (optional)  " + ("COLLECTED" if s.intel_acquired else "NOT COLLECTED")
 	_intel_label.add_theme_color_override("font_color", Palette.OBJECTIVE if s.intel_acquired else Palette.TEXT)
-	_mode_label.text = "MOVE  " + _mode_description()
-	for i in _mode_buttons.size():
-		_mode_buttons[i].button_pressed = i == _mode
+	_mode_label.text = _mode_description()
+	_mode_icon.icon_name = MODE_IDS[_mode]
+	_mode_icon.queue_redraw()
 	# Guard roster (security comms panel): two guards per line.
 	var entries: PackedStringArray = []
 	for g in s.guards:
@@ -759,8 +988,6 @@ func _refresh() -> void:
 	for i in range(0, entries.size(), 2):
 		guard_lines.append(" ".join(entries.slice(i, i + 2)).strip_edges())
 	_guards_label.text = "GUARDS\n" + "\n".join(guard_lines)
-	var player_turn := s.phase == MissionState.Phase.PLAYER
-	var targeting := _targeting != NOT_TARGETING
 	_end_turn_button.disabled = not player_turn or targeting
 	# Contextual interaction: name, AP cost and availability of what E would do right now.
 	var action := _interaction()
@@ -770,37 +997,38 @@ func _refresh() -> void:
 	else:
 		_interact_button.text = "%s [%s]\n%d AP" % [action["label"], KeyBindings.hint("interact"), action["cost"]]
 		_interact_button.disabled = targeting or not _usable(action)
+	_interact_button.visible = not action.is_empty()
 	_patrols_button.button_pressed = _map_view.show_patrols
 	_undo_button.disabled = targeting or not mission.can_undo()
 	_undo_label.text = _undo_status()
-	_undo_button.tooltip_text = _undo_label.text
-	_log_button.button_pressed = _comms_panel.visible
+	_undo_button.tooltip_text = "Undo the last safe move\n" + _undo_label.text
+	_wheel_button.disabled = targeting or s.phase == MissionState.Phase.ENDED
+	_mini_wheel.disabled = _wheel_button.disabled
+	_log_button.button_pressed = _comms_open
 	_help_button.button_pressed = _help_open
+	_info_button.button_pressed = _info_open
 	_apply_key_hints()
-	var r := mission.rules
-	var labels := [
-		"Decoy [%s]\n%d AP  %d/%d" % [KeyBindings.hint("decoy"), r.decoy_cost, s.decoy_charges, r.decoy_charges],
-		"Stun [%s]\n%d AP  %d/%d" % [KeyBindings.hint("stun"), r.stun_cost, s.stun_charges, r.stun_charges],
-		"Takedown [%s]\n%d AP  no limit" % [KeyBindings.hint("takedown"), r.takedown_cost],
-	]
-	for i in _equipment_buttons.size():
-		_equipment_buttons[i].text = labels[i]
-		_equipment_buttons[i].disabled = not player_turn
-		_equipment_buttons[i].button_pressed = _targeting == i
 	if targeting:
 		var tile := _targets[_target_index]
 		var item_name: String = EQUIPMENT_NAMES[_targeting]
 		_status_label.text = "TARGETING %s  %d/%d" % [item_name, _target_index + 1, _targets.size()]
 		_status_label.add_theme_color_override("font_color", Palette.PLAYER)
-		_help_label.text = "TARGETING %s  -  target (%d, %d)\n%s\nTab / %s: next or previous target\nClick a highlighted tile: select it\nEnter: confirm     Esc: cancel (nothing is spent)" % [item_name, tile.x, tile.y, _restriction(_targeting), " / ".join(PackedStringArray(["move_up", "move_left", "move_down", "move_right"].map(func(a: String) -> String: return KeyBindings.hint(a))))]
+		_help_label.text = "TARGETING %s  -  target (%d, %d)\n%s\nTab / %s: next or previous target\nClick a highlighted tile to select it, click it again to confirm\nEnter or CONFIRM: use it     Esc, right click or CANCEL: cancel (nothing is spent)" % [item_name, tile.x, tile.y, _restriction(_targeting), " / ".join(PackedStringArray(["move_up", "move_left", "move_down", "move_right"].map(func(a: String) -> String: return KeyBindings.hint(a))))]
 		_map_view.targets = _targets
 		_map_view.cursor = tile
 	else:
 		_help_label.text = Controls.help_text()
 		_map_view.targets = [] as Array[Vector2i]
 		_map_view.cursor = MapView.NO_TILE
-	# The controls panel opens on request, and by itself while targeting (restrictions, keys).
-	_help_panel.visible = _help_open or targeting
+	_target_confirm.visible = targeting
+	_target_cancel.visible = targeting
+	_banner.visible = not _status_label.text.is_empty()
+	# Panels open on request (the controls panel also while targeting) and hide with the HUD.
+	_info_panel.visible = _info_open and not _hud_hidden
+	_comms_panel.visible = _comms_open and not _hud_hidden
+	_help_panel.visible = (_help_open or targeting) and not _hud_hidden
+	if _wheel.is_open():
+		_wheel.update_items(wheel_items())
 	_map_view.ensure_visible(s.player_pos)
 	_map_view.queue_redraw()
 
@@ -838,101 +1066,135 @@ func _build_ui() -> void:
 	add_child(_map_view)
 	# Level AREAS (optional) name the areas and select the styled ones.
 	_map_view.setup(mission, LEVELS[level_id].get_script_constant_map().get("AREAS", []))
-	_map_view.set_safe_area(TOP_BAR_H, ACTION_BAR_H)
+	_map_view.set_safe_area(HUD_TOP, HUD_BOTTOM)
 	_map_view.tile_clicked.connect(_on_map_tile_clicked)
+	_map_view.context_clicked.connect(_on_map_context)
 
 	_hud = Control.new()
 	_hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hud)
 
-	# Top status bar: objective and status (left), turn / AP / alert (right), panel toggles.
-	_top_bar = _panel(_hud)
-	_top_bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_top_bar.offset_bottom = TOP_BAR_H
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 18)
-	_top_bar.add_child(top)
-	var left := VBoxContainer.new()
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.add_theme_constant_override("separation", 0)
-	top.add_child(left)
-	_objective_label = _stat_label(left, 14)
-	_objective_label.clip_text = true
-	var status_row := HBoxContainer.new()
-	status_row.add_theme_constant_override("separation", 12)
-	left.add_child(status_row)
-	_status_label = _stat_label(status_row, 13)
-	_ticker_label = _stat_label(status_row, 12)
-	_ticker_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ticker_label.clip_text = true
-	_ticker_label.add_theme_color_override("font_color", Palette.TEXT.darkened(0.35))
-	var stats := GridContainer.new()
-	stats.columns = 3
-	stats.add_theme_constant_override("h_separation", 16)
-	stats.add_theme_constant_override("v_separation", 0)
-	top.add_child(stats)
-	_turn_label = _stat_label(stats, 13)
-	_phase_label = _stat_label(stats, 13)
-	_files_label = _stat_label(stats, 12)
-	_ap_label = _stat_label(stats, 13)
-	_alert_label = _stat_label(stats, 13)
+	# Status row (top left): AP, movement mode, alert, objectives toggle.
+	_status_panel = _glass(_panel(_hud), true)
+	_status_panel.offset_left = 8
+	_status_panel.offset_top = 4
+	var status := HBoxContainer.new()
+	status.add_theme_constant_override("separation", 10)
+	_status_panel.add_child(status)
+	_ap_label = _stat_label(status, 13)
+	_ap_pips = IconView.make(status, "", Palette.PLAYER, 14.0)
+	_divider(status)
+	_mode_icon = IconView.make(status, "walk", Palette.PLAYER, 16.0)
+	_mode_label = _stat_label(status, 12)
+	_divider(status)
+	_alert_label = _stat_label(status, 13)
 	_alert_label.mouse_filter = Control.MOUSE_FILTER_PASS # tooltip: alert reason
-	_intel_label = _stat_label(stats, 12)
-	var toggles := HBoxContainer.new()
-	top.add_child(toggles)
-	_menu_button = _button(toggles, "Menu [Esc]", _on_menu_pressed)
-	_log_button = _button(toggles, "Comms [L]", _toggle_log)
+	_divider(status)
+	_info_button = IconButton.make(status, "objective", "OBJECTIVES", "", _toggle_info)
+	_info_button.toggle_mode = true
+	_info_button.custom_minimum_size = Vector2(0, 28)
+	_info_button.add_theme_font_size_override("font_size", 11)
+
+	# System buttons (top right).
+	_system_bar = HBoxContainer.new()
+	_system_bar.add_theme_constant_override("separation", 4)
+	_hud.add_child(_system_bar)
+	_system_bar.anchor_left = 1.0
+	_system_bar.anchor_right = 1.0
+	_system_bar.offset_left = -8
+	_system_bar.offset_right = -8
+	_system_bar.offset_top = 4
+	_system_bar.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_log_button = IconButton.make(_system_bar, "comms", "[L]", "Security comms and guard status", _toggle_log)
 	_log_button.toggle_mode = true
-	_help_button = _button(toggles, "Help [H]", _toggle_help)
+	_help_button = IconButton.make(_system_bar, "help", "[H]", "Controls", _toggle_help)
 	_help_button.toggle_mode = true
+	_hud_button = IconButton.make(_system_bar, "hud", "[V]", "Hide the HUD", toggle_hud)
+	_menu_button = IconButton.make(_system_bar, "menu", "[Esc]", "Pause menu", _on_menu_pressed)
 
-	# Bottom action bar: movement, gear, interaction and turn controls in captioned groups.
-	# Key hints in button texts follow the active bindings (_apply_key_hints).
-	_action_bar = _panel(_hud)
-	_action_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_action_bar.offset_top = -ACTION_BAR_H
-	_action_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var bar := HBoxContainer.new()
-	bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	bar.add_theme_constant_override("separation", 22)
-	_action_bar.add_child(bar)
-	var move := _group(bar, "")
-	_mode_label = move[0]
-	for entry in [["Walk [1]", Mode.WALK], ["Quiet [2]", Mode.QUIET], ["Sprint [3]", Mode.SPRINT]]:
-		var button := _button(move[1], entry[0], _select_mode.bind(entry[1]))
-		button.toggle_mode = true
-		_mode_buttons.append(button)
-	var gear := _group(bar, "GEAR")
-	for item in [ActionSystem.Equipment.DECOY, ActionSystem.Equipment.STUN, ActionSystem.Equipment.TAKEDOWN]:
-		var button := _button(gear[1], "", _on_equipment_pressed.bind(item))
-		button.toggle_mode = true
-		button.add_theme_font_size_override("font_size", 11)
-		_equipment_buttons.append(button)
-	var act := _group(bar, "INTERACT")
-	_interact_button = _button(act[1], "Interact [E]", _on_interact_pressed)
-	_interact_button.custom_minimum_size.x = 132
+	# Objectives and mission details (expands under the status row).
+	_info_panel = _glass(_panel(_hud), true)
+	_info_panel.offset_left = 8
+	_info_panel.offset_top = HUD_TOP + 4
+	var info := VBoxContainer.new()
+	info.add_theme_constant_override("separation", 2)
+	_info_panel.add_child(info)
+	_objective_label = _stat_label(info, 14)
+	_files_label = _stat_label(info, 12)
+	_intel_label = _stat_label(info, 12)
+	var turn_row := HBoxContainer.new()
+	turn_row.add_theme_constant_override("separation", 16)
+	info.add_child(turn_row)
+	_turn_label = _stat_label(turn_row, 12)
+	_phase_label = _stat_label(turn_row, 12)
+
+	# Banner (top centre, only when there is something to say).
+	_banner = _glass(_panel(_hud), true)
+	_banner.anchor_left = 0.5
+	_banner.anchor_right = 0.5
+	_banner.offset_top = HUD_TOP + 6
+	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var banner := HBoxContainer.new()
+	banner.add_theme_constant_override("separation", 10)
+	_banner.add_child(banner)
+	_status_label = _stat_label(banner, 14)
+	_status_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_target_confirm = IconButton.make(banner, "confirm", "CONFIRM", "Use the selected target (Enter, or click it again)", _confirm_target)
+	_target_cancel = IconButton.make(banner, "cancel", "CANCEL", "Cancel targeting (Esc or right click); nothing is spent", _cancel_targeting)
+
+	# Command row (bottom right): contextual interaction, undo, patrol preview, wheel, End Turn.
+	_command_bar = _glass(_panel(_hud), false)
+	_command_bar.anchor_left = 1.0
+	_command_bar.anchor_right = 1.0
+	_command_bar.anchor_top = 1.0
+	_command_bar.anchor_bottom = 1.0
+	_command_bar.offset_left = -8
+	_command_bar.offset_right = -8
+	_command_bar.offset_top = -4
+	_command_bar.offset_bottom = -4
+	_command_bar.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_command_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var commands := HBoxContainer.new()
+	commands.add_theme_constant_override("separation", 4)
+	_command_bar.add_child(commands)
+	_interact_button = _button(commands, "Interact", _on_interact_pressed)
+	_interact_button.custom_minimum_size.x = 128
 	_interact_button.add_theme_font_size_override("font_size", 11)
-	var turn := _group(bar, "TURN")
-	_undo_button = _button(turn[1], "Undo\n[Ctrl+Z]", _on_undo_pressed)
-	_patrols_button = _button(turn[1], "Patrols\n[Q]", _on_patrols_toggled)
+	_undo_button = IconButton.make(commands, "undo", "[Z]", "Undo the last safe move", _on_undo_pressed)
+	_patrols_button = IconButton.make(commands, "patrols", "[P]", "Patrol preview: guards' next steps and turns", _on_patrols_toggled)
 	_patrols_button.toggle_mode = true
-	_restart_button = _button(turn[1], "Restart\n[R]", _on_restart_pressed)
-	_end_turn_button = _button(turn[1], "END TURN\n[Space]", _on_end_turn_pressed)
-	_end_turn_button.custom_minimum_size.x = 110
-	for button in [_undo_button, _patrols_button, _restart_button, _end_turn_button]:
-		button.add_theme_font_size_override("font_size", 11)
+	_wheel_button = IconButton.make(commands, "wheel", "[Q]", "Action wheel: movement modes and gear (or right-click the map)", _on_wheel_button)
+	_end_turn_button = IconButton.make(commands, "end_turn", "END TURN", "End the turn; unused AP is lost", _on_end_turn_pressed)
+	_end_turn_button.custom_minimum_size.x = 150
+	(_end_turn_button as IconButton).accent = Palette.PLAYER
+	for b in [_undo_button, _patrols_button, _wheel_button, _end_turn_button]:
+		(b as Button).add_theme_font_size_override("font_size", 11)
 
-	# Security comms (collapsible, L): event log, guard roster, undo status.
-	_comms_panel = _panel(_hud)
+	# Latest security message (bottom left); click to expand the comms panel.
+	_ticker = IconButton.make(_hud, "comms", " ", "Security comms: click to expand", _toggle_log)
+	_ticker.flat = true
+	_ticker.clip_text = true
+	_ticker.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_ticker.add_theme_font_size_override("font_size", 12)
+	_ticker.add_theme_color_override("font_color", Palette.TEXT.darkened(0.3))
+	_ticker.anchor_top = 1.0
+	_ticker.anchor_bottom = 1.0
+	_ticker.anchor_right = 0.4
+	_ticker.offset_left = 8
+	_ticker.offset_right = 0
+	_ticker.offset_top = -40
+	_ticker.offset_bottom = -6
+
+	# Security comms (expandable, L or the ticker): event log, guard roster, undo status.
+	_comms_panel = _glass(_panel(_hud), true)
 	_comms_panel.anchor_top = 1.0
 	_comms_panel.anchor_bottom = 1.0
 	_comms_panel.offset_left = 8
 	_comms_panel.offset_right = 548
-	_comms_panel.offset_bottom = -ACTION_BAR_H - 8
-	_comms_panel.offset_top = -ACTION_BAR_H - 8
+	_comms_panel.offset_bottom = -HUD_BOTTOM + 8
+	_comms_panel.offset_top = -HUD_BOTTOM + 8
 	_comms_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_comms_panel.visible = false
 	var comms := VBoxContainer.new()
 	_comms_panel.add_child(comms)
 	var comms_title := _stat_label(comms, 11)
@@ -946,19 +1208,54 @@ func _build_ui() -> void:
 	_undo_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_undo_label.custom_minimum_size.x = 516
 
-	# Controls / targeting help (H or F1; also shown while targeting).
-	_help_panel = _panel(_hud)
+	# Controls / targeting help (H or F1; also shown while targeting), below the banner's row.
+	_help_panel = _glass(_panel(_hud), true)
 	_help_panel.anchor_left = 1.0
 	_help_panel.anchor_right = 1.0
 	_help_panel.offset_right = -8
 	_help_panel.offset_left = -548
-	_help_panel.offset_top = TOP_BAR_H + 8
+	_help_panel.offset_top = HUD_TOP + 50
 	_help_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_help_panel.visible = false
 	_help_label = _stat_label(_help_panel, 12)
 	_help_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_help_label.custom_minimum_size.x = 516
 	_help_label.text = Controls.help_text()
+
+	# Minimal HUD, shown only while the HUD is hidden: AP top left; the action wheel and the way back
+	# for mouse players bottom right.
+	_mini_ap = _glass(_panel(_hud), true)
+	_mini_ap.offset_left = 8
+	_mini_ap.offset_top = 4
+	var mini_ap := HBoxContainer.new()
+	mini_ap.add_theme_constant_override("separation", 8)
+	_mini_ap.add_child(mini_ap)
+	_mini_ap_label = _stat_label(mini_ap, 13)
+	_mini_ap_pips = IconView.make(mini_ap, "", Palette.PLAYER, 14.0)
+	_mini_ap.visible = false
+	_mini_bar = HBoxContainer.new()
+	_mini_bar.add_theme_constant_override("separation", 4)
+	_hud.add_child(_mini_bar)
+	_mini_bar.anchor_left = 1.0
+	_mini_bar.anchor_right = 1.0
+	_mini_bar.anchor_top = 1.0
+	_mini_bar.anchor_bottom = 1.0
+	_mini_bar.offset_left = -8
+	_mini_bar.offset_right = -8
+	_mini_bar.offset_top = -8
+	_mini_bar.offset_bottom = -8
+	_mini_bar.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_mini_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_mini_wheel = IconButton.make(_mini_bar, "wheel", "[Q]", "Action wheel: movement modes and gear (or right-click the map)", _on_wheel_button)
+	_hud_restore = IconButton.make(_mini_bar, "hud", "[V]", "Show the HUD", toggle_hud)
+	_mini_wheel.add_theme_font_size_override("font_size", 11)
+	_hud_restore.add_theme_font_size_override("font_size", 11)
+	_mini_bar.visible = false
+	_hud_rows = [_status_panel, _system_bar, _command_bar, _ticker]
+
+	# Radial action wheel (M5E): above the HUD; covers the screen while open.
+	_wheel = ActionWheel.new()
+	add_child(_wheel)
+	_wheel.selected.connect(_on_wheel_selected)
 
 	# Restart confirmation (D-46): centred; owns the keyboard while open.
 	# A full-screen dimmed layer: modal, so map clicks cannot act behind it.
@@ -966,7 +1263,7 @@ func _build_ui() -> void:
 	(_confirm_panel as ColorRect).color = Color(0.0, 0.01, 0.02, 0.6)
 	_confirm_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_confirm_panel.visible = false
-	_hud.add_child(_confirm_panel)
+	add_child(_confirm_panel)
 	var centre := CenterContainer.new()
 	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_confirm_panel.add_child(centre)
@@ -985,18 +1282,30 @@ func _build_ui() -> void:
 	_button(row, "Cancel [Esc]", _cancel_restart).custom_minimum_size.x = 140
 
 
-## Captioned button group for the action bar: returns [caption label, button row].
-func _group(parent: Control, caption: String) -> Array:
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 2)
-	parent.add_child(box)
-	var label := _stat_label(box, 10)
-	label.text = caption
-	label.add_theme_color_override("font_color", Palette.PLAYER.darkened(0.25))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
-	box.add_child(row)
-	return [label, row]
+## HUD panel look: dark translucent glass with a thin edge; `accent` adds a cyan bar on the left.
+func _glass(panel: PanelContainer, accent: bool) -> PanelContainer:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.02, 0.035, 0.05, 0.84)
+	box.border_color = UiStyle.EDGE
+	box.set_border_width_all(1)
+	if accent:
+		box.border_width_left = 3
+		box.border_color = UiStyle.EDGE
+	box.set_corner_radius_all(2)
+	box.content_margin_left = 10
+	box.content_margin_right = 10
+	box.content_margin_top = 4
+	box.content_margin_bottom = 4
+	panel.add_theme_stylebox_override("panel", box)
+	return panel
+
+
+func _divider(parent: Control) -> void:
+	var line := ColorRect.new()
+	line.color = UiStyle.EDGE
+	line.custom_minimum_size = Vector2(1, 20)
+	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	parent.add_child(line)
 
 
 func _panel(parent: Control) -> PanelContainer:

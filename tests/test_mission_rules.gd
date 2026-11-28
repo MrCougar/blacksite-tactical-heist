@@ -5,10 +5,16 @@ const ActionResult = preload("res://core/action_result.gd")
 const MissionState = preload("res://core/mission_state.gd")
 
 
-## Greybox walk to the terminal. Guard pacing for this scripted path was verified at 3 AP,
-## so it runs on that explicit budget.
+## The greybox map without guards. These tests cover objectives, victory and restart; their
+## scripted walks ignore guards, which since D-45 (immediate front-tile capture) would end them.
+## Guarded determinism and undetected completion are covered by test_stealth_and_replay.gd.
+func _unguarded(rules: GameRules = null) -> Mission:
+	return Mission.new([], rules, [])
+
+
+## Greybox walk to the terminal on the legacy 3 AP budget the scripted path was written for.
 func _at_terminal_with_full_ap() -> Mission:
-	var m := Mission.new([], rules_with_ap(LEGACY_AP))
+	var m := _unguarded(rules_with_ap(LEGACY_AP))
 	walk_to(m, terminal_access_tile(m))
 	cycle_turn(m)
 	return m
@@ -23,7 +29,7 @@ func test_terminal_rejected_when_not_adjacent() -> void:
 
 
 func test_terminal_rejected_when_diagonal() -> void:
-	var m := Mission.new()
+	var m := _unguarded()
 	walk_to(m, m.map.terminal + Vector2i(-1, -1))
 	cycle_turn(m)
 	var before := m.state.to_dict()
@@ -95,7 +101,7 @@ func test_actions_rejected_after_victory() -> void:
 
 
 func test_restart_restores_initial_state() -> void:
-	var m := Mission.new([], rules_with_ap(LEGACY_AP)) # same budget as the scripted victory below
+	var m := _unguarded(rules_with_ap(LEGACY_AP)) # same setup as the scripted victory below
 	var initial := m.state.to_dict()
 	m.move(Vector2i.RIGHT)
 	cycle_turn(m)

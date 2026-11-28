@@ -40,7 +40,7 @@ var has_target: bool = false
 ## Recency of `target` (turn and global sequence number); older information never overwrites newer.
 var info_turn: int = -1
 var info_seq: int = -1
-## Turn of the most recent new detection; capture requires state.turn > detection_turn (D-05).
+## Turn of the most recent new detection (informational; capture no longer waits for a reaction turn, D-45).
 var detection_turn: int = -1
 ## Remaining look-around activations once a destination is reached; -1 while approaching.
 var sweep_remaining: int = -1

@@ -4,9 +4,111 @@ Last updated: 2026-11-28
 
 ## Current milestone
 
-**M5E — Comprehensive gameplay balancing: next, not started** (handoff below).
-Previous: M5D complete; manual playtest approved (2026-11-28); committed and pushed (`feat: implement M5D menus, settings and controls`).
+**Final visual polish (before M6): in progress**: garage vehicle artwork, awaiting visual approval (below). M6 not started.
+Previous: **M5E — Gameplay balancing and UX refinements: complete**; manual playtest approved, including the radial wheel corrections (2026-11-28); committed and pushed (`feat: implement M5E capture revision and gameplay UX`). The capture revision (D-45) was approved after playtesting (2026-11-28); guard speeds, quiet movement cost, patrol preview and equipment balance are retained as they are.
+Before that: M5D complete; committed `1890978` and pushed.
 
+### M5E — Final gameplay and UX refinements (2026-11-28, complete)
+
+**Approved** after manual playtesting (2026-11-28), including the radial wheel corrections. Final suite: 301/301. Balance decisions: guard speeds, quiet movement cost (D-27, 2 AP), patrol preview and equipment balance retained. No numeric difficulty targets (D-30) were adopted; the current balance was accepted after the playtest.
+
+Retained by decision: guard movement speeds, quiet movement cost (D-27: 2 AP), the patrol preview and equipment balance. No rule or balance value changed.
+
+**Implemented (GDD §5.6, §7.5, §10.3, §10.9):**
+- **Minimal HUD**, replacing the top and bottom bars:
+  - status row top left (AP with pips, movement mode, alert, objectives toggle);
+  - system buttons top right (comms, controls, HUD, pause);
+  - command row bottom right (contextual interaction, undo, patrol preview, action wheel, End Turn);
+  - the latest security message bottom left.
+
+  Objectives, comms and controls expand on request. A banner appears only for the enemy phase, targeting (with *Confirm* / *Cancel*) and the result. The fitted map's reserved bands shrank from 50 / 72 px to 44 / 56 px.
+- **HUD toggle:** V, remappable, or the HUD button. It hides everything but the banner and a restore button, and the map then fits the whole screen.
+- **Radial action wheel** (`scenes/ui/action_wheel.gd`):
+  - Q, the wheel button or a short right click opens it at the centre of the screen (final correction, see below);
+  - it holds Walk, Quiet, Sprint, Decoy, Stun and Takedown, each with a vector icon, AP cost, charges and availability; unavailable gear is dimmed and gives the reason;
+  - left click selects and closes; an outside click, right click, Esc or Q closes it without acting.
+
+  Right and middle drag still pan, using a 6 px threshold that separates a drag from a click. In targeting, a right click cancels.
+- **Patrol preview** moved to P. New actions `wheel` (Q) and `hud` (V) are in the remapping and persistence. An old save whose key now conflicts falls back to the default.
+- **Contextual takedowns:** E or a click on an eligible adjacent guard takes it down directly. It uses the same validated command, AP and rules as the gear, with no confirmation. Distant guards are never approached; a click on one explains how to take it down.
+- **Capture warning:** a red fill, hatching and corner brackets mark the tile in front of each active guard (`Mission.capture_tiles()`, read-only, the same rule as capture), and the tooltip names it.
+  - Mouse paths treat capture tiles as blocked. A destination reachable only through one is refused, and its route is previewed with red crosses and an X.
+  - Keyboard movement and the authoritative capture rule are unchanged.
+- **Mouse-only play:**
+  - targeting confirms with a second click or *Confirm*, and cancels with a right click or *Cancel*;
+  - every HUD control is a button, and every button names its key.
+
+  A test plays a whole mission from the main menu to the results with the mouse only.
+- **Briefing:** a two-line narrative; objective cards (primary 01 and 02, optional); security-intelligence cards (guards, cameras, doors, alert levels, with counts from the level data); loadout tiles (AP, decoy, stun, takedown, with costs and charges from the rules).
+- **How to Play:** a field manual with tabs Movement, Stealth, Gear and Controls (click, or Left / Right).
+  - Each of the first three tabs has four illustrated cards (`scenes/ui/manual_diagram.gd`) drawn with the game's own sprites, colours and capture-tile marking.
+  - The texts (`Controls.MANUAL`) fill in the active keys and the rule values from `GameRules`.
+  - Controls shows the shared reference with key caps, and the Help panel still uses the same data.
+- Tooltips now name the active interact key, and the map legend lists capture tiles.
+
+**Verification:**
+- 299/299 automated tests: the 289 before this pass, plus 10 in the new `test_hud_and_wheel.gd`.
+- 7 existing test files were adapted to the new HUD members and keys, with no assertion weakened (TESTING.md section 2.1.9).
+- Standalone-window screenshots at 1280 x 720 and 1920 x 1080 of the HUD, expanded panels, wheel (hover and unavailable gear), targeting banner, hidden HUD, zoomed map, briefing and all four manual tabs. Two layout issues found and fixed: the controls panel covered the banner's *Cancel* button, and labels in two diagrams overlapped.
+
+**Playtest corrections (2026-11-28):**
+- *Wheel did not highlight on hover, and the map kept reacting.*
+  - Root cause: Godot does not resize hidden controls with their parent. The wheel is created hidden, so it stayed 0 x 0 when shown. No mouse event ever reached it, and the map underneath kept its hover, tooltips, path preview and clicks; clicks could move the player.
+  - Fix: the wheel sets itself to cover the whole screen each time it opens, also after a resolution or interface-scale change.
+  - Opening the wheel clears the map's hover, drag and path preview. Map clicks, hovers and context clicks are ignored while it is open, and normal map input returns once it closes.
+  - The earlier tests called the wheel's input handler directly and so missed this. A new test sends real events through `Viewport.push_input`: hover highlight, the map staying quiet, select-and-close, outside click without a gameplay action, and the map responding again afterwards.
+  - Verified in a standalone window at 1280 x 720 and 1920 x 1080, at 80 %, 100 % and 130 % interface scale, with events pushed in window coordinates. Every check passed.
+- *Minimal HUD:* while the HUD is hidden, the AP counter and pips stay top left, and the action-wheel button (with its key) sits next to the restore button bottom right. Both update normally.
+- Tests: 300/300.
+- *Wheel descriptions clipped near screen edges* (final playtest): the wheel now always opens at the centre of the screen, whatever opened it and wherever the cursor is. A description too wide for the screen falls back to a smaller font, down to 9 px; none needs it at the supported sizes.
+  - New test: the ring and every description and unavailability reason fit at 1280 x 720, 1366 x 768 and 1920 x 1080, each at 80-130 % interface scale (15 combinations).
+  - The standalone real-input check was repeated at 1280 x 720 and 1920 x 1080 at 80, 100 and 130 %: hover, selection, outside click and map input afterwards all pass.
+  - Final suite: 301/301.
+
+**Limitations:**
+- Closing a door with the mouse uses the command row's contextual button, which acts on the faced or first door when several are adjacent.
+- The wheel has no gamepad navigation.
+- Key remapping still needs a keyboard.
+- Text in the wheel and diagrams uses the default font at 9-12 px, which is readable at 100 % and larger interface scales and small at 80 %.
+### M5E — Capture revision (2026-11-28, approved after playtest)
+
+**Implemented (D-45, GDD §6.6):**
+- An active guard captures the player immediately when the player is on its front tile, whatever the guard's state.
+- `GuardSystem.front_captor()` checks this at the end of every `update_perception()`, which already runs after each player step and action, guard step, door opening, turn, recovery and camera rotation.
+- A capture calls `MissionRules.fail` through `on_capture`, stops the enemy phase and any further guard steps or turns, and ends a sprint on that tile. The capture event is logged, and the move result reads "Captured by Gn".
+- The D-05 rule and its grace period (`detection_turn < turn`) are removed. `detection_turn` remains as information.
+- Side, rear and diagonal contact never capture, and takedowns from behind are unchanged.
+- If one step would both capture and complete extraction, capture wins.
+- The How to Play rules text explains the front tile.
+
+**Revalidation:**
+- 289/289 automated tests.
+- The undetected reference routes still complete with no detection: greybox, security, research and research-with-intel. The routes did not need regenerating.
+- The intel and primary-objective research routes take 43 and 46 turns.
+- Rewritten `test_capture.gd` (9 tests): front-tile step captures in the same turn as detection; capture in Patrol, Investigate, Search and Pursue; no capture from the sides, rear or diagonals (several turns at a post); side approach to the rear followed by a takedown; a guard turning to face the player; a guard walking up; a guard recovering with the player in front; capture stopping the enemy phase; mid-sprint stop; lock and restart.
+- Adjusted setups that put the player in a guard's front tile by shortcut:
+  - `test_mission_rules`: 4 tests now walk the greybox without guards, since their scripted walks ignore guards; guarded determinism stays in `test_stealth_and_replay`;
+  - `test_incapacitation`: 3 tests start beside or two tiles in front, and now assert immediate capture after recovery instead of a grace turn;
+  - `test_equipment`: the front tile was removed from the "wrong takedown positions" list.
+- `tools/evaluate_commander.gd`: the commander and the broadcast stay about equal under the new rule, as before (for example, guard-sighting/hide 20/20 against 20/20). Captures come sooner: when hiding, 1.95 turns instead of 2.44. The scenario mix changed (20/20 against 25/15) because careless play is now captured earlier, so the other rows are not directly comparable.
+- `tools/measure_performance.gd`: unchanged; the slowest research operation is 1.8 ms.
+
+**Balancing review (recommendations, not implemented):**
+1. **D-25 is closed** by D-45: there is no reaction turn left to exploit.
+2. **Recommended:**
+   - a front-tile danger cue on the map and in the move preview;
+   - mouse paths that never route through a guard's front tile.
+
+   A click path can now end a mission with no warning, and the front tile is not marked apart from the rest of the vision cone. This is presentation only, not a balance value.
+3. **D-27 quiet cost:** keep 2 AP. Quiet moves are rare in the reference routes (6 of about 80 moves), because walking makes noise only within 1 tile. 1 AP would make quiet nearly free and remove a real choice. Revisit only if playtests show quiet is never worth it.
+4. **Patrol preview:** keep it as it is. With instant front-tile capture, knowing where a guard will step and turn is the main defence, and taking it away would make capture feel unfair.
+5. **D-30 targets:** agree on numbers before any content tuning. Suggested starting points:
+   - at least one undetected route of 35-50 turns (the current routes take 43 and 46);
+   - at least 2 meaningfully different routes;
+   - about a 50 % capture rate for careless play after a sighting (the commander evaluation's evade policy is a ready-made measure).
+
+   Content tuning only if a target is missed.
+6. **No other balance changes recommended** until the D-45 playtest shows how much harder detection has become.
 ### M5E handoff (2026-11-28)
 
 **Scope (ROADMAP M5E):** balance changes only through configuration resources, each justified in the CHANGELOG, with measured targets recorded.
@@ -574,7 +676,7 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | ~~D-02~~ | **Resolved (M2):** shortest traversable distance, walls obstruct; radii walk 1, quiet 0, sprint 4, terminal 1; noise per completed step; hearing reveals location only. Equipment/door/decoy noise: M3. | — | — |
 | ~~D-03~~ | **Resolved (M2):** hearing → investigate; sight → pursue immediately; lost sight → search last known position; reacquire → pursue; 3-activation search budget; bounded fallback for unreachable destinations; detection after every player step and guard step/rotation; sprint stops on new detection without refund. | — | — |
 | ~~D-04~~ | **Resolved (M2):** range 5 (Euclidean), FOV 90° with boundaries included, symmetric tile-centre occlusion, solid corners block, the same calculation for detection and overlay. | — | — |
-| ~~D-05~~ | **Resolved (M2):** capture requires a pursuing guard, orthogonal adjacency at activation start, visibility, and a player phase since the newest detection; moving adjacent never captures immediately; capture ends and locks the mission. | — | — |
+| ~~D-05~~ | **Resolved (M2):** capture requires a pursuing guard, orthogonal adjacency at activation start, visibility, and a player phase since the newest detection; moving adjacent never captures immediately; capture ends and locks the mission. **Superseded by D-45 in M5E (2026-11-28).** | — | — |
 | ~~D-06~~ | **Resolved (M3A), revised (M3A.1):** takedown 2 AP, 3 enemy phases, unlimited, silent; orthogonal rear adjacency (tile opposite facing) with the player outside the guard's current vision cone; eligible against Patrol, Investigate and Search guards (earlier awareness or suspicion does not matter); Pursue and Incapacitated guards ineligible; invalid attempts cost nothing; irreversible for movement rollback. *(M3A version: only unaware patrolling guards.)* | — | — |
 | ~~D-07~~ | **Resolved (M3A):** decoy 2 charges, 1 AP, Manhattan 4, line of sight to a valid unoccupied floor tile, noise radius 5 at the target; stun 1 charge, 2 AP, Manhattan 2, line of sight, any active guard state, 2 enemy phases, noise radius 2 at the target; equipment noise is never a sighting. | — | — |
 | ~~D-08~~ | **Resolved (M3B):** Normal → Suspicious on a guard's noise response; Suspicious → Normal after 2 consecutive uneventful enemy phases with no investigations/searches (reset by new incidents); Confirmed Intrusion on guard/camera sighting or discovery, persistent until restart, search budget 3 → 5, no movement or vision change, no knowledge granted; level and reason in HUD and log. | — | — |
@@ -589,7 +691,7 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | ~~D-42~~ | **Resolved (2026-11-27):** no local model. Qwen3-1.7B Q4_K_M failed the PoC gate; the deterministic commander is used instead. | — | — |
 | ~~D-43~~ | **Withdrawn (2026-11-27):** Full/Lite distributions; a single standard Windows export (M6). | — | — |
 | ~~D-44~~ | **Withdrawn (2026-11-27):** nonblocking inference policy; the deterministic commander runs synchronously. | — | — |
-| D-45 | **Approved (2026-11-27), revised and approved (2026-11-28), scheduled for M5E:** capture revision: An active guard captures the player at once when the player is on the tile orthogonally adjacent to it and directly in front of it, whatever the guard's state. The check runs after every player movement step and after every guard move or facing change (patrol turns, camera-driven investigation, commander directives), so neither side can step into or turn onto the front tile safely. There is no capture grace period: the front-tile capture does not wait for a reaction turn. Side and rear adjacency never capture on their own, so side and rear approaches stay available for stealth and takedowns. Normal detection and pursuit beyond adjacent range are unchanged. Replaces condition 1 of D-05 (Pursue) for the front tile. | Implement with tests in M5E; re-validate the undetected routes, takedown eligibility and commander evaluation; settle the D-25 interaction first (see M5E handoff) | M5E |
+| D-45 | **Implemented and approved after playtest (M5E, 2026-11-28):** an active guard, in any state, captures the player at once when the player is on the tile directly in front of it (orthogonally adjacent, in its facing direction). The check runs at the end of every perception update: after each player step and action, each guard step, door opening or turn, recovery and camera rotation. There is no grace period. Side, rear and diagonal contact never capture. The rule replaces D-05 completely: with a 90° cone the only adjacent tile a guard can see is its front tile, so the old rule was a delayed subset of this one. GDD §6.6. | — | — |
 | ~~D-46~~ | **Implemented (M5D, 2026-11-28):** restart confirmation. Restarting a mission in progress (R or the Restart button) asks for confirmation, so an accidental press next to WASD does not discard the run; restarting after the mission has ended needs no confirmation. | Implement with the M5D menus | M5D |
 | ~~D-16~~ | **Superseded (M4 revision, 2026-11-27):** no backend, no hosted service, no keys; local runtime per D-41. | — | — |
 | ~~D-17~~ | **Superseded (M4 revision, 2026-11-27):** no Gemini; local model choice is D-42. | — | — |
@@ -600,12 +702,12 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | ~~D-22~~ | **Resolved (M1):** orthogonal adjacency, explicit initiation, 2 AP, single action, acquired once. Terminal tile is impassable. | — | — |
 | ~~D-23~~ | **Resolved (M2):** walk 1 AP/1 tile; quiet 2 AP/1 tile; sprint 2 AP for up to 3 tiles in one direction; validated before charging; per-step collision, noise and detection; explicit mode controls. | — | — |
 | ~~D-24~~ | **Resolved (M1 review):** keyboard movement and HUD controls are sufficient for M1; mouse-based movement is deferred to M5. **Implemented in M5D** (GDD §10.9): clicks issue the same validated step commands. | — | — |
-| D-25 | **Provisionally retained (M2 review):** reacquiring sight grants a fresh reaction turn before capture. Recorded as a potential exploit (repeated line-of-sight breaking delays capture) requiring balancing. | Final decision in balancing | M5E (M3C.3 only if confirmed material) |
+| ~~D-25~~ | **Resolved by D-45 (M5E, 2026-11-28):** no detection grants a reaction turn before capture any more, so repeatedly breaking line of sight no longer delays capture. | — | — |
 | ~~D-26~~ | **Resolved (M2 review):** Investigate uses the same 3-activation look-around budget as Search. | — | — |
-| D-27 | Quiet movement cost (currently 2 AP/tile; playtest: may need rebalancing; kept at 2 AP in the M3A.1 review pending M3C balancing) | Evaluate 1 AP + reduced radius vs. 2 AP; decide with M3C data | M5E |
+| ~~D-27~~ | **Resolved (M5E, 2026-11-28):** quiet movement stays at 2 AP per tile, silent (retained by decision after the M5E playtest). | — | — |
 | ~~D-28~~ | **Resolved (M3C.1):** responsive map scaling. The map fills the centre area with whole-pixel tiles (16–64 px; 28 px for 24 × 18 at 1280 × 720), markers and overlays scale together, text has an 8 px minimum, drawing and mouse use the same conversion, and the logical grid never changes. No clipping or HUD overlap. Camera controls and interface redesign deferred to M5. | — | — |
 | ~~D-29~~ | **Resolved (M3C.2):** on-demand patrol preview (P / button) of scheduled routes, next waypoints and upcoming waypoint behaviour; patrolling guards only, investigating/searching/pursuing guards marked OFF ROUTE. | — | — |
-| D-30 | Measurable difficulty targets for preliminary balancing | Minimum undetected-route length in turns, number of distinct undetected routes, and capture rate in scripted playtests; values agreed before M3C | M5E |
+| ~~D-30~~ | **Closed (M5E, 2026-11-28):** no numeric difficulty targets adopted; the current balance (guard speeds, patrol preview, equipment) was accepted after the M5E playtest. Reference routes: 46 turns (primary), 43 (with intel). | — | — |
 | ~~D-35~~ | **Resolved (M3B review):** at Confirmed Intrusion both Search and Investigate get a 5-activation look-around budget. | — | — |
 | ~~D-36~~ | **Resolved (M3C.2):** three existing cameras rotate through 2–3 configured cardinal facings, one step at the end of each enemy phase; the next facing is displayed; coverage and detection are re-evaluated immediately after rotation; detection during player movement stays immediate; two cameras stay stationary. | — | — |
 | ~~D-37~~ | **Resolved (M3C.2):** per-waypoint `wait` and `look` stops, loop or back-and-forth (`pingpong`) routes, deterministic, movement allowances unchanged; a mixture applied to all six facility guards. | — | — |
@@ -646,4 +748,5 @@ Proposed defaults are suggestions only; nothing is implemented until a decision 
 | M5A | Complete (layered pixel art for the whole facility, fullscreen layout, zoom/pan, tooltips, Space ends the turn); 246/246 automated tests; manual playtest passed; committed `03dede7` and pushed (`feat: implement M5A visual development and gameplay layout`) | 2026-11-27 |
 | M5B | Complete (animations and effects; contextual E interaction, Q patrol preview, stepping over downed guards); 259/259 automated tests; manual playtest passed; committed `91a38bb` and pushed (`feat: implement M5B animations and interaction refinements`) | 2026-11-27 |
 | M5C | Complete (layered music, ambience, effects and interface sounds; Music / Ambience / SFX buses); 266/266 automated tests; audio playtest passed; committed `e9e2fc1` and pushed (`feat: implement M5C sound and atmosphere`) | 2026-11-28 |
-| M5D | Complete (menu shell, briefing, pause, results, display / audio settings, How to Play, restart confirmation D-46, mouse movement D-24, key remapping); 286/286 automated tests; manual playtest passed; committed and pushed (`feat: implement M5D menus, settings and controls`) | 2026-11-28 |
+| M5D | Complete (menu shell, briefing, pause, results, display / audio settings, How to Play, restart confirmation D-46, mouse movement D-24, key remapping); 286/286 automated tests; manual playtest passed; committed `1890978` and pushed (`feat: implement M5D menus, settings and controls`) | 2026-11-28 |
+| M5E | Complete (front-tile capture D-45, minimal HUD, radial action wheel, contextual takedowns, capture warning and safe mouse paths, mouse-only play, briefing and field manual); 301/301 automated tests; manual playtest passed; committed and pushed (`feat: implement M5E capture revision and gameplay UX`) | 2026-11-28 |

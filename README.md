@@ -70,19 +70,20 @@ Default keys below. Every keyboard action except Esc, Enter, Tab and Y / N can b
 | Input | Action |
 |---|---|
 | WASD / arrow keys | Move in the selected mode |
-| 1 / 2 / 3 or mode buttons | Walk (1 AP/tile, noise 1) / Quiet (2 AP/tile, silent) / Sprint (2 AP for up to 3 tiles in a line, noise 4). Press 3 again to change the sprint length |
-| E or *Interact* | Contextual: open or close an adjacent door (1 AP), download the files at the terminal (2 AP) or collect the intelligence (2 AP); prefers what you face. The action bar shows the action and cost |
-| Q or *Patrols* | Patrol preview: guards' next moves and waypoints |
-| F / G / T or equipment buttons | Decoy (1 AP, 2 charges, range 4, noise 5 at the target) / Stun (2 AP, 1 charge, range 2, guard out 2 enemy phases) / Takedown (2 AP, from directly behind a guard that is not pursuing you and cannot see you, out 3 phases, silent) |
-| While targeting | Tab / Shift+Tab, arrows or WASD cycle targets; click a highlighted tile to select; Enter confirms; Esc cancels (nothing spent) |
+| 1 / 2 / 3, or the action wheel | Walk (1 AP/tile, noise 1) / Quiet (2 AP/tile, silent) / Sprint (2 AP for up to 3 tiles in a line, noise 4). Press 3 again to change the sprint length |
+| Q, a short right click on the map, or the wheel button | Action wheel: movement modes and gear with AP cost, charges and availability. Click a segment to choose; click outside, right-click, Esc or Q to close |
+| E, or click the object | Contextual: open or close an adjacent door (1 AP), download the files at the terminal (2 AP), collect the intelligence (2 AP) or take down a guard you stand directly behind (2 AP); prefers what you face. The command row shows the action and cost |
+| P or *Patrols* | Patrol preview: guards' next moves and waypoints |
+| F / G / T, or the action wheel | Decoy (1 AP, 2 charges, range 4, noise 5 at the target) / Stun (2 AP, 1 charge, range 2, guard out 2 enemy phases) / Takedown (2 AP, from directly behind a guard that is not pursuing you and cannot see you, out 3 phases, silent) |
+| While targeting | Tab / Shift+Tab, arrows or WASD cycle targets; click a highlighted tile to select it and click it again (or Enter, or *Confirm*) to use it; Esc, right click or *Cancel* cancels (nothing spent) |
 | Space or *End Turn* | End the turn; unused AP is lost |
-| Left click | Move to the tile in the current mode (path and reach shown on hover; stops when AP runs out or anything reacts); click an adjacent closed door, the terminal or the intel to use it |
+| Left click | Move to the tile in the current mode (path and reach shown on hover; stops when AP runs out or anything reacts). Paths never cross a red capture tile in front of a guard; such destinations are refused and shown in red |
 | Mouse wheel, + / - , 0 | Zoom in or out around the cursor; 0 fits the whole map |
 | Right or middle drag | Pan the map while zoomed |
-| Hover the map | Tooltip: area, guards, cameras, doors, objectives, who watches the tile |
-| L / H or F1 | Security comms panel / controls panel |
-| Z or *Undo Move* | Undo the last safe movement this turn (walk, quiet move or whole sprint). Movement that alerted a guard, or anything before using equipment, the terminal or ending the turn, is locked in |
-| R or *Restart* | Restart the mission (asks first while a mission is in progress) |
+| Hover the map | Tooltip: area, guards, cameras, doors, objectives, capture tiles, who watches the tile |
+| L / H or F1 / V | Security comms panel / controls panel / show or hide the HUD (also the HUD buttons; the message ticker opens comms) |
+| Z or *Undo* | Undo the last safe movement this turn (walk, quiet move or whole sprint). Movement that alerted a guard, or anything before using equipment, the terminal or ending the turn, is locked in |
+| R | Restart the mission (asks first while a mission is in progress; also in the pause menu) |
 | Esc or *Menu* | Pause menu: resume, restart, settings, return to the main menu |
 
 Goal: reach the terminal (**TERM**), take the files, then reach extraction (**LOCK** changes to **EXIT**) without being captured. Guards (numbered squares, wedge = facing) see 5 tiles in a 90° cone. Their state shows as PAT / INV / PUR / SRCH, and their cones are plain, dotted or hatched. A guard that has spotted you can capture you if it starts its move next to you after you've had a turn to react. Wall cameras (C1, C2) watch the scan-lined tiles: they can't catch you, but they raise the facility alert (top bar: NORMAL / SUSPICIOUS / CONFIRMED INTRUSION) and send guards to where they saw you. Doors show OPEN, SHUT or LOCKED.

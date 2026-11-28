@@ -1,5 +1,6 @@
 extends RefCounted
-## M5D keyboard bindings through Godot's InputMap. Each remappable action has one primary key the
+## M5D keyboard bindings through Godot's InputMap (M5E: patrol preview on P, action wheel on Q,
+## HUD toggle on V). Each remappable action has one primary key the
 ## player can change (Settings > Controls) and optional fixed alternates (arrow keys, F1, keypad).
 ## Esc, Enter, Tab and the restart confirmation's Y / N are fixed and cannot be bound.
 ## A key can belong to only one action: rebinding to a key already in use is refused.
@@ -20,7 +21,9 @@ const ACTIONS := [
 	["takedown", "Takedown", KEY_T, []],
 	["end_turn", "End turn", KEY_SPACE, []],
 	["undo", "Undo movement", KEY_Z, []],
-	["patrols", "Patrol preview", KEY_Q, []],
+	["patrols", "Patrol preview", KEY_P, []],
+	["wheel", "Action wheel", KEY_Q, []],
+	["hud", "Show / hide HUD", KEY_V, []],
 	["comms", "Security comms", KEY_L, []],
 	["help", "Controls panel", KEY_H, [KEY_F1]],
 	["restart", "Restart", KEY_R, []],

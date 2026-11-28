@@ -4,6 +4,30 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added — M5E gameplay and UX refinements
+- M5E review: approved after manual playtesting, including the radial wheel corrections. Guard speeds, quiet movement cost, patrol preview and equipment balance retained.
+- A minimal gameplay HUD replaces the top and bottom bars. AP, mode, alert and End Turn are always visible; compact buttons cover undo, patrol preview, the action wheel and the pause menu.
+- Objectives, security comms and controls are expandable panels, and V (remappable) hides or restores the HUD.
+- Radial action wheel (Q, short right click or the HUD button) with the movement modes and gear: icons, AP costs, charges and availability. Right drag still pans; during targeting, a right click cancels.
+- Playtest fix: the wheel always opens at the centre of the screen, so its descriptions never clip at screen edges.
+- Playtest fix: the wheel now covers the screen when it opens. It used to stay 0 x 0, so it got no hover or clicks and the map reacted underneath. The map ignores the mouse while the wheel is open.
+- Hidden HUD keeps a minimal HUD: the AP counter top left, and the wheel button next to the restore button bottom right.
+- Patrol preview moved to P.
+- Contextual takedowns: E or a click on an eligible adjacent guard.
+- Capture warning: the tile in front of each active guard is marked red, and mouse paths never cross one; hazardous destinations are refused and shown in red.
+- Mouse-only play: targeting confirms with a second click or Confirm, and every HUD function is a button.
+- Redesigned mission briefing with objective cards, security-intelligence cards and loadout tiles.
+- How to Play is now a tabbed field manual (Movement, Stealth, Gear, Controls) with illustrated cards drawn from the game's sprites.
+
+### Changed — M5E capture revision (D-45, approved after playtest)
+- Capture: an active guard in any state captures the player immediately when the player stands on the tile directly in front of it.
+  - The check runs after every player step and action, guard step or turn, recovery and camera rotation.
+  - There is no reaction turn: the grace period is removed.
+  - Side, rear and diagonal contact never capture, so stealth approaches and takedowns from behind are unchanged.
+  - The old pursue-only rule (D-05) is replaced, and the line-of-sight delay (D-25) is resolved.
+- A capture stops the enemy phase at once, and a sprint ends on the capturing tile.
+- How to Play explains the front-tile rule.
+
 ### Added — M5D menus, settings and mouse movement
 - M5D review: approved after manual playtesting. The front-tile capture revision (D-45) was revised and recorded for M5E: capture is evaluated after every movement and facing change, there is no grace period, and side and rear approaches are preserved.
 - Menu shell as the new main scene: main menu, mission briefing, How to Play, Credits, pause menu (Esc / Menu), results screens for extraction and capture, fade transitions.

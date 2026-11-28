@@ -55,6 +55,7 @@ func _init(layout: Array = [], p_rules: GameRules = null, guard_specs: Variant =
 	_mission_rules = MissionRules.new(map, state)
 	_security = SecuritySystem.new(map, state, rules)
 	_guards = GuardSystem.new(map, state, rules, _security)
+	_guards.on_capture = _mission_rules.fail # capture can happen at any step (D-45)
 	_actions = ActionSystem.new(map, state, rules, _turns, _mission_rules, _guards)
 	_history = MovementHistory.new()
 	_register_irreversibility_probes()
@@ -190,6 +191,11 @@ func equipment_available(item: ActionSystem.Equipment) -> ActionResult:
 	return _actions.check_equipment_available(item)
 
 
+## Null if using `item` on `target` is fully legal now, otherwise why not. Read-only.
+func validate_equipment(item: ActionSystem.Equipment, target: Vector2i) -> ActionResult:
+	return _actions.validate_equipment(item, target)
+
+
 ## Legal targets for `item` right now (empty if unavailable). Read-only.
 func valid_targets(item: ActionSystem.Equipment) -> Array[Vector2i]:
 	return _actions.valid_targets(item)
@@ -209,7 +215,6 @@ func run_enemy_phase() -> ActionResult:
 		return rejection
 	var captor := _guards.run_enemy_phase()
 	if captor != null:
-		_mission_rules.fail()
 		return _notify(ActionResult.new(true, ActionResult.Code.OK, "Captured by %s. Mission failed." % captor.label()))
 	return _notify(_turns.begin_player_turn())
 
@@ -217,6 +222,17 @@ func run_enemy_phase() -> ActionResult:
 func restart() -> void:
 	_reset()
 	changed.emit()
+
+
+## Tiles directly in front of active guards: stepping there is an immediate capture (D-45).
+## Read-only, for presentation (danger markers, safe mouse paths).
+func capture_tiles() -> Array[Vector2i]:
+	return _guards.capture_tiles()
+
+
+## The guard that captured the player (D-45), or null.
+func captor() -> Guard:
+	return _guards.captor
 
 
 func can_reach_terminal() -> bool:

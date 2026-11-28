@@ -10,6 +10,8 @@ const AudioDirector = preload("res://scenes/audio/audio_director.gd")
 const AudioSettings = preload("res://scenes/audio/audio_settings.gd")
 const Controls = preload("res://scenes/ui/controls.gd")
 const GameSettings = preload("res://scenes/ui/game_settings.gd")
+const IconView = preload("res://scenes/ui/icon_view.gd")
+const ManualDiagram = preload("res://scenes/ui/manual_diagram.gd")
 const KeyBindings = preload("res://scenes/ui/key_bindings.gd")
 const MapView = preload("res://scenes/map_view.gd")
 const Mission = preload("res://core/mission.gd")
@@ -21,6 +23,9 @@ const UiStyle = preload("res://scenes/ui/ui_style.gd")
 const GAME_SCENE := "res://scenes/main.tscn"
 ## Up / Down scroll step on the reference screens.
 const SCROLL_LINE := 48.0
+## Field manual (How to Play): page height, and the space the rest of its frame needs.
+const MANUAL_HEIGHT := 300.0
+const MANUAL_CHROME := 230.0
 
 enum Screen { NONE, MAIN, BRIEFING, SETTINGS, HOW_TO, CREDITS, PAUSE, ABANDON, RESULTS, CONTROLS }
 
@@ -66,6 +71,10 @@ var _capturing: String = ""
 var _binding_buttons := {}
 var _binding_alts := {}
 var _binding_status: Label
+## Field manual tabs (How to Play).
+var _manual_tab := 0
+var _manual_buttons: Array = []
+var _manual_pages: Array = []
 
 
 func _ready() -> void:
@@ -131,9 +140,14 @@ func _input(event: InputEvent) -> void:
 		return
 	if key == null or not key.pressed or _busy or not (_screen in [Screen.HOW_TO, Screen.CREDITS]):
 		return
+	var code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
+	if _screen == Screen.HOW_TO and code in [KEY_LEFT, KEY_RIGHT]:
+		show_manual_tab(_manual_tab + (1 if code == KEY_RIGHT else -1))
+		get_viewport().set_input_as_handled()
+		return
 	var scroll: ScrollContainer = _scrolls[_screen][0]
 	var step := 0.0
-	match key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode:
+	match code:
 		KEY_UP: step = -SCROLL_LINE
 		KEY_DOWN: step = SCROLL_LINE
 		KEY_PAGEUP: step = -scroll.size.y * 0.9
@@ -464,20 +478,40 @@ func _on_start_pressed() -> void:
 	show_screen(Screen.BRIEFING)
 
 
+## Mission briefing (M5E): a short narrative, objective cards, compact security-intelligence cards
+## and loadout tiles. Counts come from the level and costs from the rules.
 func _build_briefing() -> Control:
-	var f := _frame("MISSION BRIEFING", "OPERATION NIGHTGLASS  //  CORVANE RESEARCH ANNEX", 760.0)
+	var f := _frame("OPERATION NIGHTGLASS", "CORVANE RESEARCH ANNEX  //  NIGHT INSERTION", 860.0)
 	var box: VBoxContainer = f[1]
+	box.add_theme_constant_override("separation", 8)
 	var probe := Mission.new(ResearchFacility.LAYOUT, null, ResearchFacility.GUARDS, ResearchFacility.CAMERAS)
 	var r := probe.rules
-	var story := UiStyle.label(box, "Corvane Dynamics runs its unlisted projects out of a research annex below the old freight district. Our client wants the latest research files before they disappear into a vault overseas. You go in alone, at night, through the maintenance side. No backup, no extraction team: the lift in the vehicle bay is your only way out.", 14)
+	var story := UiStyle.label(box, "Corvane's unlisted research is about to vanish into an overseas vault. Go in alone through the maintenance side, take the files, and leave by the vehicle-bay lift. No backup.", 14, Palette.TEXT.darkened(0.08))
 	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	story.custom_minimum_size.x = 700
-	UiStyle.title(box, "OBJECTIVES", 16)
-	UiStyle.label(box, "  PRIMARY    Download the research files at the lab terminal.\n  PRIMARY    Reach the extraction lift in the vehicle bay.\n  OPTIONAL   Collect the security intelligence in the security office.", 14, Palette.OBJECTIVE)
-	UiStyle.title(box, "INTEL", 16)
-	UiStyle.label(box, "  %d guards on patrol, %d security cameras, %d doors (some locked).\n  The facility alert rises with every incident; a confirmed intrusion puts every guard on the hunt.\n  Getting caught ends the operation." % [probe.state.guards.size(), probe.state.cameras.size(), probe.map.doors.size()], 14)
-	UiStyle.title(box, "LOADOUT", 16)
-	UiStyle.label(box, "  %d AP per turn   %d decoys   %d stun charge%s   takedowns from behind" % [r.ap_per_turn, r.decoy_charges, r.stun_charges, "" if r.stun_charges == 1 else "s"], 14)
+	story.custom_minimum_size.x = 800
+	_brief_heading(box, "OBJECTIVES")
+	var objectives := HBoxContainer.new()
+	objectives.add_theme_constant_override("separation", 10)
+	box.add_child(objectives)
+	_brief_card(objectives, "objective", "PRIMARY 01", "DOWNLOAD THE FILES", "Lab terminal  ·  %d AP" % r.terminal_cost, Palette.OBJECTIVE)
+	_brief_card(objectives, "door", "PRIMARY 02", "EXTRACT", "Vehicle-bay lift, files in hand", Palette.OBJECTIVE)
+	_brief_card(objectives, "comms", "OPTIONAL", "SECURITY INTEL", "Security office  ·  %d AP" % r.intel_cost, Palette.SUSPICION)
+	_brief_heading(box, "SECURITY INTELLIGENCE")
+	var intel := HBoxContainer.new()
+	intel.add_theme_constant_override("separation", 10)
+	box.add_child(intel)
+	_brief_tile(intel, "guard", str(probe.state.guards.size()), "GUARDS", "Instant capture face to face", Palette.DANGER)
+	_brief_tile(intel, "camera", str(probe.state.cameras.size()), "CAMERAS", "Raise the alert", Palette.SUSPICION)
+	_brief_tile(intel, "door", str(probe.map.doors.size()), "DOORS", "Some are locked", Palette.TEXT)
+	_brief_tile(intel, "alert", "3", "ALERT LEVELS", "Confirmed intrusion stays", Palette.DANGER)
+	_brief_heading(box, "LOADOUT")
+	var loadout := HBoxContainer.new()
+	loadout.add_theme_constant_override("separation", 10)
+	box.add_child(loadout)
+	_brief_tile(loadout, "ap", str(r.ap_per_turn), "AP PER TURN", "Unused AP is lost", Palette.PLAYER)
+	_brief_tile(loadout, "decoy", "x%d" % r.decoy_charges, "DECOY", "%d AP  ·  noise lure" % r.decoy_cost, Palette.SUSPICION)
+	_brief_tile(loadout, "stun", "x%d" % r.stun_charges, "STUN", "%d AP  ·  range %d" % [r.stun_cost, r.stun_range], Palette.SUSPICION)
+	_brief_tile(loadout, "takedown", "%d AP" % r.takedown_cost, "TAKEDOWN", "No limit  ·  from behind", Palette.SUSPICION)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	box.add_child(row)
@@ -485,6 +519,61 @@ func _build_briefing() -> Control:
 	UiStyle.menu_button(row, "BACK", _brief_back, 140.0)
 	return f[0]
 
+
+func _brief_heading(box: VBoxContainer, text: String) -> void:
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 2
+	box.add_child(gap)
+	UiStyle.title(box, text, 13, Palette.PLAYER.darkened(0.15))
+
+
+func _brief_style(accent: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.03, 0.05, 0.065, 0.95)
+	style.border_color = Color(accent, 0.55)
+	style.set_border_width_all(1)
+	style.border_width_left = 3
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 6
+	style.content_margin_bottom = 6
+	return style
+
+
+## Objective card: icon, tag (PRIMARY / OPTIONAL), title and where.
+func _brief_card(parent: Control, icon: String, tag: String, title: String, detail: String, accent: Color) -> void:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _brief_style(accent))
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(panel)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	panel.add_child(row)
+	IconView.make(row, icon, accent, 26.0).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	row.add_child(col)
+	UiStyle.title(col, tag, 10, accent)
+	UiStyle.title(col, title, 15, Palette.TEXT)
+	UiStyle.label(col, detail, 12, Palette.TEXT.darkened(0.3))
+
+
+## Intelligence or loadout tile: icon and big value, caption, one-line detail.
+func _brief_tile(parent: Control, icon: String, value: String, caption: String, detail: String, accent: Color) -> void:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _brief_style(accent))
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	panel.add_child(col)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	col.add_child(top)
+	IconView.make(top, icon, accent, 22.0).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	UiStyle.title(top, value, 20, accent)
+	UiStyle.title(col, caption, 11, Palette.TEXT)
+	UiStyle.label(col, detail, 11, Palette.TEXT.darkened(0.3))
 
 func _brief_back() -> void:
 	_ui("ui_cancel")
@@ -588,67 +677,126 @@ func _scroll_text(box: VBoxContainer, screen: Screen, text: String, chrome: floa
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
-## How to Play: the rules in short headed sections, then the controls by group with key caps.
-## Both come from Controls, which also feeds the in-game controls panel.
+## How to Play (M5E field manual): tabs for Movement, Stealth, Gear and Controls. The first three
+## show short illustrated cards (Controls.manual(): current keys and rule values); Controls shows
+## the full controls reference with key caps (Controls.GROUPS, also the in-game panel's source).
+## Left / Right switch tabs; Up / Down / Page keys scroll the Controls tab.
 func _build_how_to() -> Control:
-	var f := _frame("HOW TO PLAY", "", 880.0)
+	var f := _frame("HOW TO PLAY", "FIELD MANUAL", 880.0)
 	var box: VBoxContainer = f[1]
-	var content := VBoxContainer.new()
-	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_theme_constant_override("separation", 6)
-	var margin := MarginContainer.new() # keeps text clear of the scroll bar
-	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	margin.add_theme_constant_override("margin_right", 16)
-	margin.add_child(content)
-	_scroll_area(box, Screen.HOW_TO, 200.0, 560.0).add_child(margin)
-	_section_heading(content, "HOW IT WORKS", true)
-	for rule in Controls.rules():
-		_section_heading(content, rule[0], false)
-		for paragraph in (rule[1] as String).split("\n"):
-			var l := UiStyle.label(content, paragraph, 14, Palette.TEXT.darkened(0.08))
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			l.custom_minimum_size.x = 780
-	_section_heading(content, "CONTROLS", true)
-	for group in Controls.GROUPS:
-		_section_heading(content, group[0], false)
-		var grid := GridContainer.new()
-		grid.columns = 2
-		grid.add_theme_constant_override("h_separation", 18)
-		grid.add_theme_constant_override("v_separation", 6)
-		content.add_child(grid)
-		for entry in group[1]:
-			var keys := HBoxContainer.new()
-			keys.custom_minimum_size.x = 250
-			keys.add_theme_constant_override("separation", 5)
-			grid.add_child(keys)
-			for key in Controls.entry_keys(entry):
-				UiStyle.keycap(keys, key, group[2])
-			var l := UiStyle.label(grid, entry[1], 14)
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			l.custom_minimum_size.x = 500
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	box.add_child(tabs)
+	var group := ButtonGroup.new()
+	_manual_buttons.clear()
+	_manual_pages.clear()
+	for i in Controls.TABS.size():
+		var b := Button.new()
+		b.text = Controls.TABS[i]
+		b.toggle_mode = true
+		b.button_group = group
+		b.custom_minimum_size = Vector2(150, 34)
+		b.add_theme_font_override("font", UiStyle.title_font())
+		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_color_override("font_pressed_color", Palette.PLAYER)
+		b.add_theme_color_override("font_focus_color", Palette.PLAYER)
+		b.pressed.connect(show_manual_tab.bind(i))
+		tabs.add_child(b)
+		_manual_buttons.append(b)
+	var stack := VBoxContainer.new()
+	stack.custom_minimum_size.y = MANUAL_HEIGHT
+	box.add_child(stack)
+	for tab in Controls.TABS:
+		if Controls.MANUAL.has(tab):
+			var page := GridContainer.new()
+			page.columns = 2
+			page.add_theme_constant_override("h_separation", 14)
+			page.add_theme_constant_override("v_separation", 14)
+			stack.add_child(page)
+			for card in Controls.manual(tab):
+				_manual_card(page, card)
+			_manual_pages.append(page)
+		else:
+			_manual_pages.append(_controls_page(stack))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	box.add_child(row)
 	_focus[Screen.HOW_TO] = UiStyle.menu_button(row, "BACK", _back, 160.0)
-	var hint := UiStyle.label(row, "Mouse wheel or Up / Down to scroll", 12, Palette.TEXT.darkened(0.4))
+	var hint := UiStyle.label(row, "Left / Right: tabs    Up / Down or mouse wheel: scroll the controls", 12, Palette.TEXT.darkened(0.4))
 	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	show_manual_tab(_manual_tab, false)
 	return f[0]
 
 
-## `major` headings name a part of the screen; minor ones a section within it.
-func _section_heading(parent: VBoxContainer, text: String, major: bool) -> void:
-	var spacer := Control.new()
-	spacer.custom_minimum_size.y = 14 if major else 6
-	parent.add_child(spacer)
-	if major:
-		UiStyle.title(parent, text, 20)
-		var rule := ColorRect.new()
-		rule.color = Palette.PLAYER.darkened(0.6)
-		rule.custom_minimum_size.y = 1
-		parent.add_child(rule)
-	else:
-		UiStyle.title(parent, text, 14, Palette.SUSPICION)
+## Shows field-manual tab `index` (0 = Movement ... 3 = Controls).
+func show_manual_tab(index: int, sound: bool = true) -> void:
+	_manual_tab = posmod(index, _manual_pages.size())
+	for i in _manual_pages.size():
+		(_manual_pages[i] as Control).visible = i == _manual_tab
+		(_manual_buttons[i] as Button).set_pressed_no_signal(i == _manual_tab)
+	if sound:
+		_ui("ui_click")
 
+
+func manual_tab() -> int:
+	return _manual_tab
+
+
+## One illustrated manual card: diagram on the left, heading and short text on the right.
+func _manual_card(parent: Control, card: Array) -> void:
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.03, 0.045, 0.06, 0.95)
+	style.border_color = UiStyle.EDGE
+	style.set_border_width_all(1)
+	style.border_width_left = 3
+	style.set_content_margin_all(8)
+	panel.add_theme_stylebox_override("panel", style)
+	parent.add_child(panel)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	panel.add_child(row)
+	ManualDiagram.make(row, String(card[2]))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 3)
+	row.add_child(col)
+	UiStyle.title(col, String(card[0]), 14, Palette.SUSPICION)
+	for paragraph in String(card[1]).split("\n"):
+		var l := UiStyle.label(col, paragraph, 13, Palette.TEXT.darkened(0.06))
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 196
+
+
+## Controls tab: every control group with key caps, in two columns, scrollable.
+func _controls_page(stack: VBoxContainer) -> Control:
+	var scroll := _scroll_area(stack, Screen.HOW_TO, MANUAL_CHROME, MANUAL_HEIGHT)
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 28)
+	scroll.add_child(columns)
+	var halves := [VBoxContainer.new(), VBoxContainer.new()]
+	for half in halves:
+		(half as VBoxContainer).add_theme_constant_override("separation", 6)
+		columns.add_child(half)
+	for gi in Controls.GROUPS.size():
+		var group: Array = Controls.GROUPS[gi]
+		var column: VBoxContainer = halves[0 if gi < 2 else 1]
+		UiStyle.title(column, group[0], 14, Palette.SUSPICION)
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 12)
+		grid.add_theme_constant_override("v_separation", 5)
+		column.add_child(grid)
+		for entry in group[1]:
+			var keys := HBoxContainer.new()
+			keys.custom_minimum_size.x = 150
+			keys.add_theme_constant_override("separation", 4)
+			grid.add_child(keys)
+			for key in Controls.entry_keys(entry):
+				UiStyle.keycap(keys, key, group[2])
+			var l := UiStyle.label(grid, entry[1], 12)
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			l.custom_minimum_size.x = 228
+	return scroll
 
 # --- Key remapping --------------------------------------------------------------------------------
 

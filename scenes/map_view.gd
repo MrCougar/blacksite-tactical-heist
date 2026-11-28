@@ -19,10 +19,14 @@ const Palette = preload("res://scenes/palette.gd")
 const Atlas = preload("res://scenes/art/art_atlas.gd")
 const EnvironmentArt = preload("res://scenes/art/environment_art.gd")
 const Animator = preload("res://scenes/art/animator.gd")
+const KeyBindings = preload("res://scenes/ui/key_bindings.gd")
 
 signal tile_clicked(tile: Vector2i)
 ## The hovered tile changed (NO_TILE when the mouse leaves the map); drives the move preview.
 signal tile_hovered(tile: Vector2i)
+## A short right click (no drag) at a local position: the HUD opens the action wheel or cancels
+## targeting (M5E). Right and middle drags still pan.
+signal context_clicked(at: Vector2)
 
 const TILE_SIZE := 48
 const NO_TILE := Vector2i(-1, -1)
@@ -46,6 +50,10 @@ var show_patrols: bool = false
 ## how many of its steps the remaining AP covers this turn.
 var move_preview: Array[Vector2i] = []
 var move_preview_reach: int = 0
+## A path the mouse will not take because it crosses a guard's capture tile (M5E): drawn in red.
+var move_hazard: Array[Vector2i] = []
+## Screen distance a right or middle drag must cover before it pans (shorter = a click).
+const DRAG_THRESHOLD := 6.0
 ## Enemy-phase activations shown by the patrol preview.
 const FORECAST_ACTIVATIONS := 6
 ## Current on-screen tile size in pixels and the grid's top-left corner in local coordinates.
@@ -65,6 +73,8 @@ var _zoomed: bool = false
 var _safe_top: float = 0.0
 var _safe_bottom: float = 0.0
 var _dragging: bool = false
+var _drag_live: bool = false
+var _press_pos: Vector2 = Vector2.ZERO
 var _hover: Vector2i = NO_TILE
 
 
@@ -254,7 +264,8 @@ static func state_color(state: Guard.State) -> Color:
 # --- Input -----------------------------------------------------------------------------------
 
 ## Left click picks equipment targets or moves (M5D, handled by the HUD); wheel zooms; right or
-## middle drag pans; hovering shows details in a tooltip and the move preview.
+## middle drag pans; a short right click (no drag) is a context click (M5E action wheel); hovering
+## shows details in a tooltip and the move preview.
 func _gui_input(event: InputEvent) -> void:
 	if mission == null:
 		return
@@ -266,6 +277,11 @@ func _gui_input(event: InputEvent) -> void:
 					zoom_step(1 if button.button_index == MOUSE_BUTTON_WHEEL_UP else -1, button.position)
 					accept_event()
 			MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE:
+				if button.pressed:
+					_press_pos = button.position
+					_drag_live = false
+				elif button.button_index == MOUSE_BUTTON_RIGHT and _dragging and not _drag_live:
+					context_clicked.emit(button.position)
 				_dragging = button.pressed
 				accept_event()
 			MOUSE_BUTTON_LEFT:
@@ -278,7 +294,10 @@ func _gui_input(event: InputEvent) -> void:
 	var motion := event as InputEventMouseMotion
 	if motion != null:
 		if _dragging:
-			pan_by(motion.relative)
+			if not _drag_live and motion.position.distance_to(_press_pos) > DRAG_THRESHOLD:
+				_drag_live = true
+			if _drag_live:
+				pan_by(motion.relative)
 		var tile := tile_at_point(motion.position)
 		if tile != _hover:
 			_hover = tile
@@ -286,8 +305,19 @@ func _gui_input(event: InputEvent) -> void:
 			queue_redraw()
 
 
+## Forgets the hovered tile and any drag (e.g. when the action wheel covers the map).
+func clear_hover() -> void:
+	_dragging = false
+	_drag_live = false
+	if _hover != NO_TILE:
+		_hover = NO_TILE
+		tile_hovered.emit(NO_TILE)
+	queue_redraw()
+
+
 func _on_mouse_exited() -> void:
 	_dragging = false
+	_drag_live = false
 	if _hover != NO_TILE:
 		_hover = NO_TILE
 		tile_hovered.emit(NO_TILE)
@@ -305,6 +335,7 @@ func describe_tile(t: Vector2i) -> String:
 	var map := mission.map
 	var s := mission.state
 	var lines: PackedStringArray = []
+	var key := KeyBindings.hint("interact")
 	var area := _env.area_name(t) if _env != null else ""
 	if not area.is_empty():
 		lines.append(area.to_upper())
@@ -327,11 +358,11 @@ func describe_tile(t: Vector2i) -> String:
 				line += " · SEES YOU"
 			lines.append(line)
 	if map.is_door(t):
-		lines.append("Door · %s" % {MissionMap.DoorState.OPEN: "open · E to close, 1 AP", MissionMap.DoorState.CLOSED: "closed · E to open, 1 AP", MissionMap.DoorState.LOCKED: "locked"}[map.door_state(t)])
+		lines.append("Door · %s" % {MissionMap.DoorState.OPEN: "open · %s or click to close, 1 AP" % key, MissionMap.DoorState.CLOSED: "closed · %s or click to open, 1 AP" % key, MissionMap.DoorState.LOCKED: "locked"}[map.door_state(t)])
 	elif t == map.terminal:
-		lines.append("Terminal · research files" + (" (acquired)" if s.files_acquired else " · E, 2 AP, stand next to it"))
+		lines.append("Terminal · research files" + (" (acquired)" if s.files_acquired else " · %s or click, 2 AP, stand next to it" % key))
 	elif map.has_intel and t == map.intel:
-		lines.append("Security intelligence (optional)" + (" (collected)" if s.intel_acquired else " · E, 2 AP, stand next to it"))
+		lines.append("Security intelligence (optional)" + (" (collected)" if s.intel_acquired else " · %s or click, 2 AP, stand next to it" % key))
 	elif t == map.extraction:
 		lines.append("Extraction" + ("" if s.files_acquired else " · needs the research files"))
 	elif map.tile_at(t) == MissionMap.Tile.WALL:
@@ -345,6 +376,8 @@ func describe_tile(t: Vector2i) -> String:
 			watchers.append(cam.label())
 	if not watchers.is_empty():
 		lines.append("Watched by " + ", ".join(watchers))
+	if mission.capture_tiles().has(t):
+		lines.append("CAPTURE TILE · directly in front of a guard: stepping here is an instant capture")
 	return "\n".join(lines)
 
 
@@ -405,6 +438,7 @@ func _draw() -> void:
 		_draw_camera_coverage(cam)
 	for g in s.guards:
 		_draw_vision(g)
+	_draw_capture_tiles()
 	if styled:
 		_draw_objective_hints(map)
 	else:
@@ -449,6 +483,7 @@ func _draw() -> void:
 		_draw_objective_beacons(map)
 	_draw_cursor()
 	_draw_move_preview()
+	_draw_move_hazard()
 	if _hover != NO_TILE:
 		_draw_brackets(_tile_rect(_hover).grow(-2), Color(Palette.PLAYER, 0.7), 8.0, 1.5)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -578,6 +613,35 @@ func _draw_move_preview() -> void:
 	var end := _tile_rect(move_preview[move_preview.size() - 1]).get_center()
 	var reachable := move_preview_reach >= move_preview.size()
 	draw_arc(end, 11.0, 0.0, TAU, 24, Palette.PLAYER if reachable else Palette.SUSPICION, 2.0)
+
+
+## Capture tiles (D-45, M5E): the tile directly in front of each active guard. A faint red fill,
+## diagonal hatching and red corner brackets, distinct from the vision cone's plain tint.
+func _draw_capture_tiles() -> void:
+	for t in mission.capture_tiles():
+		var r := _tile_rect(t).grow(-5)
+		draw_rect(r, Color(Palette.DANGER, 0.16))
+		var side := r.size.x
+		for k in range(1, 6):
+			var o := side * k / 3.0
+			var a := r.position + Vector2(minf(o, side), maxf(0.0, o - side))
+			var b := r.position + Vector2(maxf(0.0, o - side), minf(o, side))
+			draw_line(a, b, Color(Palette.DANGER, 0.35), 1.5)
+		_draw_brackets(r, Color(Palette.DANGER, 0.9), 8.0, 2.0)
+
+
+## A route the mouse refuses (it crosses a capture tile): red crosses along it, a red X at the end.
+func _draw_move_hazard() -> void:
+	if move_hazard.is_empty():
+		return
+	for i in move_hazard.size():
+		var c := _tile_rect(move_hazard[i]).get_center()
+		draw_line(c - Vector2(3, 3), c + Vector2(3, 3), Color(Palette.DANGER, 0.8), 1.5)
+		draw_line(c - Vector2(3, -3), c + Vector2(3, -3), Color(Palette.DANGER, 0.8), 1.5)
+	var end := _tile_rect(move_hazard[move_hazard.size() - 1]).get_center()
+	draw_arc(end, 12.0, 0.0, TAU, 24, Palette.DANGER, 2.0)
+	draw_line(end - Vector2(7, 7), end + Vector2(7, 7), Palette.DANGER, 2.5)
+	draw_line(end - Vector2(7, -7), end + Vector2(7, -7), Palette.DANGER, 2.5)
 
 
 ## Selected target: solid frame with corner brackets (above everything).

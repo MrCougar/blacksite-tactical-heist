@@ -28,7 +28,7 @@ Project-specific instructions only. General engineering rules come from the user
 - Commands return an `ActionResult`; validate fully before mutating, so rejected commands change nothing.
 - Core must stay deterministic: no unseeded randomness, wall-clock time, or frame timing in rules.
 - Balance values come from configuration resources, never literals in logic.
-- Guard and commander logic must never read the player's unperceived position (see GuardSystem header for the three sanctioned reads).
+- Guard and commander logic must never read the player's unperceived position (see GuardSystem header for the sanctioned reads: vision, collision, recovery co-location and front-tile capture contact).
 - Avoid reference cycles between RefCounted objects (e.g. lambdas capturing `self` stored on an owned object); the test wrapper fails on leaks.
 - New systems that change security state or reveal hidden information must register a movement-rollback irreversibility probe or call `MovementHistory.commit()` (GDD §5.4).
 - If a level layout, guard routes, cameras, doors or detection rules change, regenerate the matching route in `tests/stealth_route.gd` with `tools/find_stealth_route.gd` and keep the undetected-route tests passing. Greybox and security levels are regression fixtures: do not modify them. The research facility needs waypoint mode, e.g. `-- research "[]" @legs.json` with legs `[[6,10],[8,8],[9,7],[9,5],[15,3],[17,3],"T",[20,7],[12,10],[11,12],[15,14],[17,14],"E"]`; the intel route (`RESEARCH_INTEL_ROUTE`) used `[[2,7],"I",[6,10],[8,8],[9,7],[9,5],[15,3],[17,3],"T",[20,7],[12,10],[11,12],[15,14],"E"]`. Legs are greedy: if one fails, try merging or dropping intermediate waypoints.

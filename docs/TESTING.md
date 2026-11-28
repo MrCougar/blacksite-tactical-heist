@@ -35,7 +35,7 @@ Status: M1 runner and suites implemented (2026-11-25). Later sections remain pro
 | `test_map.gd` | Map dimensions, unique objects, reachability, walkability, layout validation |
 | `test_movement.gd` | 2, 3, 4, 5 |
 | `test_turns.gd` | 6, 7, phase gating, configurable AP |
-| `test_mission_rules.gd` | 8–14, determinism |
+| `test_mission_rules.gd` | 8–14, determinism (greybox without guards since M5E: the scripted walks ignore guards) |
 | `test_main_scene.gd` | 1, 15 (HUD text vs state), key mapping, echo suppression, enemy-phase input lock, victory banner; M2: movement-mode keys, sprint length, guard list, defeat banner, restart after capture |
 
 ### 2.1.2 M2 suites
@@ -46,7 +46,7 @@ Status: M1 runner and suites implemented (2026-11-25). Later sections remain pro
 | `test_noise.gd` | 6, 7: radii, path distance vs walls, terminal noise, location-only knowledge |
 | `test_movement_modes.gd` | 3 (player vs guard occupancy), 8: quiet and sprint costs, validation before charging, stop on detection, per-step noise |
 | `test_guards.gd` | 2, 3, 5, 9, 10, 11: patrol sequence, invariants, head-on corridor, path tie-break, pursuit, search/reacquire, search budget, unreachable fallback, reports, stale info, hidden-position independence |
-| `test_capture.gd` | 12, 13, 14: reaction opportunity, escape, visibility, orthogonal adjacency, lock and restart |
+| `test_capture.gd` | D-45 (M5E): immediate front-tile capture on a player step (same turn as detection), in every active state; no capture from sides, rear or diagonals; side approach and takedown from behind; guard turning, walking up or recovering into contact; capture stops the enemy phase and a sprint; lock and restart |
 | `test_stealth_and_replay.gd` | 15, 16, 17: reference undetected route, determinism (two sequences, full state + events), restart after progress and after capture |
 
 ### 2.1.3 M3A suites
@@ -132,6 +132,15 @@ Status: M1 runner and suites implemented (2026-11-25). Later sections remain pro
 | `test_security_commander.gd` | 1–5: complementary roles on a camera sighting, broadcast fallback when disabled, distant areas stay guarded, spotter counted, discovery response, engaged guards never reassigned, no hidden information (player position, undiscovered takedowns), cordon exits, validator rejections, rollback boundary, determinism |
 
 No existing test was changed. **Mutation checks (M4):** spotter not counted (1 failed); undiscovered takedown visible to the commander (1 failed). Both reverted.
+
+### 2.1.9 M5E suites
+
+| File | Covers |
+|---|---|
+| `test_capture.gd` (rewritten) | D-45 front-tile capture (see section 2.1 table) |
+| `test_hud_and_wheel.gd` | Action wheel: short right click opens it at the screen centre (also from a screen edge), ring and every description fit at 1280 x 720 / 1366 x 768 / 1920 x 1080 at 80-130 % scale, an outside click or right click closes it without acting, Q, Esc and the HUD button; mode selection and sprint length; unavailable gear explained and the wheel kept open. Mouse targeting: right click cancels, a second click confirms, *Confirm* button. Right drag pans without opening the wheel. Contextual takedown by E and by click, adjacent only, not from the side. Capture tiles marked, mouse paths around them, hazardous destinations refused and previewed, deliberate key step still captures. HUD toggle (V, restore button, HUD button) and the compact HUD controls. A full mission played with the mouse alone (main menu, briefing, pause, quiet mode via the wheel, door, terminal, End Turn, results). New default bindings (P, Q, V) remappable; an old save that conflicts falls back. |
+
+Existing tests changed for M5E: toolbar members replaced by the wheel's item data (`test_targeting_ui`, `test_main_scene`), HUD rows instead of bars (`test_map_scaling`, `test_app` fit test), the patrol preview key Q to P (`test_patrol_preview_ui`), free test keys V / P to B / O (`test_key_bindings`), and the How to Play reference test now checks the manual tabs, every card text and tab switching (`test_app`).
 
 **Tools (not in the suite):**
 - `tools/evaluate_commander.gd [count]` compares the commander with the broadcast on generated incidents (about 10 s for 100).
@@ -261,6 +270,21 @@ Checklists are kept per milestone and recorded in [PROGRESS.md](PROGRESS.md) wit
   5. Reach the Security Office through Storage (door (2,6)), stand orthogonally next to the INTEL cabinet and press I: 2 AP, `[INTEL]`, HUD `COLLECTED`, cabinet `OK`. Diagonal or repeated attempts are refused for free; earlier moves can no longer be undone.
   6. Win with and without the intel: the banner and the `[RESULT]` line state the intel status. Restart clears it.
   7. The HUD fits at 1280 × 720; text and buttons are readable; turns stay instant.
+- **M5E (capture revision, D-45):** in the research facility:
+  1. Step onto the tile directly in front of a guard: you are captured at once, also in the same turn the guard spotted you.
+  2. Stand beside or behind a guard for several turns: no capture unless it turns to face you, which does capture.
+  3. Take a guard down from behind; stun one, stand in front of it, and wait for it to get up: captured on recovery.
+  4. Let a guard chase you: it captures as soon as it reaches you and faces you, with no extra turn.
+  5. Sprinting through a guard's front tile stops there with a capture. The capture sound, shake and results screen still appear.
+  6. Judge the difficulty: does detection still leave a fair chance to escape? (Input for D-30.)
+- **M5E (HUD, wheel and mouse play):** in a standalone window at 1280 x 720 and at your desktop resolution:
+  1. The HUD stays in the corners; the map is unobstructed at the fitted zoom. AP, alert and End Turn are always visible; Objectives, the ticker and Comms expand and collapse; V (and the HUD buttons) hide and restore it; while hidden, the AP counter (top left) and the wheel and restore buttons (bottom right) stay and work.
+  2. The action wheel: Q, the wheel buttons and a short right click open it at the centre of the screen, also when you right-click near an edge, and no description is clipped; hovering a segment highlights it at once, and the map underneath shows no hover, tooltip or path while it is open; icons, costs, charges and greyed-out gear with reasons read clearly; a click outside closes it without moving; selecting closes it. Right and middle drag still pan without opening it.
+  3. Targeting: right click cancels; clicking a target twice (or *Confirm*) uses it.
+  4. Standing behind an unaware guard: the command row offers *Take down*; E or a click on the guard does it. A click on a distant guard explains instead of walking there.
+  5. Red capture tiles in front of active guards are visible but not distracting; hovering one (or a route through one) shows a red X, and clicking does not move you. A key step onto one still captures.
+  6. Play a whole mission without touching the keyboard (menus, briefing, movement, doors, terminal, gear, undo, patrol preview, End Turn, pause).
+  7. Briefing and How to Play: readable hierarchy; tabs by click and Left / Right; the Controls tab scrolls and shows your current keys.
 - **M5D:** launch the game in its own window, not the editor's embedded Game view (that view cannot change display modes): turn off Embed Game on Next Play in the Game tab before F5, or run `--path .`. Then check:
   1. It opens fullscreen at the main menu; keyboard (arrows / Tab, Enter, Esc) and mouse both navigate; menu music plays.
   2. Start Mission shows the briefing; Begin Infiltration fades into the mission; Back returns.

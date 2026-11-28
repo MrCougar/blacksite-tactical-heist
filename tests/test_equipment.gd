@@ -195,7 +195,8 @@ func test_takedown_from_behind() -> void:
 
 
 func test_takedown_rejects_wrong_positions() -> void:
-	for player in [Vector2i(4, 2), Vector2i(4, 4), Vector2i(5, 3), Vector2i(3, 2), Vector2i(2, 3)]:
+	# The front tile (5,3) is not listed: standing there is a capture since D-45 (test_capture.gd).
+	for player in [Vector2i(4, 2), Vector2i(4, 4), Vector2i(3, 2), Vector2i(2, 3)]:
 		var m := _takedown_fixture(player)
 		var before := m.state.to_dict()
 		assert_eq(m.use_equipment(TAKEDOWN, Vector2i(4, 3)).code, ActionResult.Code.NOT_ELIGIBLE, "rejected from %s" % player)

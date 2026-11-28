@@ -2,11 +2,16 @@ extends RefCounted
 ## Guard behaviour (GDD §6): perception updates, hearing, sighting reports, enemy-phase activation
 ## and capture. Deterministic: guards activate in ascending ID order and no randomness is used.
 ##
-## Information hiding: the player's true position is read in exactly three places — `_observes_player`
+## Information hiding: the player's true position is read in exactly four places — `_observes_player`
 ## (vision, which yields an *observed* position), physical collision in `_step_toward`, which only
-## turns the guard to face the blocked tile, and physical co-location on recovery
-## (`_tick_incapacitation`: a guard the player is standing on gets up beside them, facing away).
-## Movement planning uses guard knowledge only.
+## turns the guard to face the blocked tile, physical co-location on recovery
+## (`_tick_incapacitation`: a guard the player is standing on gets up beside them, facing away),
+## and physical contact in `front_captor` (capture, D-45). Movement planning uses guard knowledge only.
+##
+## Capture (D-45, M5E): an active guard captures the player the moment the player stands on the
+## tile directly in front of it, whatever its state, with no grace period. It is evaluated at the
+## end of every update_perception(), which runs after each player step, guard step or turn, door
+## change, equipment use, recovery and camera rotation. Side and rear contact never capture.
 ## (SecuritySystem cameras read it the same way: through the vision rule only.)
 ##
 ## M3B: update_perception() also evaluates cameras and discovery (SecuritySystem) and broadcasts
@@ -31,6 +36,10 @@ var _map: MissionMap
 var _state: MissionState
 var _rules: GameRules
 var _security: SecuritySystem
+## Called once when a capture happens (Mission sets MissionRules.fail). The capturing guard is kept
+## in `captor` until the next spawn.
+var on_capture: Callable
+var captor: Guard
 
 
 func _init(map: MissionMap, state: MissionState, rules: GameRules, security: SecuritySystem) -> void:
@@ -45,6 +54,7 @@ func _init(map: MissionMap, state: MissionState, rules: GameRules, security: Sec
 ## to turn through while there (one per activation). Returns an error string or "".
 func spawn(specs: Array) -> String:
 	_state.guards.clear()
+	captor = null
 	var used := {}
 	for spec in specs:
 		var g := Guard.new()
@@ -119,9 +129,11 @@ func log_event(kind: String, text: String, extra: Dictionary = {}) -> void:
 
 # --- Perception and information -------------------------------------------------------------
 
-## Re-evaluates every guard's vision. Runs after each player step and each guard step or rotation.
-## Returns true if any guard newly detected the player.
+## Re-evaluates every guard's vision, then capture. Runs after each player step and each guard step
+## or rotation. Returns true if any guard newly detected the player.
 func update_perception() -> bool:
+	if _state.phase == MissionState.Phase.ENDED:
+		return false
 	var new_spotters: Array[Guard] = []
 	for g in _state.guards:
 		if g.state == Guard.State.INCAPACITATED:
@@ -144,6 +156,8 @@ func update_perception() -> bool:
 			_set_state(g, Guard.State.SEARCH)
 			_log("lost", "%s lost sight of you and is searching %s." % [g.label(), _fmt(g.target)],
 					{"type": "lost_contact", "reporter": g.label(), "pos": g.target, "authorized": true})
+	if _check_capture():
+		return not new_spotters.is_empty() # the mission is over: no reports follow
 	for spotter in new_spotters:
 		_security.on_guard_sighting(spotter.label(), spotter.target)
 	var camera_reports := _security.evaluate_cameras()
@@ -259,17 +273,15 @@ func _observes_player(g: Guard) -> bool:
 
 # --- Enemy phase -----------------------------------------------------------------------------
 
-## Activates each guard once in ID order, then advances incapacitation timers.
-## Returns the capturing guard, or null.
+## Activates each guard once in ID order, then advances incapacitation timers. A capture (D-45)
+## during any step or turn ends the phase at once. Returns the capturing guard, or null.
 func run_enemy_phase() -> Guard:
 	_security.begin_enemy_phase()
 	for g in _state.guards:
+		if captor != null:
+			return captor
 		if g.state == Guard.State.INCAPACITATED:
 			continue # no movement, perception, reports or capture (D-11)
-		if _can_capture(g):
-			_log("capture", "%s captured you. Mission failed." % g.label(),
-					{"type": "capture", "reporter": g.label(), "pos": _state.player_pos, "authorized": true})
-			return g
 		match g.state:
 			Guard.State.PATROL:
 				_patrol_core(g, _step_toward, _face)
@@ -279,7 +291,11 @@ func run_enemy_phase() -> Guard:
 				_approach_and_sweep(g, _rules.move_investigate)
 			Guard.State.SEARCH:
 				_approach_and_sweep(g, _rules.move_search)
+	if captor != null:
+		return captor
 	_tick_incapacitation()
+	if captor != null:
+		return captor # a recovering guard that already faces the player
 	# Rotating cameras step at the end of the enemy phase; coverage and detection update at once (D-36).
 	if _security.rotate_cameras():
 		update_perception()
@@ -328,14 +344,37 @@ func _get_up_beside_player(g: Guard) -> bool:
 	return false
 
 
-## Capture (D-05): pursuing guard, player visible and orthogonally adjacent at the start of the
-## guard's activation, and the player has had a player phase since this detection.
-func _can_capture(g: Guard) -> bool:
-	if g.state != Guard.State.PURSUE or not _observes_player(g):
+## The first active guard (ID order) whose front tile the player occupies, or null (D-45).
+## Physical contact: no vision, state or reaction-time condition. Side and rear never count.
+func front_captor() -> Guard:
+	for g in _state.guards:
+		if g.state != Guard.State.INCAPACITATED and g.pos + g.facing == _state.player_pos:
+			return g
+	return null
+
+
+## Front tiles of active guards the player could stand on (D-45). Read-only: presentation marks them
+## and mouse paths avoid them. Guard positions and facings are already visible to the player.
+func capture_tiles() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for g in _state.guards:
+		var t := g.pos + g.facing
+		if g.state != Guard.State.INCAPACITATED and _map.is_walkable(t) and not out.has(t):
+			out.append(t)
+	return out
+
+
+## Ends the mission if a guard faces the player from an adjacent tile. Returns true on capture.
+func _check_capture() -> bool:
+	var g := front_captor()
+	if g == null:
 		return false
-	if not MissionMap.is_orthogonally_adjacent(g.pos, _state.player_pos):
-		return false
-	return g.detection_turn < _state.turn
+	captor = g
+	_log("capture", "%s captured you. Mission failed." % g.label(),
+			{"type": "capture", "reporter": g.label(), "pos": _state.player_pos, "authorized": true})
+	if on_capture.is_valid():
+		on_capture.call()
+	return true
 
 
 ## One patrol activation (D-37). Shared by real guards (`step` = _step_toward, `face` = _face) and
@@ -461,7 +500,7 @@ func _approach_and_sweep(g: Guard, allowance: int) -> void:
 	# Look around: rotate clockwise once per activation.
 	g.sweep_remaining -= 1
 	_face(g, CLOCKWISE[g.facing])
-	if g.state != state:
+	if g.state != state or captor != null:
 		return
 	if g.sweep_remaining <= 0:
 		_log("search_end", "%s found nothing at %s and resumes patrol." % [g.label(), _fmt(g.target)],
@@ -485,6 +524,8 @@ func _begin_sweep(g: Guard) -> void:
 ## player's tile is never planned around (that would leak hidden information), so stepping into
 ## it is a physical collision: the guard turns to face that tile instead. Returns true if moved.
 func _step_toward(g: Guard, goal: Vector2i) -> bool:
+	if captor != null:
+		return false # the mission ended mid-activation
 	var others := {}
 	for other in _state.guards:
 		if other != g:
@@ -515,7 +556,7 @@ func _step_toward(g: Guard, goal: Vector2i) -> bool:
 
 
 func _face(g: Guard, direction: Vector2i) -> void:
-	if g.facing != direction:
+	if captor == null and g.facing != direction:
 		g.facing = direction
 		update_perception()
 

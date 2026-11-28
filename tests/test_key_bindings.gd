@@ -111,8 +111,8 @@ func test_capture_in_settings_saves_and_reloads() -> void:
 	_press(app, KEY_G, "_input")
 	assert_true(app._binding_status.text.contains("Stun"), "conflict explained (%s)" % app._binding_status.text)
 	app._begin_capture("decoy")
-	_press(app, KEY_V, "_input")
-	assert_eq([KeyBindings.primary("decoy"), app._binding_buttons["decoy"].text], [KEY_V, "V"], "captured and shown")
+	_press(app, KEY_B, "_input")
+	assert_eq([KeyBindings.primary("decoy"), app._binding_buttons["decoy"].text], [KEY_B, "B"], "captured and shown")
 	# Swap W and S through a free key, as a player would.
 	app.rebind_key("move_up", KEY_I)
 	app.rebind_key("move_down", KEY_W)
@@ -120,17 +120,17 @@ func test_capture_in_settings_saves_and_reloads() -> void:
 	var saved := GameSettings.new()
 	saved.path = SETTINGS
 	saved.load_settings()
-	assert_eq(saved.bindings, {"decoy": KEY_V, "move_up": KEY_S, "move_down": KEY_W}, "saved to disk")
+	assert_eq(saved.bindings, {"decoy": KEY_B, "move_up": KEY_S, "move_down": KEY_W}, "saved to disk")
 	await _close(app)
 	var again := GameSettings.new()
 	again.path = SETTINGS
 	var cfg := ConfigFile.new()
-	cfg.set_value("controls", "decoy", KEY_V)
+	cfg.set_value("controls", "decoy", KEY_B)
 	cfg.set_value("controls", "move_up", KEY_S)
 	cfg.set_value("controls", "move_down", KEY_W)
 	cfg.save(SETTINGS)
 	var relaunched := _launch()
-	assert_eq([KeyBindings.primary("decoy"), KeyBindings.primary("move_up"), KeyBindings.primary("move_down")], [KEY_V, KEY_S, KEY_W], "restored on launch, swap included")
+	assert_eq([KeyBindings.primary("decoy"), KeyBindings.primary("move_up"), KeyBindings.primary("move_down")], [KEY_B, KEY_S, KEY_W], "restored on launch, swap included")
 	relaunched._open_controls()
 	relaunched.reset_bindings()
 	assert_true(KeyBindings.overrides().is_empty() and KeyBindings.primary("decoy") == KEY_F, "reset to defaults")
@@ -147,13 +147,13 @@ func test_invalid_saved_bindings_fall_back_safely() -> void:
 	cfg.set_value("controls", "takedown", -5) # not a key
 	cfg.set_value("controls", "interact", KEY_W) # taken by Move up
 	cfg.set_value("controls", "comms", KEY_MASK_SHIFT | KEY_K) # modifier combination
-	cfg.set_value("controls", "patrols", KEY_P) # valid
+	cfg.set_value("controls", "patrols", KEY_O) # valid
 	cfg.save(SETTINGS)
 	var app := _launch()
 	for action in ["decoy", "stun", "takedown", "interact", "comms"]:
 		assert_true(KeyBindings.is_default(action), "%s keeps its default" % action)
-	assert_eq(KeyBindings.primary("patrols"), KEY_P, "the valid entry applies")
-	assert_eq(app.settings.bindings, {"patrols": KEY_P}, "only the valid entry is kept")
+	assert_eq(KeyBindings.primary("patrols"), KEY_O, "the valid entry applies")
+	assert_eq(app.settings.bindings, {"patrols": KEY_O}, "only the valid entry is kept")
 	# Two saved entries on the same key: the second is refused and keeps its default.
 	assert_eq(KeyBindings.apply({"decoy": KEY_K, "stun": KEY_K}), {"decoy": KEY_K}, "conflicting entries")
 	assert_eq(KeyBindings.primary("stun"), KEY_G, "stun keeps G")

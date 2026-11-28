@@ -130,18 +130,18 @@ func test_unavailable_equipment_is_rejected() -> void:
 func test_equipment_hud_and_restart_during_targeting() -> void:
 	var main := _launch()
 	var m = main.mission
-	assert_true(main._equipment_buttons[0].text.contains("2/2"), "decoy charges shown")
-	assert_true(main._equipment_buttons[1].text.contains("1/1"), "stun charges shown")
-	assert_true(main._equipment_buttons[2].text.contains("2 AP"), "takedown cost shown")
+	assert_true(main.wheel_items()[3]["info"].contains("2/2"), "decoy charges shown (action wheel)")
+	assert_true(main.wheel_items()[4]["info"].contains("1/1"), "stun charges shown")
+	assert_true(main.wheel_items()[5]["info"].contains("2 AP"), "takedown cost shown")
 	_key(main, KEY_F)
 	_key(main, KEY_ENTER)
-	assert_true(main._equipment_buttons[0].text.contains("1/2"), "charge count updates")
+	assert_true(main.wheel_items()[3]["info"].contains("1/2"), "charge count updates")
 	_key(main, KEY_F)
 	_key(main, KEY_R)
 	_key(main, KEY_ENTER) # confirm (D-46)
 	assert_eq(main._targeting, main.NOT_TARGETING, "restart exits targeting")
 	assert_eq(m.state.decoy_charges, 2, "restart restores inventory")
-	assert_true(main._equipment_buttons[0].text.contains("2/2"), "HUD shows restored inventory")
+	assert_true(main.wheel_items()[3]["info"].contains("2/2"), "wheel shows restored inventory")
 	var g = m.state.guards[0]
 	g.state = Guard.State.INCAPACITATED
 	g.incapacitated_remaining = 2
