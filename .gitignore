@@ -28,6 +28,9 @@ venv/
 .pytest_cache/
 *.egg-info/
 
+# Local AI-assistant instructions (kept out of the public repository)
+CLAUDE.md
+
 # Editor / OS
 .vscode/
 .idea/
