@@ -1,6 +1,6 @@
 extends "res://tests/test_case.gd"
-## Incapacitated state, duration boundaries, recovery, restart and determinism (D-11)
-## (M3A acceptance criteria 10, 11, 12, 13, 15, 16, 17).
+## Incapacitated state, duration boundaries, recovery, restart and determinism
+## Incapacitation.
 
 const ActionResult = preload("res://core/action_result.gd")
 const StealthRoute = preload("res://tests/stealth_route.gd")
@@ -55,7 +55,7 @@ func test_incapacitated_guard_ignores_noise_and_reports() -> void:
 
 func test_incapacitated_guard_cannot_capture() -> void:
 	# Stun from (2,3) (two tiles in front: seen, not adjacent), then step into the front tile (3,3)
-	# of the downed guard and stay there through an enemy phase (D-45 front-tile rule).
+	# of the downed guard and stay there through an enemy phase (front-tile capture rule).
 	var m := room_mission(Vector2i(2, 3), [guard_spec(1, Vector2i(4, 3), Vector2i.LEFT)])
 	assert_eq(m.state.guards[0].state, Guard.State.PURSUE, "precondition: pursuing")
 	m.use_equipment(STUN, Vector2i(4, 3))
@@ -83,7 +83,7 @@ func test_stun_duration_two_complete_enemy_phases() -> void:
 	assert_true(not m.state.mission_failed, "not adjacent: no capture on recovery")
 	m.end_turn()
 	m.run_enemy_phase() # player stayed: the pursuer steps up and faces them
-	assert_true(m.state.mission_failed, "captured in the pursuer's first activation (no grace period, D-45)")
+	assert_true(m.state.mission_failed, "captured in the pursuer's first activation (no grace period)")
 
 
 func test_takedown_duration_three_phases() -> void:
@@ -101,7 +101,7 @@ func test_takedown_duration_three_phases() -> void:
 	assert_eq(g.facing, Vector2i.DOWN, "acts normally from the next phase (looks around)")
 
 
-## Revised after the M5B playtest: the player may step over incapacitated guards (see
+## Revised after playtesting: the player may step over incapacitated guards (see
 ## test_downed_guards.gd); guards still cannot pass them.
 func test_downed_guard_blocks_guards_but_not_the_player() -> void:
 	var m := room_mission(Vector2i(1, 1), [guard_spec(1, Vector2i(2, 1), Vector2i.RIGHT)])

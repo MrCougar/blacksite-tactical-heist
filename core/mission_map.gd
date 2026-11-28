@@ -1,8 +1,8 @@
 extends RefCounted
 ## Static facility layout. Integer grid coordinates (Vector2i, x = column, y = row) are authoritative.
 ## Layout legend: '#' wall, '.' floor, 'S' player spawn (floor), 'T' terminal, 'E' extraction,
-## doors (M3B, D-10): 'O' open, 'D' closed, 'L' locked; 'I' optional security-intelligence
-## cabinet (M3C.2, D-38): impassable, used from an orthogonally adjacent tile, does not block sight.
+## doors: 'O' open, 'D' closed, 'L' locked; 'I' optional security-intelligence
+## cabinet: impassable, used from an orthogonally adjacent tile, does not block sight.
 ## Door *states* are live game state: `doors` is the same Dictionary object as MissionState.doors,
 ## so walkability and opacity queries always reflect the current door states.
 
@@ -18,7 +18,7 @@ var height: int = 0
 var spawn: Vector2i
 var terminal: Vector2i
 var extraction: Vector2i
-## Optional secondary objective (D-38); has_intel is false when the layout has none.
+## Optional secondary objective; has_intel is false when the layout has none.
 var intel: Vector2i = Vector2i(-1, -1)
 var has_intel: bool = false
 ## Door states from the layout (restored on restart).

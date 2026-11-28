@@ -1,5 +1,5 @@
 extends SceneTree
-## Developer tool (not in the test suite): measures the security commander (M4) against the
+## Developer tool (not in the test suite): measures the security commander against the
 ## broadcast response on representative incidents in the research facility.
 ## Usage: "$GODOT_BIN" --headless --path . --script res://tools/evaluate_commander.gd -- [count]
 ##
@@ -7,7 +7,7 @@ extends SceneTree
 ## ending with the turn in which the first commander-handled incident (guard sighting, camera
 ## sighting or discovery) happened. Before that incident both rule sets behave identically; the
 ## same commands are replayed with the commander on and off, then a player stand-in plays HORIZON
-## more turns. Ground truth is used only for scoring. (Derived from the M4 LLM proof of concept.)
+## more turns. Ground truth is used only for scoring. (Derived from an earlier local-LLM proof of concept.)
 
 const ActionSystem = preload("res://core/action_system.gd")
 const GameRules = preload("res://core/game_rules.gd")

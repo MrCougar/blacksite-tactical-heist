@@ -1,5 +1,5 @@
 extends RefCounted
-## Minimal assertion base for the dependency-free headless runner (D-18).
+## Minimal assertion base for the dependency-free headless runner.
 ## Test methods are any script methods whose name starts with "test_"; they may use `await`.
 
 const Mission = preload("res://core/mission.gd")
@@ -9,7 +9,7 @@ const Guard = preload("res://core/guard.gd")
 const Perception = preload("res://core/perception.gd")
 const GameRules = preload("res://core/game_rules.gd")
 
-## Pre-M3A.1 default budget. Scenarios whose setup drains AP to an exact remainder, or whose
+## Earlier default budget. Scenarios whose setup drains AP to an exact remainder, or whose
 ## guard pacing was verified at 3 AP, run on this explicit configuration (configurable-budget coverage).
 const LEGACY_AP := 3
 
@@ -80,7 +80,7 @@ func cycle_turn(mission: Mission) -> void:
 
 
 ## Shortest four-directional path of walkable tiles from `from` to `to`, excluding `from`.
-## Test helper only; guard pathfinding is an M2 concern.
+## Test helper only; guard pathfinding lives in GridNav.
 func find_path(map: MissionMap, from: Vector2i, to: Vector2i) -> Array[Vector2i]:
 	var came_from := {from: from}
 	var queue: Array[Vector2i] = [from]

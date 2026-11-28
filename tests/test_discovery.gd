@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## Discovery of incapacitated guards (D-11, M3B): by guards and cameras, incident-only reports,
+## Discovery of incapacitated guards: by guards and cameras, incident-only reports,
 ## one incident per episode, priority below player observations, doors (criteria 17, 18, 19).
 
 const MissionState = preload("res://core/mission_state.gd")

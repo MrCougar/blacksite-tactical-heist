@@ -1,12 +1,12 @@
 extends Control
-## Fullscreen tactical map (M5A). Draws the facility from authoritative mission state: a ground
+## Fullscreen tactical map. Draws the facility from authoritative mission state: a ground
 ## pass (floors, overlays), a depth-sorted object pass (walls, props, doors, cameras and characters,
 ## row by row) and an additive light layer. Levels with AREAS use layered pixel art throughout
 ## (EnvironmentArt); the test fixtures without AREAS keep placeholder shapes.
 ## Every state keeps a non-colour cue (GDD §10.4): sprite pose and direction, state icons over
 ## characters, door panel shapes, hover tooltips.
 ##
-## Scaling (D-28) and navigation (M5A): drawing works in "design units" of TILE_SIZE (48) per
+## Scaling and navigation: drawing works in "design units" of TILE_SIZE (48) per
 ## tile under one transform (grid_origin + tile_px / TILE_SIZE). The map fits the safe area left
 ## by the HUD bars ("fit"); mouse wheel or +/- zoom in steps around the cursor, right or middle
 ## drag pans. tile_rect_px() and tile_at_point() are the only pixel <-> grid conversions.
@@ -25,7 +25,7 @@ signal tile_clicked(tile: Vector2i)
 ## The hovered tile changed (NO_TILE when the mouse leaves the map); drives the move preview.
 signal tile_hovered(tile: Vector2i)
 ## A short right click (no drag) at a local position: the HUD opens the action wheel or cancels
-## targeting (M5E). Right and middle drags still pan.
+## targeting. Right and middle drags still pan.
 signal context_clicked(at: Vector2)
 
 const TILE_SIZE := 48
@@ -44,13 +44,13 @@ var mission: Mission
 ## Equipment targeting overlay (set by the HUD; display only).
 var targets: Array[Vector2i] = []
 var cursor: Vector2i = NO_TILE
-## Patrol preview overlay (D-29), toggled by the HUD. Presentation state only.
+## Patrol preview overlay, toggled by the HUD. Presentation state only.
 var show_patrols: bool = false
-## Mouse movement preview (M5D, set by the HUD; display only): the path to the hovered tile and
+## Mouse movement preview (set by the HUD; display only): the path to the hovered tile and
 ## how many of its steps the remaining AP covers this turn.
 var move_preview: Array[Vector2i] = []
 var move_preview_reach: int = 0
-## A path the mouse will not take because it crosses a guard's capture tile (M5E): drawn in red.
+## A path the mouse will not take because it crosses a guard's capture tile: drawn in red.
 var move_hazard: Array[Vector2i] = []
 ## Screen distance a right or middle drag must cover before it pans (shorter = a click).
 const DRAG_THRESHOLD := 6.0
@@ -63,7 +63,7 @@ var grid_origin: Vector2 = Vector2.ZERO
 var _env: EnvironmentArt
 var _light_layer: Control
 var _blink: int = 0
-## Presentation-only animation (M5B): visual positions, poses, door slides and effects.
+## Presentation-only animation: visual positions, poses, door slides and effects.
 var _anim := Animator.new()
 var _ticks: int = 0
 ## Player movement mode for the animation (0 walk, 1 quiet, 2 sprint); set by the HUD.
@@ -263,8 +263,8 @@ static func state_color(state: Guard.State) -> Color:
 
 # --- Input -----------------------------------------------------------------------------------
 
-## Left click picks equipment targets or moves (M5D, handled by the HUD); wheel zooms; right or
-## middle drag pans; a short right click (no drag) is a context click (M5E action wheel); hovering
+## Left click picks equipment targets or moves (handled by the HUD); wheel zooms; right or
+## middle drag pans; a short right click (no drag) is a context click (action wheel); hovering
 ## shows details in a tooltip and the move preview.
 func _gui_input(event: InputEvent) -> void:
 	if mission == null:
@@ -547,7 +547,7 @@ func _draw_flat_door(map: MissionMap, pos: Vector2i) -> void:
 
 
 ## Camera coverage (same rule as camera detection): faint tint with horizontal scan lines.
-## Rotating cameras (D-36) also outline, dashed, the tiles they will cover after the next rotation.
+## Rotating cameras also outline, dashed, the tiles they will cover after the next rotation.
 func _draw_camera_coverage(cam: Camera) -> void:
 	var color := Palette.DANGER if cam.sees_player else Palette.SUSPICION.lerp(Palette.TEXT, 0.4)
 	var now := mission.camera_tiles(cam)
@@ -577,7 +577,7 @@ func _draw_camera(cam: Camera) -> void:
 	draw_texture_rect_region(Atlas.CAMERA, Rect2(c - Vector2(12, 12) * PX, Vector2(24, 24) * PX), Atlas.cell(Atlas.facing_cell(cam.facing), 24, 24), tint)
 
 
-## Hollow wedge for a rotating camera's next facing (D-36) and a "!" while it sees the player.
+## Hollow wedge for a rotating camera's next facing and a "!" while it sees the player.
 func _draw_camera_overlay(cam: Camera, font: Font) -> void:
 	var c := _tile_rect(cam.pos).get_center()
 	var color := Palette.DANGER if cam.sees_player else Palette.SUSPICION
@@ -615,7 +615,7 @@ func _draw_move_preview() -> void:
 	draw_arc(end, 11.0, 0.0, TAU, 24, Palette.PLAYER if reachable else Palette.SUSPICION, 2.0)
 
 
-## Capture tiles (D-45, M5E): the tile directly in front of each active guard. A faint red fill,
+## Capture tiles: the tile directly in front of each active guard. A faint red fill,
 ## diagonal hatching and red corner brackets, distinct from the vision cone's plain tint.
 func _draw_capture_tiles() -> void:
 	for t in mission.capture_tiles():
@@ -717,7 +717,7 @@ func _feet_ring(pos: Vector2, color: Color, width: float) -> void:
 	draw_polyline(pts, color, width)
 
 
-## Guard: armoured officer walking along its path, turning, falling and getting up (M5B); a
+## Guard: armoured officer walking along its path, turning, falling and getting up; a
 ## state ring only when not patrolling (state icons and details: _draw_state_icon, tooltip).
 func _draw_guard(g: Guard) -> void:
 	var a: Dictionary = _anim.guards[g.id]
@@ -794,7 +794,7 @@ func _effect_progress(e: Dictionary) -> float:
 	return t / e["dur"] if t >= 0.0 else -1.0
 
 
-## Short visual effects (M5B): detection pops and rings, decoy throw and noise, stun bolt,
+## Short visual effects: detection pops and rings, decoy throw and noise, stun bolt,
 ## takedown impact, dust, collection feedback, extraction beam.
 func _draw_effects(font: Font) -> void:
 	for e in _anim.effects:
@@ -908,7 +908,7 @@ func _draw_terminal(map: MissionMap, font: Font) -> void:
 	_draw_label(font, rect, "OK" if acquired else "TERM", Palette.OBJECTIVE)
 
 
-## Optional intelligence cabinet (D-38): framed cabinet with drawer handles; "INTEL", then "OK".
+## Optional intelligence cabinet: framed cabinet with drawer handles; "INTEL", then "OK".
 func _draw_intel(map: MissionMap, font: Font) -> void:
 	var tile_rect := _tile_rect(map.intel)
 	var rect := tile_rect.grow(-4)
@@ -924,7 +924,7 @@ func _draw_intel(map: MissionMap, font: Font) -> void:
 	_draw_label(font, rect, "OK" if acquired else "INTEL", color, 10)
 
 
-## Patrol preview (D-29): the next FORECAST_ACTIVATIONS scheduled activations of a patrolling guard
+## Patrol preview: the next FORECAST_ACTIVATIONS scheduled activations of a patrolling guard
 ## (numbered positions, look facings) and its next waypoint with that waypoint's behaviour. Guards
 ## that are not patrolling are marked OFF ROUTE: their movement is not predictable from the schedule.
 func _draw_forecast(g: Guard, font: Font) -> void:
@@ -963,7 +963,7 @@ func _draw_forecast(g: Guard, font: Font) -> void:
 		_draw_label(font, Rect2(_tile_rect(wp).position + Vector2(0, 10), Vector2(TILE_SIZE, 12)), behaviour, color, 8)
 
 
-## Scheduled behaviour at a waypoint (D-37): "WAIT n", "LOOK n" or "" when the guard walks on.
+## Scheduled behaviour at a waypoint: "WAIT n", "LOOK n" or "" when the guard walks on.
 static func waypoint_tag(g: Guard, index: int) -> String:
 	var looks: int = g.route_look[index].size()
 	var wait: int = g.route_wait[index]

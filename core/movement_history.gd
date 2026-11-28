@@ -1,5 +1,5 @@
 extends RefCounted
-## Turn-local movement rollback (M3A.1). Not a save-state system: it remembers only the player's
+## Turn-local movement rollback. Not a save-state system: it remembers only the player's
 ## position and AP before each *safe* movement of the current player phase.
 ##
 ## A movement is safe when every registered irreversibility probe returns the same snapshot

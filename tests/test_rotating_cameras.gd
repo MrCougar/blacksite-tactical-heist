@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## Rotating cameras (D-36, D-40): sequence cycling at the end of the enemy phase, coverage and
+## Rotating cameras: sequence cycling at the end of the enemy phase, coverage and
 ## detection re-evaluated right after a rotation, next-facing preview, restart, stationary cameras
 ## unchanged, immediate detection during movement, player-phase undo unaffected.
 
@@ -124,4 +124,4 @@ func test_research_facility_mix() -> void:
 	for cam in m.state.cameras:
 		if cam.is_rotating():
 			rotating += 1
-	assert_eq([m.state.cameras.size(), rotating], [5, 3], "three rotating, two stationary cameras (D-36)")
+	assert_eq([m.state.cameras.size(), rotating], [5, 3], "three rotating, two stationary cameras")

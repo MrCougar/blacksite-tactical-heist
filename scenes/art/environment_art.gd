@@ -1,5 +1,5 @@
 extends RefCounted
-## M5A layered environment for the whole facility (levels with AREAS; fixtures without AREAS keep
+## Layered environment for the whole facility (levels with AREAS; fixtures without AREAS keep
 ## placeholder shapes). 3/4 top-down: floors, ambient occlusion, contact shadows and the extraction
 ## pad in a ground pass; walls (cap + south face), furniture, machinery, objective props and doors
 ## in a depth-sorted object pass (row by row, lower rows overlap higher ones); light pools in an
@@ -267,7 +267,7 @@ func draw_ground(canvas: CanvasItem, files_acquired: bool) -> void:
 
 
 ## Object pass for one row (call top to bottom, before that row's characters).
-## `doors` (optional, M5B animation): door tile -> {closed: 0..1}; values between 0 and 1 slide the panels.
+## `doors` (optional animation): door tile -> {closed: 0..1}; values between 0 and 1 slide the panels.
 func draw_row(canvas: CanvasItem, y: int, phase: int, files_acquired: bool, intel_acquired: bool, doors: Dictionary = {}) -> void:
 	for c in _rows[y]:
 		canvas.draw_texture_rect_region(c[0], c[1], c[2])
@@ -289,7 +289,7 @@ func _draw_prop(canvas: CanvasItem, p: Vector2i, cell_index: int) -> void:
 	canvas.draw_texture_rect_region(Atlas.PROPS, Rect2(rect.position - Vector2(0, 16 * PX), Vector2(32, 48) * PX), Atlas.cell(cell_index, 32, 48))
 
 
-## Door sprite; while `closed` is strictly between 0 and 1 the panels are mid-slide (M5B): the open
+## Door sprite; while `closed` is strictly between 0 and 1 the panels are mid-slide: the open
 ## frame is drawn and the closed panel is cropped to the travelled distance.
 func _draw_door(canvas: CanvasItem, p: Vector2i, closed: float = -1.0) -> void:
 	var rect := Rect2(Vector2(p) * TILE, Vector2(TILE, TILE))

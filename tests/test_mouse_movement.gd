@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## M5D mouse movement (D-24): clicks move with the same commands, validation and AP as the
+## Mouse movement: clicks move with the same commands, validation and AP as the
 ## keyboard; paths stop at the AP limit, at refusals and when anything reacts; sprint is a straight
 ## line; clicking an adjacent closed door uses it; hover previews the path.
 
@@ -120,6 +120,6 @@ func test_click_and_keys_give_identical_state() -> void:
 	for t in path.slice(0, steps):
 		by_keys._move(t - pos)
 		pos = t
-	assert_eq(by_mouse.mission.state.to_dict(), by_keys.mission.state.to_dict(), "same commands, same result (ROADMAP M5 criterion 6)")
+	assert_eq(by_mouse.mission.state.to_dict(), by_keys.mission.state.to_dict(), "same commands, same result")
 	await _close(by_mouse)
 	await _close(by_keys)

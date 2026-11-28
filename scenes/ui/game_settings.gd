@@ -1,5 +1,5 @@
 extends RefCounted
-## M5D player settings: display (mode, windowed resolution, VSync, interface scale) and the three
+## Player settings: display (mode, windowed resolution, VSync, interface scale) and the three
 ## volume levels. Saved to user://settings.cfg (ConfigFile); unknown or invalid values fall back to
 ## the defaults. Presentation only: nothing here affects the rules.
 

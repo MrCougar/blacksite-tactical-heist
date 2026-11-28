@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## Quiet movement and sprint (D-23; acceptance criteria 7 and 8).
+## Quiet movement and sprint (acceptance criteria 7 and 8).
 
 const ActionResult = preload("res://core/action_result.gd")
 

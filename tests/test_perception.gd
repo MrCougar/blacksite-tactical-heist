@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## Vision (D-04): Euclidean range, inclusive cone boundary, symmetric occlusion, solid corners
+## Vision: Euclidean range, inclusive cone boundary, symmetric occlusion, solid corners
 ## (acceptance criterion 4).
 
 const OPEN: Array[String] = [

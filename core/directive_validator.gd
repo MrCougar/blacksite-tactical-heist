@@ -1,5 +1,5 @@
 extends RefCounted
-## Validates a commander plan before the engine applies it (M4, GDD §9). Checks only what the
+## Validates a commander plan before the engine applies it (GDD §9). Checks only what the
 ## facility could know (the same view the commander used) plus the static map. Any failure rejects
 ## the whole plan; the caller then falls back to broadcasting the report (GDD §6.7).
 

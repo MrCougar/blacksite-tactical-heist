@@ -10,29 +10,29 @@ extends Resource
 @export var sprint_max_tiles: int = 3
 @export var terminal_cost: int = 2
 
-@export_group("Noise radii (traversable tiles, D-02)")
+@export_group("Noise radii (traversable tiles)")
 @export var noise_walk: int = 1
 @export var noise_quiet: int = 0
 @export var noise_sprint: int = 4
 @export var noise_terminal: int = 1
 
-@export_group("Guard perception (D-04)")
+@export_group("Guard perception")
 @export var vision_range: float = 5.0
 @export var vision_fov_degrees: float = 90.0
 
-@export_group("Guard movement per activation (D-14)")
+@export_group("Guard movement per activation")
 @export var move_patrol: int = 1
 @export var move_investigate: int = 1
 @export var move_pursue: int = 2
 @export var move_search: int = 2
 
-@export_group("Guard search (D-03)")
+@export_group("Guard search")
 ## Activations spent looking around after reaching a search/investigation destination.
 @export var search_budget: int = 3
 ## Consecutive activations without progress before a destination is abandoned.
 @export var max_stalled_activations: int = 3
 
-@export_group("Equipment (D-06, D-07, D-32)")
+@export_group("Equipment")
 @export var decoy_charges: int = 2
 @export var decoy_cost: int = 1
 ## Manhattan distance from the player.
@@ -49,7 +49,7 @@ extends Resource
 @export var takedown_noise: int = 0
 @export var takedown_duration: int = 3
 
-@export_group("Facility security (D-08, D-09, D-10)")
+@export_group("Facility security")
 ## Look-around activations at alert level 2 (Confirmed Intrusion); level 0-1 use search_budget.
 @export var search_budget_confirmed: int = 5
 ## Consecutive uneventful enemy phases before Suspicious returns to Normal.
@@ -60,14 +60,14 @@ extends Resource
 ## Noise at the acting character's tile when the player opens or closes a door.
 @export var door_noise: int = 2
 
-@export_group("Secondary objective (D-38)")
+@export_group("Secondary objective")
 @export var intel_cost: int = 2
 ## Noise at the player's tile when collecting the intelligence (same as the terminal).
 @export var intel_noise: int = 1
 
-@export_group("Security commander (M4)")
+@export_group("Security commander")
 ## Coordinated response to authorized incidents (GDD §6.7, §9). When false, every report is
-## broadcast to all active guards (the M2/M3 behaviour, also used if a plan fails validation).
+## broadcast to all active guards (the behaviour without a commander, also used if a plan fails validation).
 @export var commander_enabled: bool = true
 ## Guards sent to the incident tile, including guards already pursuing or heading there.
 @export var commander_investigators_sighting: int = 2

@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## Optional security intelligence (D-38, D-40): adjacency, AP cost, single collection, irreversible
+## Optional security intelligence: adjacency, AP cost, single collection, irreversible
 ## for movement rollback, restart, victory unaffected; HUD, banner and results in the main scene.
 
 const ActionResult = preload("res://core/action_result.gd")
@@ -78,7 +78,7 @@ func test_collection_is_an_irreversible_boundary() -> void:
 	m.move(Vector2i.DOWN, WALK)
 	assert_true(m.can_undo(), "moves undoable before")
 	m.interact_intel()
-	assert_true(not m.can_undo(), "earlier moves locked after collecting (D-40)")
+	assert_true(not m.can_undo(), "earlier moves locked after collecting")
 	assert_true(not m.undo_locked_reason().is_empty(), "lock explained")
 	assert_true(not m.undo_move().ok, "undo refused")
 	assert_true(m.state.intel_acquired, "intel kept")

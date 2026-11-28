@@ -3,10 +3,10 @@ extends SceneTree
 ## without detection: no guard sighting, no camera sighting and never Confirmed Intrusion.
 ## Usage:
 ##   "$GODOT_BIN" --headless --path . --script res://tools/find_stealth_route.gd             (greybox fixture)
-##   "$GODOT_BIN" --headless --path . --script res://tools/find_stealth_route.gd -- security (M3B mission)
+##   "$GODOT_BIN" --headless --path . --script res://tools/find_stealth_route.gd -- security (security fixture)
 ##   ... -- security '["W:D","W:R"]'   (optional JSON prefix: search continues from that sequence,
 ##   which must itself be accepted and undetected; much faster for large state spaces)
-##   ... -- research                     (M3C.1 mission: best-first search, see below)
+##   ... -- research                     (research facility: best-first search, see below)
 ##   ... -- research '[]' @legs.json  (JSON may also be passed as @path to a file)
 ##   ... -- research '[]' '[[6,10],[8,8],"T","E"]'   (optional legs: best-first leg by leg through
 ##   waypoint tiles; "T" = acquire the files, "E" = extraction. Much faster on large maps.)

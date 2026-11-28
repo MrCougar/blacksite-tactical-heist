@@ -1,5 +1,5 @@
 extends RefCounted
-## Vision rules (D-04). The single source for both detection and the displayed vision overlay.
+## Vision rules. The single source for both detection and the displayed vision overlay.
 ## - Range: Euclidean distance between tile centres, inclusive.
 ## - Field of view: angle from the facing direction, cone boundary inclusive.
 ## - Occlusion: symmetric supercover line between tile centres; any opaque tile touched blocks,

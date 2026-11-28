@@ -1,5 +1,5 @@
 extends RefCounted
-## M5D shared interface style: one theme for the gameplay HUD and every menu, so the game keeps a
+## Shared interface style: one theme for the gameplay HUD and every menu, so the game keeps a
 ## single visual identity (dark glass panels, cyan neon edges, crimson danger accents).
 
 const Palette = preload("res://scenes/palette.gd")

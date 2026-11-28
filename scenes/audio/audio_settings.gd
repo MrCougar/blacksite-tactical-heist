@@ -1,8 +1,8 @@
 extends RefCounted
-## M5C volume controls, one per audio bus (music, ambience, sound effects incl. interface sounds).
+## Volume controls, one per audio bus (music, ambience, sound effects incl. interface sounds).
 ## Values are linear 0..1 (slider-friendly) and default to 1.0; the mix balance between sounds is
-## built into the audio director, so 1.0 is the intended level. The M5D settings menu reads and
-## writes these; persistence is part of M5D.
+## built into the audio director, so 1.0 is the intended level. The settings menu reads and
+## writes these and saves them (GameSettings).
 
 enum Channel { MUSIC, AMBIENCE, SFX }
 

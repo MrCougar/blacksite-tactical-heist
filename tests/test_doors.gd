@@ -1,6 +1,6 @@
 extends "res://tests/test_case.gd"
-## Doors (D-10): player interaction, environmental effects, guard door handling and pathfinding
-## (M3B acceptance criteria 11-16).
+## Doors: player interaction, environmental effects, guard door handling and pathfinding
+## Doors.
 
 const ActionResult = preload("res://core/action_result.gd")
 const GridNav = preload("res://core/grid_nav.gd")

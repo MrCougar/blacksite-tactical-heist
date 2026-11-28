@@ -6,15 +6,15 @@ extends RefCounted
 ## (vision, which yields an *observed* position), physical collision in `_step_toward`, which only
 ## turns the guard to face the blocked tile, physical co-location on recovery
 ## (`_tick_incapacitation`: a guard the player is standing on gets up beside them, facing away),
-## and physical contact in `front_captor` (capture, D-45). Movement planning uses guard knowledge only.
+## and physical contact in `front_captor` (capture). Movement planning uses guard knowledge only.
 ##
-## Capture (D-45, M5E): an active guard captures the player the moment the player stands on the
+## Capture: an active guard captures the player the moment the player stands on the
 ## tile directly in front of it, whatever its state, with no grace period. It is evaluated at the
 ## end of every update_perception(), which runs after each player step, guard step or turn, door
 ## change, equipment use, recovery and camera rotation. Side and rear contact never capture.
 ## (SecuritySystem cameras read it the same way: through the vision rule only.)
 ##
-## M3B: update_perception() also evaluates cameras and discovery (SecuritySystem) and broadcasts
+## update_perception() also evaluates cameras and discovery (SecuritySystem) and broadcasts
 ## their reports; noise responses and sightings feed the facility alert; guards open closed doors.
 
 const Guard = preload("res://core/guard.gd")
@@ -50,7 +50,7 @@ func _init(map: MissionMap, state: MissionState, rules: GameRules, security: Sec
 
 
 ## Creates guards from level specs: {id, pos, facing, route, pingpong?}. Route entries are either a
-## Vector2i or {pos, wait?, look?} (D-37): wait = activations to pause at the waypoint, look = facings
+## Vector2i or {pos, wait?, look?}: wait = activations to pause at the waypoint, look = facings
 ## to turn through while there (one per activation). Returns an error string or "".
 func spawn(specs: Array) -> String:
 	_state.guards.clear()
@@ -105,20 +105,20 @@ func guard_at(pos: Vector2i) -> Guard:
 	return null
 
 
-## Tiles currently visible to a guard (same rule as detection, D-04). Incapacitated guards see nothing.
+## Tiles currently visible to a guard (same rule as detection). Incapacitated guards see nothing.
 func visible_tiles(g: Guard) -> Array[Vector2i]:
 	if g.state == Guard.State.INCAPACITATED:
 		return [] as Array[Vector2i]
 	return Perception.visible_tiles(_map, g.pos, g.facing, _rules.vision_range, _rules.vision_fov_degrees)
 
 
-## Disables a guard for `phases` complete enemy phases (D-11). Callers validate eligibility.
+## Disables a guard for `phases` complete enemy phases. Callers validate eligibility.
 ## Knowledge is kept but frozen; the guard cannot move, detect, hear, report or capture.
 func incapacitate(g: Guard, phases: int, verb: String) -> void:
 	_set_state(g, Guard.State.INCAPACITATED)
 	g.sees_player = false
 	g.incapacitated_remaining = phases
-	g.ko_discovered = false # a new incapacitation episode can be discovered once (D-11)
+	g.ko_discovered = false # a new incapacitation episode can be discovered once
 	_log("incapacitated", "%s %s: out for %d enemy phase%s." % [g.label(), verb, phases, "" if phases == 1 else "s"],
 			{"reporter": g.label(), "pos": g.pos, "cause": verb}) # not authorized: the facility does not know yet
 
@@ -162,9 +162,9 @@ func update_perception() -> bool:
 		_security.on_guard_sighting(spotter.label(), spotter.target)
 	var camera_reports := _security.evaluate_cameras()
 	var discoveries := _security.evaluate_discovery()
-	# Reports are handled after everyone has looked (D-21). Discovery first, so newer player
+	# Reports are handled after everyone has looked. Discovery first, so newer player
 	# information (sightings, camera reports) always takes precedence over incident reports.
-	# The security commander (M4) assigns complementary roles; without a valid plan the report is
+	# The security commander assigns complementary roles; without a valid plan the report is
 	# broadcast to every eligible guard as before.
 	for incident in discoveries:
 		var inform := func(g: Guard) -> void:
@@ -197,7 +197,7 @@ func update_perception() -> bool:
 	return not new_spotters.is_empty()
 
 
-## Coordinated response to one authorized incident (M4). The commander sees only the facility
+## Coordinated response to one authorized incident. The commander sees only the facility
 ## view (never the player's position); its plan is validated before anything changes. Returns
 ## false if the commander is disabled or the plan was rejected: the caller then broadcasts.
 ## `inform` delivers the original report to one investigator, exactly as a broadcast would.
@@ -229,7 +229,7 @@ func _guard_by_id(id: int) -> Guard:
 	return null
 
 
-## Discovery reports never override a direct player observation (D-11): pursuing and searching
+## Discovery reports never override a direct player observation: pursuing and searching
 ## guards keep their contact, and investigators acting on a sighting report keep it.
 func _accepts_discovery_report(g: Guard) -> bool:
 	if g.sees_player or g.state == Guard.State.INCAPACITATED:
@@ -239,7 +239,7 @@ func _accepts_discovery_report(g: Guard) -> bool:
 	return not (g.state == Guard.State.INVESTIGATE and g.info_source == Guard.InfoSource.SIGHTING)
 
 
-## Noise at `source` reaches guards within `radius` traversable tiles (D-02). Radius 0 is silent.
+## Noise at `source` reaches guards within `radius` traversable tiles. Radius 0 is silent.
 ## Hearing reveals only the disturbance location.
 func emit_noise(source: Vector2i, radius: int) -> void:
 	if radius <= 0:
@@ -273,7 +273,7 @@ func _observes_player(g: Guard) -> bool:
 
 # --- Enemy phase -----------------------------------------------------------------------------
 
-## Activates each guard once in ID order, then advances incapacitation timers. A capture (D-45)
+## Activates each guard once in ID order, then advances incapacitation timers. A capture
 ## during any step or turn ends the phase at once. Returns the capturing guard, or null.
 func run_enemy_phase() -> Guard:
 	_security.begin_enemy_phase()
@@ -281,7 +281,7 @@ func run_enemy_phase() -> Guard:
 		if captor != null:
 			return captor
 		if g.state == Guard.State.INCAPACITATED:
-			continue # no movement, perception, reports or capture (D-11)
+			continue # no movement, perception, reports or capture
 		match g.state:
 			Guard.State.PATROL:
 				_patrol_core(g, _step_toward, _face)
@@ -296,7 +296,7 @@ func run_enemy_phase() -> Guard:
 	_tick_incapacitation()
 	if captor != null:
 		return captor # a recovering guard that already faces the player
-	# Rotating cameras step at the end of the enemy phase; coverage and detection update at once (D-36).
+	# Rotating cameras step at the end of the enemy phase; coverage and detection update at once.
 	if _security.rotate_cameras():
 		update_perception()
 	_security.end_enemy_phase()
@@ -344,7 +344,7 @@ func _get_up_beside_player(g: Guard) -> bool:
 	return false
 
 
-## The first active guard (ID order) whose front tile the player occupies, or null (D-45).
+## The first active guard (ID order) whose front tile the player occupies, or null.
 ## Physical contact: no vision, state or reaction-time condition. Side and rear never count.
 func front_captor() -> Guard:
 	for g in _state.guards:
@@ -353,7 +353,7 @@ func front_captor() -> Guard:
 	return null
 
 
-## Front tiles of active guards the player could stand on (D-45). Read-only: presentation marks them
+## Front tiles of active guards the player could stand on. Read-only: presentation marks them
 ## and mouse paths avoid them. Guard positions and facings are already visible to the player.
 func capture_tiles() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
@@ -377,7 +377,7 @@ func _check_capture() -> bool:
 	return true
 
 
-## One patrol activation (D-37). Shared by real guards (`step` = _step_toward, `face` = _face) and
+## One patrol activation. Shared by real guards (`step` = _step_toward, `face` = _face) and
 ## by the forecast (dry-run callables), so the preview follows exactly the scheduled behaviour.
 ## Returns what the guard did: "move", "wait", "look", "hold" or "blocked".
 func _patrol_core(g: Guard, step: Callable, face: Callable) -> String:
@@ -411,7 +411,7 @@ func _patrol_core(g: Guard, step: Callable, face: Callable) -> String:
 	return "move" if moved > 0 else "blocked"
 
 
-## Next waypoint: looping, or back-and-forth for pingpong routes (D-37).
+## Next waypoint: looping, or back-and-forth for pingpong routes.
 static func _advance_route(g: Guard) -> void:
 	var n := g.route.size()
 	if n <= 1:
@@ -424,7 +424,7 @@ static func _advance_route(g: Guard) -> void:
 		g.route_index = (g.route_index + 1) % n
 
 
-## Patrol forecast (D-29): the next `activations` of a patrolling guard's *scheduled* behaviour,
+## Patrol forecast: the next `activations` of a patrolling guard's *scheduled* behaviour,
 ## computed by the same patrol code on a copy, without side effects. Assumes no interference
 ## (other guards, the player, new information). Empty for guards that are not patrolling.
 ## Entries: {pos, facing, kind, waypoint}.
@@ -516,7 +516,7 @@ func _arrived(g: Guard) -> bool:
 
 
 func _begin_sweep(g: Guard) -> void:
-	g.sweep_remaining = _security.search_budget() # 5 at Confirmed Intrusion (D-08)
+	g.sweep_remaining = _security.search_budget() # 5 at Confirmed Intrusion
 	g.stalled = 0
 
 
@@ -542,7 +542,7 @@ func _step_toward(g: Guard, goal: Vector2i) -> bool:
 		_face(g, next - g.pos)
 		return false
 	if _map.is_door(next) and _map.door_state(next) == MissionMap.DoorState.CLOSED:
-		# Opening costs this movement; entering the doorway costs the next one (D-10).
+		# Opening costs this movement; entering the doorway costs the next one.
 		_map.doors[next] = MissionMap.DoorState.OPEN
 		_log("door", "%s opened the door at %s." % [g.label(), _fmt(next)],
 				{"type": "door", "reporter": g.label(), "pos": next, "authorized": true})

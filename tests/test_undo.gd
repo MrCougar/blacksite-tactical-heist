@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## M3A.1: 4 AP default budget and turn-local movement rollback (acceptance criteria 1-19).
+## 4 AP default budget and turn-local movement rollback (acceptance criteria 1-19).
 
 const ActionResult = preload("res://core/action_result.gd")
 const MissionState = preload("res://core/mission_state.gd")

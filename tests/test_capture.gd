@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## Capture (D-45, M5E; replaces the D-05 pursue rule): an active guard captures the player the moment
+## Capture (replaces the earlier delayed pursuit capture): an active guard captures the player the moment
 ## the player stands on the tile directly in front of it, whatever its state, with no grace period.
 ## Evaluated after player steps, guard steps and turns, and state changes (recovery). Side, rear and
 ## diagonal contact never capture; incapacitated guards never capture.

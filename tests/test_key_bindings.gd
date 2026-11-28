@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## M5D keyboard remapping: InputMap actions with defaults (undo on Z), rebinding with conflict
+## Keyboard remapping: InputMap actions with defaults (undo on Z), rebinding with conflict
 ## checks, capture in Settings > Controls, persistence, invalid saved bindings, reset, and every key
 ## reference (HUD, Help panel, How to Play) following the active bindings.
 

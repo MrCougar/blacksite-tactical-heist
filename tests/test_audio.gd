@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## M5C audio: bundled assets load (loops loop), three volume buses with independent controls,
+## Audio: bundled assets load (loops loop), three volume buses with independent controls,
 ## gameplay events map to the right sounds, music follows the alert, and audio never changes state.
 
 const AudioDirector = preload("res://scenes/audio/audio_director.gd")

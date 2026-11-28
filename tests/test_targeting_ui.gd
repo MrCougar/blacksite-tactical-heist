@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## Equipment targeting mode in the real main scene (D-31; M3A acceptance criteria 5 and 14, HUD).
+## Equipment targeting mode in the real main scene (HUD).
 
 const MAIN_SCENE := "res://scenes/main.tscn"
 const MissionState = preload("res://core/mission_state.gd")
@@ -7,7 +7,7 @@ const MissionState = preload("res://core/mission_state.gd")
 
 func _launch() -> Control:
 	var main: Control = (load(MAIN_SCENE) as PackedScene).instantiate()
-	main.level_id = "security" # fixture: these tests were written for the M3B security facility
+	main.level_id = "security" # fixture: these tests were written for the security facility
 	main.enemy_phase_delay = 0.0
 	tree.root.add_child(main)
 	return main
@@ -90,7 +90,7 @@ func test_mouse_selects_only_valid_targets() -> void:
 	click.pressed = true
 	click.position = main._map_view.tile_rect_px(Vector2i(2, 1)).get_center()
 	main._map_view._gui_input(click)
-	assert_eq(m.state.player_pos, Vector2i(2, 1), "outside targeting a click moves the player (M5D mouse movement, D-24)")
+	assert_eq(m.state.player_pos, Vector2i(2, 1), "outside targeting a click moves the player (mouse movement)")
 	_key(main, KEY_F)
 	var targets: Array[Vector2i] = main._map_view.targets
 	var pick: Vector2i = targets[targets.size() - 1]
@@ -138,7 +138,7 @@ func test_equipment_hud_and_restart_during_targeting() -> void:
 	assert_true(main.wheel_items()[3]["info"].contains("1/2"), "charge count updates")
 	_key(main, KEY_F)
 	_key(main, KEY_R)
-	_key(main, KEY_ENTER) # confirm (D-46)
+	_key(main, KEY_ENTER) # confirm
 	assert_eq(main._targeting, main.NOT_TARGETING, "restart exits targeting")
 	assert_eq(m.state.decoy_charges, 2, "restart restores inventory")
 	assert_true(main.wheel_items()[3]["info"].contains("2/2"), "wheel shows restored inventory")

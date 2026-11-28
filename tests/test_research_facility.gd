@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## M3C.1 playable mission (24 x 18 research facility): loading, entity validity, population,
+## The playable mission (24 x 18 research facility): loading, entity validity, population,
 ## areas, reachability and route redundancy, restart, rollback, determinism, fixtures, and
 ## responsiveness budgets (acceptance criteria 2-10, 13-15).
 
@@ -10,7 +10,7 @@ const ResearchFacility = preload("res://levels/research_facility.gd")
 const SecurityFacility = preload("res://levels/security_facility.gd")
 const GreyboxFacility = preload("res://levels/greybox_facility.gd")
 
-## Generous per-operation budgets in milliseconds; measured values are ~1 ms (see PROGRESS.md).
+## Generous per-operation budgets in milliseconds; measured values are ~1 ms (tools/measure_performance.gd).
 const BUDGET_MS := 50.0
 
 

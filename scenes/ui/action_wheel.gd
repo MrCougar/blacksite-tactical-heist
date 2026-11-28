@@ -1,5 +1,5 @@
 extends Control
-## M5E radial action wheel: movement modes and gear in segments, always centred on the screen (so
+## Radial action wheel: movement modes and gear in segments, always centred on the screen (so
 ## the ring and its description never clip, whatever opened it or wherever the cursor is). Left click on a segment selects it; a click anywhere else, a
 ## right click, Esc or the wheel key closes it without acting. Covers the whole screen while open,
 ## so no click reaches the map behind it. Presentation only: the gameplay screen supplies the items

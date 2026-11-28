@@ -1,5 +1,5 @@
 extends SceneTree
-## Bootstrap generator for the M5A pixel-art assets (original work, no external sources).
+## Bootstrap generator for the pixel-art assets (original work, no external sources).
 ## Paints PNG tilesets and sprite sheets into res://assets/art/ with shading, dithering and an
 ## outline pass. After generation the PNGs are the source of truth: repaint them in any pixel
 ## editor; rerun this only to reset them. Then import: "$GODOT_BIN" --headless --path . --import
@@ -372,7 +372,7 @@ func _character_sheet(guard: bool) -> Image:
 	return _with_walk_frames(img, cells)
 
 
-## Adds walk frames below the base (idle) row (M5B): row 1 stride, row 2 passing (1 px body bob),
+## Adds walk frames below the base (idle) row: row 1 stride, row 2 passing (1 px body bob),
 ## row 3 opposite stride. Derived from the approved base sprites by shifting leg and body pixels,
 ## so repainting the base row and rerunning keeps the frames consistent. Non-walking cells
 ## (down-and-out) repeat the base pose.
@@ -527,7 +527,7 @@ func _shadow() -> Image:
 	return img
 
 
-# --- Facility-wide sheets (M5A rollout) -------------------------------------------------------
+# --- Facility-wide sheets --------------------------------------------------------------------
 
 ## floor.png: one row per theme (THEMES), 3 variants of 32 x 32 each.
 func _floor_sheet() -> Image:

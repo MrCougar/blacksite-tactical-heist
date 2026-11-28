@@ -1,6 +1,6 @@
 extends "res://tests/test_case.gd"
-## Decoy, stun and takedown (D-06, D-07, D-32): inventory, costs, validation, noise
-## (M3A acceptance criteria 2, 3, 4, 6, 7, 8, 9).
+## Decoy, stun and takedown: inventory, costs, validation, noise
+## Equipment.
 
 const ActionResult = preload("res://core/action_result.gd")
 const MissionState = preload("res://core/mission_state.gd")
@@ -195,7 +195,7 @@ func test_takedown_from_behind() -> void:
 
 
 func test_takedown_rejects_wrong_positions() -> void:
-	# The front tile (5,3) is not listed: standing there is a capture since D-45 (test_capture.gd).
+	# The front tile (5,3) is not listed: standing there is a capture (test_capture.gd).
 	for player in [Vector2i(4, 2), Vector2i(4, 4), Vector2i(3, 2), Vector2i(2, 3)]:
 		var m := _takedown_fixture(player)
 		var before := m.state.to_dict()
@@ -203,7 +203,7 @@ func test_takedown_rejects_wrong_positions() -> void:
 		assert_eq(m.state.to_dict(), before, "nothing changed (%s)" % player)
 
 
-## Eligibility per guard state (D-06 as revised in M3A.1), always from the rear tile.
+## Eligibility per guard state, always from the rear tile.
 func _takedown_in_state(state: Guard.State) -> Mission:
 	var m := _takedown_fixture(Vector2i(3, 3))
 	var g: Guard = m.state.guards[0]

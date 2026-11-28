@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## Patrol preview controls (D-29) and rotating-camera presentation (D-36) in the main scene.
+## Patrol preview controls and rotating-camera presentation in the main scene.
 
 const MapView = preload("res://scenes/map_view.gd")
 const MAIN_SCENE := "res://scenes/main.tscn"
@@ -26,7 +26,7 @@ func test_p_toggles_preview_without_changing_state() -> void:
 	var before: Dictionary = m.state.to_dict()
 	assert_true(not main._map_view.show_patrols, "off by default")
 	_key(main, KEY_P)
-	assert_true(main._map_view.show_patrols and main._patrols_button.button_pressed, "P turns it on (M5E; Q opens the action wheel)")
+	assert_true(main._map_view.show_patrols and main._patrols_button.button_pressed, "P turns it on (Q opens the action wheel)")
 	await tree.process_frame # draws the overlay once
 	assert_eq(m.state.to_dict(), before, "preview is presentation only")
 	main._patrols_button.emit_signal("pressed")

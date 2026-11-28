@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## M3A.1 undo controls in the real main scene: Z (M5D default; was Ctrl+Z), button state, status text, and
+## Undo controls in the real main scene: Z (Ctrl+Z also works), button state, status text, and
 ## unavailability while targeting, during the enemy phase and after the mission ends.
 
 const MAIN_SCENE := "res://scenes/main.tscn"
@@ -7,7 +7,7 @@ const MAIN_SCENE := "res://scenes/main.tscn"
 
 func _launch() -> Control:
 	var main: Control = (load(MAIN_SCENE) as PackedScene).instantiate()
-	main.level_id = "security" # fixture: these tests were written for the M3B security facility
+	main.level_id = "security" # fixture: these tests were written for the security facility
 	main.enemy_phase_delay = 0.0
 	tree.root.add_child(main)
 	return main

@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## Patrol variety (D-37) and the patrol forecast behind the preview (D-29): waypoint waits, look
+## Patrol variety and the patrol forecast behind the preview: waypoint waits, look
 ## stops, loop vs. back-and-forth routes, determinism, and forecast = actual scheduled behaviour.
 
 const ResearchFacility = preload("res://levels/research_facility.gd")
@@ -79,7 +79,7 @@ func test_pingpong_reverses_and_loop_wraps() -> void:
 
 
 func test_plain_routes_are_unchanged() -> void:
-	# A route without wait/look/pingpong behaves as before M3C.2: one tile per activation, looping.
+	# A route without wait/look/pingpong behaves as a plain route: one tile per activation, looping.
 	var m := _pen([guard_spec(1, Vector2i(3, 3), Vector2i.RIGHT, [Vector2i(3, 3), Vector2i(5, 3)])])
 	var positions := []
 	for step in _trace(m, 5):

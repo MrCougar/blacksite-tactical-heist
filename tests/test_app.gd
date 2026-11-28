@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## M5D application shell: main menu -> briefing -> mission, pause menu (resume, restart with
+## Application shell: main menu -> briefing -> mission, pause menu (resume, restart with
 ## confirmation, abandon), results for extraction and capture, persistent settings, screens.
 
 const App = preload("res://scenes/app.gd")
@@ -85,7 +85,7 @@ func test_pause_resume_restart_and_abandon() -> void:
 	_key(app, KEY_ESCAPE)
 	assert_eq(app.current_screen(), App.Screen.PAUSE, "settings from the pause menu return to it")
 	app._restart_from_pause()
-	assert_true(not tree.paused and game.confirm_open(), "restart asks for confirmation mid-mission (D-46)")
+	assert_true(not tree.paused and game.confirm_open(), "restart asks for confirmation mid-mission")
 	assert_eq(game.mission.state.player_pos, Vector2i(2, 1), "nothing restarted yet")
 	_key(game, KEY_ENTER)
 	assert_eq(game.mission.state.player_pos, Vector2i(1, 1), "confirmed restart")

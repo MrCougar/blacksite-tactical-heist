@@ -1,5 +1,5 @@
 extends Control
-## M5D application shell (project main scene): main menu, mission briefing, settings, how to play,
+## Application shell (project main scene): main menu, mission briefing, settings, how to play,
 ## credits, pause menu, results screens and fade transitions around the gameplay screen
 ## (scenes/main.tscn). Presentation only; the gameplay screen keeps all game input and rules.
 ##
@@ -230,7 +230,7 @@ func resume() -> void:
 	show_screen(Screen.NONE)
 
 
-## Pause menu: back to the mission, where a mission in progress asks for confirmation (D-46).
+## Pause menu: back to the mission, where a mission in progress asks for confirmation.
 func _restart_from_pause() -> void:
 	get_tree().paused = false
 	show_screen(Screen.NONE)
@@ -478,7 +478,7 @@ func _on_start_pressed() -> void:
 	show_screen(Screen.BRIEFING)
 
 
-## Mission briefing (M5E): a short narrative, objective cards, compact security-intelligence cards
+## Mission briefing: a short narrative, objective cards, compact security-intelligence cards
 ## and loadout tiles. Counts come from the level and costs from the rules.
 func _build_briefing() -> Control:
 	var f := _frame("OPERATION NIGHTGLASS", "CORVANE RESEARCH ANNEX  //  NIGHT INSERTION", 860.0)
@@ -677,7 +677,7 @@ func _scroll_text(box: VBoxContainer, screen: Screen, text: String, chrome: floa
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
-## How to Play (M5E field manual): tabs for Movement, Stealth, Gear and Controls. The first three
+## How to Play (field manual): tabs for Movement, Stealth, Gear and Controls. The first three
 ## show short illustrated cards (Controls.manual(): current keys and rule values); Controls shows
 ## the full controls reference with key caps (Controls.GROUPS, also the in-game panel's source).
 ## Left / Right switch tabs; Up / Down / Page keys scroll the Controls tab.
@@ -972,7 +972,7 @@ func _build_results() -> Control:
 	return f[0]
 
 
-## Debrief from the final state and the event log (presentation only; no scoring, D-12).
+## Debrief from the final state and the event log (presentation only; no scoring).
 func _fill_results() -> void:
 	var m = game.mission
 	var s: MissionState = m.state

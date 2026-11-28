@@ -7,11 +7,11 @@ const MAIN_SCENE := "res://scenes/main.tscn"
 
 func _launch() -> Control:
 	var main_path: String = ProjectSettings.get_setting("application/run/main_scene")
-	assert_eq(main_path, "res://scenes/app.tscn", "project main scene: the menu shell (M5D), which hosts this gameplay screen")
+	assert_eq(main_path, "res://scenes/app.tscn", "project main scene: the menu shell, which hosts this gameplay screen")
 	var packed: PackedScene = load(MAIN_SCENE)
 	assert_true(packed != null, "main scene loads")
 	var main: Control = packed.instantiate()
-	main.level_id = "security" # fixture: these tests were written for the M3B security facility
+	main.level_id = "security" # fixture: these tests were written for the security facility
 	main.enemy_phase_delay = 0.0
 	tree.root.add_child(main)
 	return main
@@ -56,7 +56,7 @@ func test_main_scene_launches_and_hud_tracks_state() -> void:
 	assert_eq(main.mission.state.turn, 2, "Space ends the turn")
 
 	_key(main, KEY_R)
-	assert_true(main.confirm_open() and main.mission.state.turn == 2, "R asks for confirmation mid-mission (D-46)")
+	assert_true(main.confirm_open() and main.mission.state.turn == 2, "R asks for confirmation mid-mission")
 	_key(main, KEY_ESCAPE)
 	assert_true(not main.confirm_open() and main.mission.state.turn == 2, "Esc cancels: nothing restarted")
 	_key(main, KEY_R)
@@ -95,7 +95,7 @@ func test_end_turn_button_disabled_outside_player_phase() -> void:
 func test_victory_shown_and_input_locked() -> void:
 	var main := _launch()
 	var m = main.mission
-	# The scene plays the security facility (M3B): follow its undetected reference route up to
+	# The scene plays the security facility: follow its undetected reference route up to
 	# the terminal command, then access the terminal with the E key.
 	var StealthRoute := preload("res://tests/stealth_route.gd")
 	var route: Array[String] = StealthRoute.SECURITY_ROUTE
@@ -151,7 +151,7 @@ func test_guard_status_and_capture_presentation() -> void:
 	assert_true(main._status_label.text.contains("CAPTURED"), "defeat banner shown")
 	assert_true(main._objective_label.text.contains("Failed"), "objective shows failure")
 	assert_true(main._log_label.text.contains("captured you"), "capture in event log")
-	assert_true(main._log_label.text.contains("[RESULT] Captured."), "results line on defeat (D-38)")
+	assert_true(main._log_label.text.contains("[RESULT] Captured."), "results line on defeat")
 	var pos: Vector2i = m.state.player_pos
 	_key(main, KEY_UP)
 	_key(main, KEY_DOWN)

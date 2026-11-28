@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## Deterministic security commander (M4): complementary roles instead of convergence, authorized
+## Deterministic security commander: complementary roles instead of convergence, authorized
 ## information only, validation with broadcast fallback, unchanged guard rules, determinism.
 
 const MissionState = preload("res://core/mission_state.gd")
@@ -58,7 +58,7 @@ func test_broadcast_fallback_sends_everyone() -> void:
 	var m := _facility(false)
 	_expose(m, LOADING_DOCK_CAMERA_TILE)
 	var roles := _roles(m)
-	assert_eq(roles["investigate"].size(), 6, "commander disabled: every guard converges (pre-M4 behaviour)")
+	assert_eq(roles["investigate"].size(), 6, "commander disabled: every guard converges (broadcast behaviour)")
 
 
 func test_distant_areas_stay_guarded() -> void:

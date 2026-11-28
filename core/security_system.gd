@@ -1,6 +1,6 @@
 extends RefCounted
-## Facility security (M3B): cameras (D-09), discovery of incapacitated guards (D-11) and the
-## facility alert level (D-08). Deterministic.
+## Facility security: cameras, discovery of incapacitated guards and the
+## facility alert level. Deterministic.
 ##
 ## Ownership: GuardSystem calls into this system; this system never references GuardSystem (no
 ## reference cycle). Observations that guards should act on are *returned* as reports and
@@ -31,7 +31,7 @@ func _init(map: MissionMap, state: MissionState, rules: GameRules) -> void:
 
 
 ## Creates cameras from level specs {id, pos, facing, range?, fov?, sequence?}. A `sequence` of 2-3
-## cardinal facings makes the camera rotate (D-36); it starts on the first entry. Returns an error or "" on success.
+## cardinal facings makes the camera rotate; it starts on the first entry. Returns an error or "" on success.
 func spawn_cameras(specs: Array) -> String:
 	_state.cameras.clear()
 	for spec in specs:
@@ -62,7 +62,7 @@ func camera_tiles(cam: Camera) -> Array[Vector2i]:
 	return Perception.visible_tiles(_map, cam.pos, cam.facing, cam.vision_range, cam.fov_degrees)
 
 
-## Coverage after the camera's next rotation (D-36 preview); same as camera_tiles when stationary.
+## Coverage after the camera's next rotation (rotation preview); same as camera_tiles when stationary.
 func camera_next_tiles(cam: Camera) -> Array[Vector2i]:
 	return Perception.visible_tiles(_map, cam.pos, cam.next_facing(), cam.vision_range, cam.fov_degrees)
 
@@ -71,7 +71,7 @@ func camera_sees(cam: Camera, target: Vector2i) -> bool:
 	return Perception.can_see(_map, cam.pos, cam.facing, target, cam.vision_range, cam.fov_degrees)
 
 
-# --- Cameras (D-09) ---------------------------------------------------------------------------
+# --- Cameras ---------------------------------------------------------------------------
 
 ## Evaluates every camera. Returns new observations to broadcast: [{camera, pos}].
 ## An unchanged observation (same tile, still in view) is not reported again.
@@ -95,7 +95,7 @@ func evaluate_cameras() -> Array[Dictionary]:
 	return reports
 
 
-## Advances every rotating camera one step (end of the enemy phase, D-36). Returns true if any
+## Advances every rotating camera one step (end of the enemy phase). Returns true if any
 ## camera rotated; the caller re-evaluates perception immediately.
 func rotate_cameras() -> bool:
 	var rotated := false
@@ -106,7 +106,7 @@ func rotate_cameras() -> bool:
 	return rotated
 
 
-# --- Discovery of incapacitated guards (D-11) ---------------------------------------------------
+# --- Discovery of incapacitated guards ---------------------------------------------------
 
 ## Active guards and cameras that can see an undiscovered incapacitated guard discover it.
 ## One incident per incapacitation episode. Returns [{reporter, guard, pos}].
@@ -136,7 +136,7 @@ func evaluate_discovery() -> Array[Dictionary]:
 	return incidents
 
 
-# --- Facility alert (D-08) ----------------------------------------------------------------------
+# --- Facility alert ----------------------------------------------------------------------
 
 ## Raises the alert to `level` if higher. Any qualifying incident also resets Suspicious decay.
 func escalate(level: MissionState.Alert, reason: String, reporter: String = "", pos: Variant = null) -> void:
@@ -195,7 +195,7 @@ func _any_guard_active() -> bool:
 	return false
 
 
-## Look-around budget for the current alert level (applies to Search and, per D-26, Investigate).
+## Look-around budget for the current alert level (applies to Search and, per Investigate).
 func search_budget() -> int:
 	return _rules.search_budget_confirmed if _state.alert_level == MissionState.Alert.CONFIRMED else _rules.search_budget
 

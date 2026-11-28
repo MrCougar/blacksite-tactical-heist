@@ -1,6 +1,6 @@
 extends "res://tests/test_case.gd"
-## Security cameras (D-09): shared perception, reports without hidden tracking, duplicate
-## suppression, doors, no capture, rollback (M3B acceptance criteria 8, 9, 10, 20).
+## Security cameras: shared perception, reports without hidden tracking, duplicate
+## suppression, doors, no capture, rollback.
 
 const ActionResult = preload("res://core/action_result.gd")
 const MissionState = preload("res://core/mission_state.gd")

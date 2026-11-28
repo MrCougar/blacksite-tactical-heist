@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## Noise (D-02): traversable-distance propagation, radii per action, walls obstruct, location only
+## Noise: traversable-distance propagation, radii per action, walls obstruct, location only
 ## (acceptance criteria 6 and 7).
 
 ## Wall column x=4 for rows 1-3; spawn at (3,1).

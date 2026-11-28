@@ -1,5 +1,5 @@
 extends RefCounted
-## M5A art assets (PNG, res://assets/art/) and their sheet layouts. 32 art px per grid tile.
+## Art assets (PNG, res://assets/art/) and their sheet layouts. 32 art px per grid tile.
 ## The PNGs were bootstrapped by tools/art/generate_art.gd and may be repainted freely as long
 ## as these layouts are kept.
 

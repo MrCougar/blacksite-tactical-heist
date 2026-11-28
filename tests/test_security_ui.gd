@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## M3B HUD in the real main scene (security facility): alert indicator, security messages,
+## Security HUD in the real main scene (security facility): alert indicator, security messages,
 ## door targeting with Q, door refusals.
 
 const MAIN_SCENE := "res://scenes/main.tscn"
@@ -8,7 +8,7 @@ const MissionState = preload("res://core/mission_state.gd")
 
 func _launch() -> Control:
 	var main: Control = (load(MAIN_SCENE) as PackedScene).instantiate()
-	main.level_id = "security" # fixture: these tests were written for the M3B security facility
+	main.level_id = "security" # fixture: these tests were written for the security facility
 	main.enemy_phase_delay = 0.0
 	tree.root.add_child(main)
 	return main
@@ -79,7 +79,7 @@ func test_door_refusals_are_explained() -> void:
 	await _close(main)
 
 
-## The exact key sequence documented in TESTING.md (M3B checklist item 11) wins undetected.
+## The exact key sequence documented as the manual security checklist wins undetected.
 func test_documented_key_route_wins_undetected() -> void:
 	var main := _launch()
 	var m = main.mission

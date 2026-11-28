@@ -1,5 +1,5 @@
 extends Control
-## Gameplay screen: the fullscreen tactical map with a minimal floating HUD (M5E). Always visible:
+## Gameplay screen: the fullscreen tactical map with a minimal floating HUD. Always visible:
 ## a status row top left (AP, movement mode, alert, objectives toggle), system buttons top right
 ## (comms, controls, HUD toggle, pause menu), a command row bottom right (contextual interaction,
 ## undo, patrol preview, action wheel, End Turn) and the latest security message bottom left.
@@ -7,8 +7,8 @@ extends Control
 ## (Q, the wheel button or a short right click) holds the movement modes and gear; V hides the HUD.
 ## Everything is playable with the mouse alone. Reads authoritative state from `mission` and sends
 ## commands; never mutates state itself.
-## M5D: hosted by scenes/app.gd (menus); it asks for the pause menu (Esc) and reports the mission
-## end; it also runs stand-alone (tests). Restarting a mission in progress asks first (D-46).
+## Hosted by scenes/app.gd (menus); it asks for the pause menu (Esc) and reports the mission
+## end; it also runs stand-alone (tests). Restarting a mission in progress asks first.
 
 signal pause_requested
 ## Emitted once when the mission ends (extraction or capture); cleared by a restart.
@@ -32,13 +32,13 @@ const UiStyle = preload("res://scenes/ui/ui_style.gd")
 const GreyboxFacility = preload("res://levels/greybox_facility.gd")
 const SecurityFacility = preload("res://levels/security_facility.gd")
 const ResearchFacility = preload("res://levels/research_facility.gd")
-## Playable level (M3C.1) and the earlier levels kept as regression fixtures.
+## Playable level and the earlier levels kept as regression fixtures.
 const LEVELS := {"research": ResearchFacility, "security": SecurityFacility, "greybox": GreyboxFacility}
 
 enum Mode { WALK, QUIET, SPRINT }
 
 const LOG_LINES := 8
-## Screen bands the HUD rows use (M5E); the fitted map keeps clear of them while the HUD is shown
+## Screen bands the HUD rows use; the fitted map keeps clear of them while the HUD is shown
 ## (it may scroll under them when zoomed). Hiding the HUD gives the map the whole screen.
 const HUD_TOP := 44
 const HUD_BOTTOM := 56
@@ -83,7 +83,7 @@ var mission: Mission
 var _mode: Mode = Mode.WALK
 var _sprint_tiles: int = 3
 var _map_view: MapView
-## M5C sound (presentation only).
+## Sound (presentation only).
 var _audio: AudioDirector
 var _hud: Control
 ## Status row (top left): AP, movement mode, alert, objectives toggle.
@@ -131,7 +131,7 @@ var _banner: PanelContainer
 var _status_label: Label
 var _target_confirm: Button
 var _target_cancel: Button
-## Radial action wheel (M5E) and the HUD visibility toggle.
+## Radial action wheel and the HUD visibility toggle.
 var _wheel: ActionWheel
 var _hud_hidden: bool = false
 var _hud_restore: Button
@@ -148,21 +148,21 @@ var _facing: Vector2i = Vector2i.DOWN
 var _log: PackedStringArray = []
 var _events_shown: int = 0
 var _transition_id: int = 0
-## Equipment targeting mode (D-31). Presentation state only; nothing authoritative changes
+## Equipment targeting mode. Presentation state only; nothing authoritative changes
 ## until a target is confirmed and Mission.use_equipment() validates and applies it.
 var _targeting: int = NOT_TARGETING
 var _targets: Array[Vector2i] = []
 var _target_index: int = 0
-## Target picked by a click: clicking it again confirms (mouse-only targeting, M5E).
+## Target picked by a click: clicking it again confirms (mouse-only targeting).
 var _armed_target: Vector2i = Vector2i(-1, -1)
 var _shown_alert: int = 0
 ## The [RESULT] debrief line is logged once per mission end.
 var _result_logged: bool = false
 var _finish_signalled: bool = false
-## Restart confirmation (D-46).
+## Restart confirmation.
 var _confirm_panel: Control
 var _confirm_label: Label
-## Mouse movement (M5D): the hovered map tile drives the path preview.
+## Mouse movement: the hovered map tile drives the path preview.
 var _hover_tile: Vector2i = Vector2i(-1, -1)
 
 
@@ -188,7 +188,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
 	if confirm_open():
-		# The restart confirmation owns the keyboard (D-46).
+		# The restart confirmation owns the keyboard.
 		if code in [KEY_ENTER, KEY_KP_ENTER, KEY_Y]:
 			restart_mission()
 		elif code in [KEY_ESCAPE, KEY_N]:
@@ -242,7 +242,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-## Zoom actions (M5A): in / out around the map centre, fit. Returns true if handled.
+## Zoom actions: in / out around the map centre, fit. Returns true if handled.
 func _view_action(action: String) -> bool:
 	var centre := Vector2(_map_view.size.x / 2.0, HUD_TOP + (_map_view.size.y - HUD_TOP - HUD_BOTTOM) / 2.0)
 	match action:
@@ -293,7 +293,7 @@ func _toggle_info() -> void:
 	_refresh()
 
 
-## HUD visibility (M5E, remappable, V by default): hides every HUD row and panel except the banner,
+## HUD visibility (remappable, V by default): hides every HUD row and panel except the banner,
 ## leaving the minimal HUD (AP counter top left; action wheel and restore buttons bottom right),
 ## and gives the fitted map the whole screen.
 func toggle_hud() -> void:
@@ -332,7 +332,7 @@ func _select_mode(mode: Mode) -> void:
 	_refresh()
 
 
-## Contextual interaction (E): doors, the terminal, the intelligence locker and (M5E) takedowns of
+## Contextual interaction (E): doors, the terminal, the intelligence locker and takedowns of
 ## an eligible guard next to the player. The object in front (last movement direction) wins if it
 ## can be used now; otherwise the first usable one in a fixed order (terminal, intel, takedowns,
 ## then doors Up, Right, Down, Left); if none can be used, the faced (or first) object is tried so
@@ -392,20 +392,20 @@ func _on_interact_pressed() -> void:
 		"door":
 			_report(mission.interact_door(c["tile"]))
 		"takedown":
-			# Contextual takedown (M5E): the same validated command as the gear, no targeting step.
+			# Contextual takedown: the same validated command as the gear, no targeting step.
 			_report(mission.use_equipment(ActionSystem.Equipment.TAKEDOWN, c["tile"]))
 		_:
 			_report(ActionResult.new(false, ActionResult.Code.NOT_ADJACENT, "Nothing to interact with here (stand next to a door, the terminal or the intelligence locker, or directly behind an unaware guard)."))
 
 
-## Patrol preview (D-29): presentation only, allowed in any phase, also while targeting.
+## Patrol preview: presentation only, allowed in any phase, also while targeting.
 func _on_patrols_toggled() -> void:
 	_audio.ui("ui_click")
 	_map_view.show_patrols = not _map_view.show_patrols
 	_refresh()
 
 
-# --- Action wheel (M5E) ---------------------------------------------------------------------
+# --- Action wheel ---------------------------------------------------------------------
 
 ## Opens the wheel, always at the centre of the screen (Q, the wheel buttons or a short right click);
 ## not while targeting or while the restart dialog is open.
@@ -491,7 +491,7 @@ func _on_map_context(_at: Vector2) -> void:
 	open_wheel()
 
 
-# --- Equipment targeting (D-31) ------------------------------------------------------------
+# --- Equipment targeting ------------------------------------------------------------
 
 func _targeting_input(code: int, action: String, shift: bool) -> void:
 	match code:
@@ -596,10 +596,10 @@ func _on_map_tile_clicked(tile: Vector2i) -> void:
 	_refresh()
 
 
-# --- Mouse movement (M5D, D-24; safe paths M5E) ---------------------------------------------
+# --- Mouse movement (safe paths) -------------------------------------------------
 # Clicking a tile moves there in the current mode, one validated command per step: walk and quiet
 # move follow the shortest path of enterable tiles; sprint goes in a straight line. Paths never
-# cross a capture tile (directly in front of an active guard, D-45); a destination reachable only
+# cross a capture tile (directly in front of an active guard); a destination reachable only
 # through one is refused and previewed in red. Movement stops when AP runs out, a step is refused,
 # or anything reacts (a new event), so nothing happens that the player could not have done with
 # the keyboard. Clicking a closed door, the terminal, the intel or an eligible guard next to the
@@ -798,7 +798,7 @@ func _finish_enemy_phase(transition_id: int) -> void:
 	_report(mission.run_enemy_phase())
 
 
-## Undo the last safe movement (M3A.1). Unavailable while targeting; the core rejects it outside
+## Undo the last safe movement. Unavailable while targeting; the core rejects it outside
 ## the player phase and explains locked movement.
 func _on_undo_pressed() -> void:
 	if _targeting != NOT_TARGETING:
@@ -825,7 +825,7 @@ func _undo_status() -> String:
 	return "UNDO  no movement to undo this turn"
 
 
-## R / Restart button: asks for confirmation while a mission is in progress (D-46).
+## R / Restart button: asks for confirmation while a mission is in progress.
 func _on_restart_pressed() -> void:
 	if restart_needs_confirmation():
 		_end_targeting()
@@ -889,7 +889,7 @@ func _report(result: ActionResult) -> void:
 	_refresh()
 
 
-## Mission results (D-38): primary outcome plus optional-objective status, logged once.
+## Mission results: primary outcome plus optional-objective status, logged once.
 func _log_result() -> void:
 	var s := mission.state
 	if _result_logged or s.phase != MissionState.Phase.ENDED:
@@ -955,7 +955,7 @@ func _refresh() -> void:
 	_alert_label.text = "%s ALERT %d  %s" % [alert_style[0], s.alert_level, MissionState.ALERT_NAMES[s.alert_level]]
 	_alert_label.add_theme_color_override("font_color", alert_style[1])
 	_alert_label.tooltip_text = s.alert_reason
-	# Brief flash when the alert rises (M5B, presentation only).
+	# Brief flash when the alert rises (presentation only).
 	if s.alert_level > _shown_alert and is_inside_tree():
 		_alert_label.modulate = Color(2.2, 2.2, 2.2)
 		create_tween().tween_property(_alert_label, "modulate", Color.WHITE, 0.6)
@@ -1252,12 +1252,12 @@ func _build_ui() -> void:
 	_mini_bar.visible = false
 	_hud_rows = [_status_panel, _system_bar, _command_bar, _ticker]
 
-	# Radial action wheel (M5E): above the HUD; covers the screen while open.
+	# Radial action wheel: above the HUD; covers the screen while open.
 	_wheel = ActionWheel.new()
 	add_child(_wheel)
 	_wheel.selected.connect(_on_wheel_selected)
 
-	# Restart confirmation (D-46): centred; owns the keyboard while open.
+	# Restart confirmation: centred; owns the keyboard while open.
 	# A full-screen dimmed layer: modal, so map clicks cannot act behind it.
 	_confirm_panel = ColorRect.new()
 	(_confirm_panel as ColorRect).color = Color(0.0, 0.01, 0.02, 0.6)

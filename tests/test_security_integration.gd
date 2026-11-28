@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## M3B integration on the playable security facility: structured security feed (M4-ready),
+## Integration on the security facility: structured security feed (for the commander),
 ## hidden-position protection, rollback boundaries, restart and determinism
 ## (acceptance criteria 18, 20, 21, 22, 23).
 

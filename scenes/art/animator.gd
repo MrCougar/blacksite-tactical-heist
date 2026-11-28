@@ -1,5 +1,5 @@
 extends RefCounted
-## M5B presentation-only animation state. Follows the authoritative mission state and its event
+## Presentation-only animation state. Follows the authoritative mission state and its event
 ## log; it never changes either. Input is never blocked: when a new action happens while the
 ## visuals are still catching up, they retarget (and skip ahead if they fall too far behind).
 ##

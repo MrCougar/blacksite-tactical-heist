@@ -1,5 +1,5 @@
 extends RefCounted
-## M3B playable mission: the 12 x 10 greybox footprint with facility security added (doors and
+## Security fixture mission: the 12 x 10 greybox footprint with facility security added (doors and
 ## cameras). The original greybox_facility.gd stays unchanged as the regression fixture.
 ## Legend: '#' wall, '.' floor, 'S' spawn, 'T' terminal, 'E' extraction,
 ##         'O' open door, 'D' closed door, 'L' locked door.
@@ -34,7 +34,7 @@ const GUARDS: Array[Dictionary] = [
 	},
 ]
 
-## Wall-mounted cameras (D-09). CAM1 watches the west wing's lower corridor (row 6).
+## Wall-mounted cameras. CAM1 watches the west wing's lower corridor (row 6).
 ## CAM2 watches G2's patrol lane; its range 4 leaves the column-10 approach to extraction dark.
 const CAMERAS: Array[Dictionary] = [
 	{"id": 1, "pos": Vector2i(0, 6), "facing": Vector2i.RIGHT},

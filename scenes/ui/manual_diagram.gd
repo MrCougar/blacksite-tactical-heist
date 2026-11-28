@@ -1,5 +1,5 @@
 extends Control
-## M5E field-manual illustrations (How to Play): small tactical diagrams drawn with the game's own
+## Field-manual illustrations (How to Play): small tactical diagrams drawn with the game's own
 ## character sprites, map colours, capture-tile marking and vector icons. Presentation only.
 
 const Atlas = preload("res://scenes/art/art_atlas.gd")

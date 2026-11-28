@@ -1,5 +1,5 @@
 extends RefCounted
-## Deterministic security commander (M4, GDD §6.7 and §9). For each authorized incident it plans
+## Deterministic security commander (GDD §6.7 and §9). For each authorized incident it plans
 ## complementary roles for existing guards instead of sending everyone to the same tile:
 ## - INVESTIGATE: the nearest available guards go to the incident tile;
 ## - INTERCEPT (player sightings only): guards hold the exits of the area around the incident (a

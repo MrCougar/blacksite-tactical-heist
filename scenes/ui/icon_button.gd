@@ -1,5 +1,5 @@
 extends Button
-## M5E compact HUD button: a vector icon (Icons) on the left, then its text (usually the key hint,
+## Compact HUD button: a vector icon (Icons) on the left, then its text (usually the key hint,
 ## e.g. "[Z]"). With no text the icon is centred. The full name is the tooltip. Never takes
 ## keyboard focus, so Enter / Space cannot trigger it behind the game's own key handling.
 

@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## Automated replay of the research facility's reference route (M3C.1 acceptance criteria 8, 14):
+## Automated replay of the research facility's reference route:
 ## completed without equipment, never Confirmed Intrusion, identical on every replay, and the
 ## same route wins through the real main scene.
 
@@ -53,7 +53,7 @@ func test_route_wins_in_the_main_scene() -> void:
 func test_primary_route_wins_without_intel() -> void:
 	var m := _facility()
 	assert_eq(StealthRoute.play_route(m, StealthRoute.RESEARCH_ROUTE), -1, "route accepted")
-	assert_true(m.state.mission_complete, "victory without the optional objective (D-38)")
+	assert_true(m.state.mission_complete, "victory without the optional objective")
 	assert_true(not m.state.intel_acquired, "intel not collected")
 
 

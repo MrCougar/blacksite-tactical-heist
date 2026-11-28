@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## M5E gameplay HUD: radial action wheel (Q / short right click, outside click dismisses, selection,
+## Gameplay HUD: radial action wheel (Q / short right click, outside click dismisses, selection,
 ## availability), mouse targeting (click twice, right click cancels), contextual takedowns (E or a
 ## click, adjacent only), capture-tile warning and safe mouse paths, the HUD visibility toggle, and a
 ## complete mission played with the mouse alone (menus included).
@@ -362,7 +362,7 @@ func test_complete_mission_with_the_mouse_only() -> void:
 func test_new_bindings_are_remappable_and_old_saves_stay_valid() -> void:
 	KeyBindings.reset_all()
 	assert_eq([KeyBindings.primary("patrols"), KeyBindings.primary("wheel"), KeyBindings.primary("hud")], [KEY_P, KEY_Q, KEY_V], "defaults: P, Q, V")
-	# A save from before M5E may hold patrols on a key the new actions now use: it falls back.
+	# A save from an earlier version may hold patrols on a key the new actions now use: it falls back.
 	assert_eq(KeyBindings.apply({"patrols": KEY_Q}), {}, "conflicting old entry dropped")
 	assert_eq(KeyBindings.primary("patrols"), KEY_P, "patrols keeps P")
 	assert_eq(KeyBindings.rebind("wheel", KEY_X), "", "the wheel key can be remapped")

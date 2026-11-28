@@ -14,7 +14,7 @@ var ap: int = 0
 var turn: int = 0
 var phase: Phase = Phase.PLAYER
 var files_acquired: bool = false
-## Optional secondary objective (D-38). Does not affect victory.
+## Optional secondary objective. Does not affect victory.
 var intel_acquired: bool = false
 var mission_complete: bool = false
 var mission_failed: bool = false
@@ -24,16 +24,16 @@ var events: Array[Dictionary] = []
 ## Live door states {Vector2i: MissionMap.DoorState}; the same Dictionary object as MissionMap.doors.
 var doors: Dictionary = {}
 var cameras: Array[Camera] = []
-## Facility alert (D-08).
+## Facility alert.
 var alert_level: Alert = Alert.NORMAL
 var alert_reason: String = ""
 ## Consecutive uneventful enemy phases while Suspicious.
 var alert_quiet_phases: int = 0
 ## A qualifying security incident happened since the last enemy-phase evaluation.
 var alert_incident_pending: bool = false
-## Global monotonic counter ordering all guard information (D-21).
+## Global monotonic counter ordering all guard information.
 var info_seq: int = 0
-## Equipment inventory (D-07). Set from GameRules on reset.
+## Equipment inventory. Set from GameRules on reset.
 var decoy_charges: int = 0
 var stun_charges: int = 0
 
@@ -91,8 +91,8 @@ func to_dict() -> Dictionary:
 	}
 
 
-## Single event pipeline (M3B). `kind` is the presentation category used by the HUD log;
-## the structured fields serve security consumers (M4 commander):
+## Single event pipeline. `kind` is the presentation category used by the HUD log;
+## the structured fields serve security consumers (the security commander):
 ##   id, turn, phase, type, reporter, pos (observed location or null), alert_from/alert_to,
 ##   authorized (true if the facility could legitimately know it; never the player's hidden position).
 func log_event(kind: String, text: String, extra: Dictionary = {}) -> void:

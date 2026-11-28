@@ -1,6 +1,6 @@
 extends RefCounted
 ## Deterministic four-directional breadth-first search over walkable tiles.
-## Used for guard pathfinding and for noise propagation (shortest traversable distance, D-02).
+## Used for guard pathfinding and for noise propagation (shortest traversable distance).
 
 const MissionMap = preload("res://core/mission_map.gd")
 
@@ -9,11 +9,11 @@ const ORDER: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vect
 
 
 ## Cheapest guard path from `from` to `to`, excluding `from`. Entering a tile costs 1; entering a
-## closed (unlocked) door costs 2, because the guard spends one movement opening it (D-10).
+## closed (unlocked) door costs 2, because the guard spends one movement opening it.
 ## Locked doors, walls and tiles in `blocked` (except `to`) are impassable. Empty if unreachable
 ## or if from == to. Among equally cheap paths, each step prefers the direction pointing most
 ## directly at `to` (so a guard keeps facing its goal), then the fixed ORDER. Deterministic.
-## With no doors every cost is 1 and the result equals the M2 breadth-first path.
+## With no doors every cost is 1 and the result equals a plain breadth-first path.
 static func find_path(map: MissionMap, from: Vector2i, to: Vector2i, blocked: Dictionary = {}) -> Array[Vector2i]:
 	var path: Array[Vector2i] = []
 	if from == to or not map.is_guard_passable(to):

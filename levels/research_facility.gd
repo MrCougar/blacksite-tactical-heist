@@ -1,8 +1,8 @@
 extends RefCounted
-## M3C.1 playable mission: a 24 x 18 research facility (D-28 scaling). The earlier
-## greybox_facility.gd (M1–M2) and security_facility.gd (M3B) stay as regression fixtures.
+## The playable mission: a 24 x 18 research facility. The earlier
+## greybox_facility.gd and security_facility.gd stay as regression fixtures.
 ## Legend: '#' wall/obstacle, '.' floor, 'S' spawn, 'T' terminal, 'E' extraction,
-##         'O' open door, 'D' closed door, 'L' locked door, 'I' security intelligence (optional, M3C.2).
+##         'O' open door, 'D' closed door, 'L' locked door, 'I' security intelligence (optional).
 ##
 ## Areas (3 x 3 bands):
 ##   North:  Security Office (INTEL, desk) | Server Room (rack rows)       | Research Lab (benches, TERMINAL)
@@ -48,7 +48,7 @@ const AREAS: Array[Dictionary] = [
 	{"name": "Vehicle Bay", "rect": Rect2i(17, 12, 6, 5)},
 ]
 
-## Six guards (M3C.2 patrol variety, D-37). Route entries are tiles or {pos, wait, look}:
+## Six guards with varied patrols. Route entries are tiles or {pos, wait, look}:
 ## wait = enemy phases to pause, look = facings turned through while paused (one per phase).
 const GUARDS: Array[Dictionary] = [
 	# Research Lab: loop round the benches, scanning the lab from the north-east corner.
@@ -72,7 +72,7 @@ const GUARDS: Array[Dictionary] = [
 		"route": [Vector2i(8, 1), {"pos": Vector2i(15, 1), "look": [Vector2i.DOWN]}, Vector2i(15, 5), Vector2i(8, 5)]},
 ]
 
-## Five wall cameras (D-09 defaults: range 5, FOV 90 unless set). Three rotate (D-36): their
+## Five wall cameras (defaults: range 5, FOV 90 unless set). Three rotate: their
 ## `sequence` advances one step at the end of every enemy phase.
 const CAMERAS: Array[Dictionary] = [
 	{"id": 1, "pos": Vector2i(5, 17), "facing": Vector2i.UP}, # stationary: Loading Dock, watches the Maintenance door

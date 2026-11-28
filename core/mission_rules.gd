@@ -36,7 +36,7 @@ func evaluate() -> bool:
 	return false
 
 
-## Capture (D-05) ends the mission; all gameplay actions are rejected until restart.
+## Capture ends the mission; all gameplay actions are rejected until restart.
 func fail() -> void:
 	_state.mission_failed = true
 	_state.phase = MissionState.Phase.ENDED

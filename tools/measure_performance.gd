@@ -1,5 +1,5 @@
 extends SceneTree
-## Developer tool (M3C.1): times the simulation hot paths on each level. Not part of the
+## Developer tool: times the simulation hot paths on each level. Not part of the
 ## regression suite. Usage: "$GODOT_BIN" --headless --path . --script res://tools/measure_performance.gd
 ## Reports mean and max milliseconds over repeated runs.
 

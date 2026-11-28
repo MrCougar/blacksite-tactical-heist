@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## M5B animation layer: presentation only (never changes state), converges quickly with bounded
+## Animation layer: presentation only (never changes state), converges quickly with bounded
 ## lag, snaps on restart, turns events into short effects, slides doors, never gates input.
 
 const Animator = preload("res://scenes/art/animator.gd")

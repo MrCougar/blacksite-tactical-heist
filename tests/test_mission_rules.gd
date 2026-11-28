@@ -6,7 +6,7 @@ const MissionState = preload("res://core/mission_state.gd")
 
 
 ## The greybox map without guards. These tests cover objectives, victory and restart; their
-## scripted walks ignore guards, which since D-45 (immediate front-tile capture) would end them.
+## scripted walks ignore guards, which immediate front-tile capture would end.
 ## Guarded determinism and undetected completion are covered by test_stealth_and_replay.gd.
 func _unguarded(rules: GameRules = null) -> Mission:
 	return Mission.new([], rules, [])

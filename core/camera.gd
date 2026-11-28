@@ -1,13 +1,13 @@
 extends RefCounted
-## Stationary security camera (M3B, D-09). Usually mounted on a wall tile; it never moves,
-## captures or gets disabled. Vision uses the shared perception rule (D-04).
+## Stationary security camera. Usually mounted on a wall tile; it never moves,
+## captures or gets disabled. Vision uses the shared perception rule.
 
 var id: int
 var pos: Vector2i
 var facing: Vector2i
 var vision_range: float
 var fov_degrees: float
-## Rotating cameras (D-36): cardinal facings visited in order, one step at the end of each enemy
+## Rotating cameras: cardinal facings visited in order, one step at the end of each enemy
 ## phase. Empty for stationary cameras.
 var sequence: Array[Vector2i] = []
 var sequence_index: int = 0

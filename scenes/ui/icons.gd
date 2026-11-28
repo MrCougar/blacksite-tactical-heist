@@ -1,5 +1,5 @@
 extends RefCounted
-## M5E vector icons for the HUD, the action wheel, the briefing and the field manual. Drawn with
+## Vector icons for the HUD, the action wheel, the briefing and the field manual. Drawn with
 ## plain lines and polygons (no font glyphs, no assets), so they stay crisp at every scale and
 ## share one style: thin neon strokes on dark glass.
 

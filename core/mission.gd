@@ -55,7 +55,7 @@ func _init(layout: Array = [], p_rules: GameRules = null, guard_specs: Variant =
 	_mission_rules = MissionRules.new(map, state)
 	_security = SecuritySystem.new(map, state, rules)
 	_guards = GuardSystem.new(map, state, rules, _security)
-	_guards.on_capture = _mission_rules.fail # capture can happen at any step (D-45)
+	_guards.on_capture = _mission_rules.fail # capture can happen at any step
 	_actions = ActionSystem.new(map, state, rules, _turns, _mission_rules, _guards)
 	_history = MovementHistory.new()
 	_register_irreversibility_probes()
@@ -85,7 +85,7 @@ func interact_terminal() -> ActionResult:
 	return _notify(result)
 
 
-## Uses a decoy, stun or takedown on `target` (D-06, D-07). Fully validated before any effect.
+## Uses a decoy, stun or takedown on `target`. Fully validated before any effect.
 func use_equipment(item: ActionSystem.Equipment, target: Vector2i) -> ActionResult:
 	var result := _actions.use_equipment(item, target)
 	if result.ok:
@@ -93,7 +93,7 @@ func use_equipment(item: ActionSystem.Equipment, target: Vector2i) -> ActionResu
 	return _notify(result)
 
 
-## Collects the optional security intelligence (D-38). Irreversible for movement rollback.
+## Collects the optional security intelligence. Irreversible for movement rollback.
 func interact_intel() -> ActionResult:
 	var result := _actions.interact_intel()
 	if result.ok:
@@ -105,12 +105,12 @@ func can_reach_intel() -> bool:
 	return _mission_rules.can_reach_intel()
 
 
-## Scheduled patrol forecast for a patrolling guard (D-29); empty for any other state. Read-only.
+## Scheduled patrol forecast for a patrolling guard; empty for any other state. Read-only.
 func forecast(g: Guard, activations: int) -> Array[Dictionary]:
 	return _guards.forecast(g, activations)
 
 
-## Opens or closes an adjacent unlocked door (D-10). Irreversible for movement rollback.
+## Opens or closes an adjacent unlocked door. Irreversible for movement rollback.
 func interact_door(target: Vector2i) -> ActionResult:
 	var result := _actions.interact_door(target)
 	if result.ok:
@@ -133,12 +133,12 @@ func camera_tiles(cam: Camera) -> Array[Vector2i]:
 	return _security.camera_tiles(cam)
 
 
-## Coverage a rotating camera will have after the next enemy phase (D-36 preview). Read-only.
+## Coverage a rotating camera will have after the next enemy phase (rotation preview). Read-only.
 func camera_next_tiles(cam: Camera) -> Array[Vector2i]:
 	return _security.camera_next_tiles(cam)
 
 
-## Authorized security information for consumers such as the M4 commander: structured fields
+## Authorized security information for consumers such as the security commander: structured fields
 ## only (no player-facing text), and only events the facility could legitimately know.
 func security_feed() -> Array[Dictionary]:
 	var feed: Array[Dictionary] = []
@@ -149,7 +149,7 @@ func security_feed() -> Array[Dictionary]:
 	return feed
 
 
-## Undoes the most recent safe movement of this player phase (M3A.1): restores the exact
+## Undoes the most recent safe movement of this player phase: restores the exact
 ## pre-movement position and AP. Never crosses an irreversible boundary.
 func undo_move() -> ActionResult:
 	var rejection := _turns.check_player_phase()
@@ -224,13 +224,13 @@ func restart() -> void:
 	changed.emit()
 
 
-## Tiles directly in front of active guards: stepping there is an immediate capture (D-45).
+## Tiles directly in front of active guards: stepping there is an immediate capture.
 ## Read-only, for presentation (danger markers, safe mouse paths).
 func capture_tiles() -> Array[Vector2i]:
 	return _guards.capture_tiles()
 
 
-## The guard that captured the player (D-45), or null.
+## The guard that captured the player, or null.
 func captor() -> Guard:
 	return _guards.captor
 
@@ -239,7 +239,7 @@ func can_reach_terminal() -> bool:
 	return _mission_rules.can_reach_terminal()
 
 
-## Read-only query for presentation (M5D mouse-movement paths): the player could step onto
+## Read-only query for presentation (mouse-movement paths): the player could step onto
 ## `pos` (walkable, no active guard). Commands still validate every step themselves.
 func player_can_enter(pos: Vector2i) -> bool:
 	return map.is_walkable(pos) and _guards.active_guard_at(pos) == null

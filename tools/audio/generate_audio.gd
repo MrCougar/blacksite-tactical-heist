@@ -1,5 +1,5 @@
 extends SceneTree
-## Bootstrap generator for the M5C audio (original work, no external sources or samples).
+## Bootstrap generator for the audio (original work, no external sources or samples).
 ## Synthesizes music, ambience and sound effects into res://assets/audio/ as 16-bit mono WAV
 ## files. Deterministic (fixed seed): rerunning reproduces the same files. After generation the
 ## WAVs are the source of truth; replace them with any edited or recorded sounds of the same name.

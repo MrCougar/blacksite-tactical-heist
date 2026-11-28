@@ -1,5 +1,5 @@
 extends Node
-## M5C presentation-only audio. Follows the authoritative mission state and its event log, like
+## Presentation-only audio. Follows the authoritative mission state and its event log, like
 ## the animator, and never changes either. Plays layered music (a calm layer plus a tension layer
 ## that rises with the facility alert), a looping facility ambience, and one-shot effects for
 ## movement, interactions, equipment, detection, alerts, capture and extraction. The game screen
@@ -34,7 +34,7 @@ const MUSIC_LEVELS := {
 }
 const MUSIC_ENDED_SUCCESS := [0.32, 0.0]
 const MUSIC_ENDED_FAILURE := [0.0, 0.0]
-## Menus (M5D, no mission): the calm layer only.
+## Menus (no mission): the calm layer only.
 const MUSIC_MENU := [0.4, 0.0]
 ## Linear volume change per second for music crossfades.
 const MUSIC_FADE := 0.4

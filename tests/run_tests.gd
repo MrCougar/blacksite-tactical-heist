@@ -1,5 +1,5 @@
 extends SceneTree
-## Dependency-free headless test runner (D-18).
+## Dependency-free headless test runner.
 ## Usage: "$GODOT_BIN" --headless --path . --script res://tests/run_tests.gd
 ## Runs every res://tests/test_*.gd. Exit code 0 only if all tests pass.
 

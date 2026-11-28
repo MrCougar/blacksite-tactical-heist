@@ -1,5 +1,5 @@
 extends Control
-## M5E: a vector icon (Icons) as a small control, or AP pips when `pips_max` > 0.
+## A vector icon (Icons) as a small control, or AP pips when `pips_max` > 0.
 
 const Icons = preload("res://scenes/ui/icons.gd")
 const Palette = preload("res://scenes/palette.gd")

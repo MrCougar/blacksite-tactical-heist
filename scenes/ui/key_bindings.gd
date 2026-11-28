@@ -1,5 +1,5 @@
 extends RefCounted
-## M5D keyboard bindings through Godot's InputMap (M5E: patrol preview on P, action wheel on Q,
+## Keyboard bindings through Godot's InputMap (patrol preview on P, action wheel on Q,
 ## HUD toggle on V). Each remappable action has one primary key the
 ## player can change (Settings > Controls) and optional fixed alternates (arrow keys, F1, keypad).
 ## Esc, Enter, Tab and the restart confirmation's Y / N are fixed and cannot be bound.

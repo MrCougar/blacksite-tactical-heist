@@ -47,7 +47,7 @@ func end_turn() -> ActionResult:
 	var rejection := check_player_phase()
 	if rejection:
 		return rejection
-	_state.ap = 0 # Unused AP does not carry over (D-01).
+	_state.ap = 0 # Unused AP does not carry over.
 	_state.phase = MissionState.Phase.ENEMY
 	return ActionResult.new(true, ActionResult.Code.OK, "Turn ended. Enemy phase.")
 

@@ -53,7 +53,7 @@ func move(direction: Vector2i, mode: MoveMode = MoveMode.WALK) -> ActionResult:
 	return _step_result(detected, "Moved quietly." if mode == MoveMode.QUIET else "Moved.")
 
 
-## Sprint (D-23): `tiles` (1..sprint_max_tiles) consecutive tiles in one direction for a flat AP
+## Sprint: `tiles` (1..sprint_max_tiles) consecutive tiles in one direction for a flat AP
 ## cost. The whole path is validated before AP is charged; each completed step emits noise and
 ## checks detection, and the sprint stops on a new detection without refunding AP.
 func sprint(direction: Vector2i, tiles: int) -> ActionResult:
@@ -83,7 +83,7 @@ func sprint(direction: Vector2i, tiles: int) -> ActionResult:
 	return _step_result(false, "Sprinted %d tiles (noisy)." % tiles)
 
 
-## Requires orthogonal adjacency and explicit initiation (D-22). The objective is acquired once.
+## Requires orthogonal adjacency and explicit initiation. The objective is acquired once.
 func interact_terminal() -> ActionResult:
 	var rejection := _turns.check_player_phase()
 	if rejection:
@@ -105,7 +105,7 @@ func interact_terminal() -> ActionResult:
 	return ActionResult.new(true, ActionResult.Code.OK, "Research files acquired. Reach the extraction point.")
 
 
-## Optional security intelligence (D-38): explicit, orthogonally adjacent, 2 AP, once per mission.
+## Optional security intelligence: explicit, orthogonally adjacent, 2 AP, once per mission.
 func interact_intel() -> ActionResult:
 	var rejection := _turns.check_player_phase()
 	if rejection:
@@ -127,7 +127,7 @@ func interact_intel() -> ActionResult:
 	return ActionResult.new(true, ActionResult.Code.OK, "Security intelligence collected (optional).")
 
 
-# --- Equipment and abilities (D-06, D-07, D-32) --------------------------------------------
+# --- Equipment and abilities --------------------------------------------
 
 ## Null if `item` can be used now (phase, charges, AP), otherwise the rejection.
 func check_equipment_available(item: Equipment) -> ActionResult:
@@ -188,7 +188,7 @@ func use_equipment(item: Equipment, target: Vector2i) -> ActionResult:
 		Equipment.DECOY:
 			_turns.spend_ap(_rules.decoy_cost)
 			_state.decoy_charges -= 1
-			# Player-only event (not authorized); the position drives presentation effects (M5B).
+			# Player-only event (not authorized); the position drives presentation effects.
 			_guards.log_event("gear", "Decoy thrown to %s." % _fmt(target), {"pos": target})
 			_guards.emit_noise(target, _rules.decoy_noise)
 			_guards.update_perception()
@@ -236,7 +236,7 @@ func _check_stun_target(target: Vector2i) -> ActionResult:
 	return null
 
 
-## Takedown (D-06, revised in M3A.1): the player stands directly behind the guard (the tile
+## Takedown: the player stands directly behind the guard (the tile
 ## opposite its facing) and outside its current vision cone; the guard is in Patrol, Investigate
 ## or Search. Pursuing and incapacitated guards are ineligible. Earlier awareness does not matter.
 func _check_takedown_target(target: Vector2i) -> ActionResult:
@@ -255,7 +255,7 @@ func _check_takedown_target(target: Vector2i) -> ActionResult:
 	return null
 
 
-# --- Doors (M3B, D-10) ------------------------------------------------------------------------
+# --- Doors ------------------------------------------------------------------------
 
 ## Null if the player may open/close the door at `target` now, otherwise the rejection.
 func validate_door(target: Vector2i) -> ActionResult:

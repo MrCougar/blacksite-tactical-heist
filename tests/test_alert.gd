@@ -1,6 +1,6 @@
 extends "res://tests/test_case.gd"
-## Facility alert (D-08): start, Suspicious on noise response, decay timing, Confirmed on
-## sighting, persistence, search budget, no knowledge granted (M3B acceptance criteria 2-7).
+## Facility alert: start, Suspicious on noise response, decay timing, Confirmed on
+## sighting, persistence, search budget, no knowledge granted.
 
 const MissionState = preload("res://core/mission_state.gd")
 const SecurityFacility = preload("res://levels/security_facility.gd")

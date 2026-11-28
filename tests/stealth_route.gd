@@ -19,7 +19,7 @@ const ROUTE: Array[String] = [
 	"W:D", "W:D", "W:D",
 ]
 
-## Undetected route for the playable security facility (M3B), found by
+## Undetected route for the playable security facility, found by
 ## `tools/find_stealth_route.gd -- security` (30 commands, 4 AP budget): no guard or camera
 ## sighting, never Confirmed Intrusion, no equipment. Uses the closed door at (10,5).
 const SECURITY_ROUTE: Array[String] = [
@@ -34,10 +34,10 @@ const SECURITY_ROUTE: Array[String] = [
 	"W:D", "W:D", "W:D",
 ]
 
-## Undetected route for the playable research facility (regenerated for M3C.2 patrol variety and
+## Undetected route for the playable research facility (regenerated for the patrol variety and
 ## rotating cameras), found by `tools/find_stealth_route.gd -- research` in waypoint (legs) mode:
 ## 133 commands. No guard or camera sighting, never Confirmed Intrusion, no equipment,
-## primary objective only (D-39).
+## primary objective only.
 const RESEARCH_ROUTE: Array[String] = [
 	"W:U", "W:L", "W:U", "W:U", "E",
 	"W:R", "W:R", "W:U", "E",
@@ -87,10 +87,10 @@ const RESEARCH_ROUTE: Array[String] = [
 	"W:D", "W:D", "W:D", "W:D",
 ]
 
-## Research facility route that also collects the optional security intelligence (D-38, D-39),
+## Research facility route that also collects the optional security intelligence,
 ## found in legs mode with `[[2,7],"I",[6,10],[8,8],[9,7],[9,5],[15,3],[17,3],"T",[20,7],[12,10],
 ## [11,12],[15,14],"E"]`: 144 commands, 42 turn ends. Undetected and equipment-free, although
-## D-39 only requires the secondary objective to be achievable.
+## the design only requires the secondary objective to be achievable.
 const RESEARCH_INTEL_ROUTE: Array[String] = [
 	"W:U", "W:L", "W:U", "W:U", "E",
 	"W:R", "W:R", "W:U", "E",
