@@ -1,6 +1,6 @@
 # Blacksite: Tactical Heist — Roadmap
 
-Status: M0, M1, M2, M3A, M3A.1, M3B, M3C.1 and M3C.2 complete (2026-11-27). M3C.3 closed without implementation (no confirmed defects or material exploits); comprehensive balancing moved to M5E. M4 (deterministic security commander), M5A and M5B complete. The local-LLM experiment is closed. M5C, M5D and M5E complete. Current: final visual polish (garage vehicle artwork), before M6. M3C is split into M3C.1, M3C.2 and M3C.3. M3 is split into M3A, M3A.1, M3B and M3C. No fixed release deadline; priority is a complete, reliable game with steady progress.
+Status: M0, M1, M2, M3A, M3A.1, M3B, M3C.1 and M3C.2 complete (2026-11-27). M3C.3 closed without implementation (no confirmed defects or material exploits); comprehensive balancing moved to M5E. M4 (deterministic security commander), M5A and M5B complete. The local-LLM experiment is closed. M5C, M5D and M5E complete. Final visual polish complete (garage vehicle artwork). Current: M6 — release preparation. M3C is split into M3C.1, M3C.2 and M3C.3. M3 is split into M3A, M3A.1, M3B and M3C. No fixed release deadline; priority is a complete, reliable game with steady progress.
 
 Each milestone must be **independently testable**: its acceptance criteria are verified by automated headless tests where possible and by the manual checklists in [TESTING.md](TESTING.md). A milestone is not complete until its criteria pass, [PROGRESS.md](PROGRESS.md) and [CHANGELOG.md](../CHANGELOG.md) are updated, and any rule changes are in [GDD.md](GDD.md).
 
@@ -267,7 +267,7 @@ Acceptance criteria:
 - **M5C — Sound and atmosphere** (complete 2026-11-28; audio playtest passed): music, ambience, movement, interaction, equipment, alert and UI sounds from original or freely licensed local assets; separate music, ambience and effects volume buses ready for the M5D settings menu.
 - **M5D — Menus and settings** (complete 2026-11-28; manual playtest passed): main, pause, briefing and results screens; display and volume settings; controls reference and key remapping; restart confirmation (D-46); mouse movement (D-24).
 - **M5E — Comprehensive gameplay balancing and UX refinements** (complete 2026-11-28; manual playtest passed): front-tile capture (D-45); balance retained by decision (D-27, D-30); minimal HUD, radial action wheel, contextual takedowns, capture warning, mouse-only play, briefing and field manual.
-- **Final visual polish** (after M5E, before M6): improved Vehicle Bay (garage) vehicle artwork (M5C playtest feedback), plus any remaining art feedback.
+- **Final visual polish** (complete 2026-11-28; approved): redrawn Vehicle Bay security van (M5C playtest feedback).
 
 **M5E — Comprehensive gameplay balancing (moved from M3C.3, 2026-11-27):** the approved front-tile capture revision (D-45, revised 2026-11-28: immediate capture on the front tile after any movement or facing change, no grace period, side and rear approaches preserved), difficulty targets (D-30), quiet movement cost (D-27), the line-of-sight capture delay (D-25), patrol-preview difficulty, and tuning of all mission content. Balance changes only through configuration resources. Criteria: measured targets met and recorded; every change justified in the CHANGELOG; all tests pass; playtest feedback recorded.
 

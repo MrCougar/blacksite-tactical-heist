@@ -990,35 +990,133 @@ func _machinery_sheet() -> Image:
 	return img
 
 
-## vehicle.png: 96 x 80 security van over 3 x 2 tiles (rows 16-79), rising 16 px, facing south.
+## vehicle.png: 96 x 80 armoured security van over 3 x 2 tiles (rows 16-79), rising 16 px, facing
+## south, seen from above at the game's 3/4 angle (final visual polish): a ribbed cargo roof with
+## rack, comms unit and light bar; a sloped windshield with the crew's headrests; a short hood; a lit
+## front with grille, LED headlights, indicators, bumper and plate; wheels at the corners, mirrors
+## and a contact shadow. Same size and anchor as before, so placement and geometry are unchanged.
 func _vehicle_sheet() -> Image:
 	_new(96, 80)
-	for p in [Vector2i(3, 20), Vector2i(88, 20), Vector2i(3, 56), Vector2i(88, 56)]:
-		rect(p.x, p.y, 5, 12, OUT)
-		vline(p.x + 1, p.y + 1, p.y + 10, D2)
-	rect(7, 6, 82, 66, D3)
-	rect(9, 8, 78, 42, D4)
-	hline(9, 86, 8, D5)
-	vline(9, 8, 49, D5)
-	vline(86, 8, 49, D2)
-	for y in [22, 30, 38]:
-		hline(18, 77, y, D3)
-	rect(34, 13, 28, 4, OUT)
-	rect(35, 14, 13, 2, CRIMSON)
-	rect(49, 14, 12, 2, CYAN)
-	hline(7, 88, 46, CRIMSON_D)
-	rect(12, 50, 72, 10, Color("#0e1a22"))
-	line(Vector2i(20, 59), Vector2i(30, 51), CYAN_D)
-	line(Vector2i(24, 59), Vector2i(34, 51), Color(CYAN_D, 0.5))
-	rect(9, 61, 78, 10, D2)
-	for y in [66, 68]:
-		hline(30, 65, y, OUT)
-	rect(13, 64, 8, 4, AMBER)
-	rect(75, 64, 8, 4, AMBER)
-	rect(7, 71, 82, 2, D1)
+	var body_l := Color("#506179")
+	var body := Color("#3a475d")
+	var body_d := Color("#283244")
+	var body_dd := Color("#1b222e")
+	var glass_top := Color("#0f242c")
+	var glass_bottom := Color("#1d4a55")
+	# Contact shadow on the bay floor.
+	ellipse(48, 72, 45, 7, Color(0, 0, 0, 0.45))
+	# Wheels: rear pair at the cargo box, front pair under the cab, tread and rim highlights.
+	for wx in [6, 85]:
+		for wy in [17, 53]:
+			rect(wx, wy, 5, 15, OUT)
+			for t in range(wy + 1, wy + 14, 3):
+				hline(wx + 1, wx + 3, t, D1)
+			vline(wx + (3 if wx < 48 else 1), wy + 4, wy + 10, D4)
+	# Silhouette: cargo box (rows 3-43) a little narrower than the cab (rows 43-74), rounded corners.
+	rect(12, 3, 72, 42, body_d)
+	rect(11, 4, 74, 40, body_d)
+	rect(10, 43, 76, 31, body_d)
+	rect(9, 45, 78, 28, body_d)
+	# Cargo roof: lit from the top left, dithered falloff, bevelled edges.
+	gradient(13, 5, 70, 37, body_l, body)
+	hline(13, 82, 4, HL)
+	vline(12, 5, 41, body_l)
+	vline(83, 5, 41, body_dd)
+	hline(12, 83, 42, body_dd)
+	# Ribs, seams and rivets.
+	for sy in [13, 22, 31]:
+		hline(15, 80, sy, body_dd)
+		hline(15, 80, sy + 1, Color(body_l, 0.6))
+	for rx in range(17, 80, 7):
+		px(rx, 7, body_dd)
+		px(rx, 39, body_dd)
+	# Roof rack rails with cross bars.
+	for rx in [18, 76]:
+		vline(rx, 8, 37, STEEL2)
+		vline(rx + 1, 8, 37, STEEL0)
+	for cy in [9, 36]:
+		hline(18, 77, cy, Color(STEEL0, 0.8))
+	# Rooftop comms unit: fan, vents and an antenna with a red tip.
+	rect(35, 16, 26, 13, OUT)
+	rect(36, 17, 24, 11, D3)
+	hline(36, 59, 17, D5)
+	vline(36, 17, 27, D4)
+	ellipse(43, 22.5, 4, 4, OUT)
+	ellipse(43, 22.5, 3, 3, D4)
+	line(Vector2i(41, 22), Vector2i(45, 22), D2)
+	line(Vector2i(43, 20), Vector2i(43, 24), D2)
+	for vy in range(19, 27, 2):
+		hline(50, 57, vy, D1)
+	vline(68, 7, 18, STEEL2)
+	vline(69, 8, 18, STEEL0)
+	px(68, 6, CRIMSON)
+	px(69, 6, CRIMSON_D)
+	# Livery: crimson stripes along both roof edges, cyan trim at the rear edge.
+	for sx in [14, 81]:
+		vline(sx, 6, 41, CRIMSON_D)
+	vline(14, 6, 20, CRIMSON)
+	hline(15, 80, 5, CYAN_D)
+	# Light bar on the cab roof: red and cyan halves with a glint.
+	rect(29, 40, 38, 6, OUT)
+	rect(30, 41, 17, 4, CRIMSON_D)
+	rect(30, 41, 17, 2, CRIMSON)
+	rect(49, 41, 17, 4, CYAN_D)
+	rect(49, 41, 17, 2, CYAN)
+	hline(31, 64, 41, Color(GLINT, 0.55))
+	vline(47, 41, 44, OUT)
+	vline(48, 41, 44, OUT)
+	# Windshield: sloped (wider at the bottom), framed by the A-pillars, crew headrests inside.
+	for y in range(46, 58):
+		var inset := (57 - y) / 3
+		hline(12 + inset, 83 - inset, y, body_dd)
+		hline(15 + inset, 80 - inset, y, glass_top.lerp(glass_bottom, (y - 46) / 11.0))
+	for hx in [34, 61]:
+		ellipse(hx, 50.5, 5, 3, Color("#081217"))
+		hline(hx - 3, hx + 3, 48, Color("#16303a"))
+	line(Vector2i(22, 57), Vector2i(32, 47), Color(CYAN, 0.5))
+	line(Vector2i(25, 57), Vector2i(35, 47), Color(CYAN, 0.25))
+	line(Vector2i(64, 57), Vector2i(71, 50), Color(GLINT, 0.3))
+	vline(47, 46, 57, Color(body_dd, 0.6))
+	# Side mirrors on short arms.
+	for mx in [5, 87]:
+		rect(mx, 45, 4, 5, body_d)
+		hline(mx, mx + 3, 45, body_l)
+		px(mx + (1 if mx < 48 else 2), 47, CYAN_D)
+		px(mx + (3 if mx < 48 else 0), 47, body_dd)
+	# Hood: short, with a lit crest and the wipers at the glass edge.
+	gradient(11, 58, 74, 7, body_l, body)
+	hline(11, 84, 58, body_dd)
+	line(Vector2i(28, 58), Vector2i(44, 57), STEEL0)
+	line(Vector2i(51, 58), Vector2i(67, 57), STEEL0)
+	hline(36, 59, 61, Color(GLINT, 0.25))
+	vline(10, 59, 64, body)
+	vline(85, 59, 64, body_dd)
+	# Front face: grille with a badge, LED headlights, amber indicators.
+	rect(10, 65, 76, 7, body_d)
+	hline(10, 85, 65, body)
+	rect(34, 66, 28, 5, OUT)
+	for gy in [67, 69]:
+		hline(35, 60, gy, D2)
+	px(47, 66, CYAN)
+	px(48, 66, CYAN)
+	for hx in [13, 66]:
+		rect(hx, 66, 17, 4, OUT)
+		rect(hx + 1, 67, 15, 2, Color("#8eeef2"))
+		hline(hx + 1, hx + 15, 67, GLINT)
+		px(hx + (1 if hx < 48 else 15), 68, CYAN)
+	rect(11, 66, 2, 4, AMBER)
+	rect(83, 66, 2, 4, AMBER)
+	px(11, 66, Color("#ffe2a6"))
+	px(84, 66, Color("#ffe2a6"))
+	# Bumper with a highlight, tow points and the plate.
+	rect(9, 72, 78, 3, body_dd)
+	hline(9, 86, 72, D5)
+	rect(42, 72, 12, 3, STEEL2)
+	hline(43, 52, 73, STEEL0)
+	px(20, 73, OUT)
+	px(75, 73, OUT)
 	outline(Rect2i(0, 0, 96, 80))
 	return img
-
 
 ## extraction.png: 2 cells of 32 x 32 (floor-level lift pad): 0 locked (crimson), 1 ready (green).
 func _extraction_sheet() -> Image:

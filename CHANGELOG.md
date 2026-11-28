@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Changed — Final visual polish
+- Review: the redrawn vehicle was approved after visual review.
+- The Vehicle Bay security van is redrawn as a recognisable van: cargo roof with rack and comms unit, light bar, sloped windshield with crew, hood, lit front with headlights and grille, wheels and mirrors, with shading and texture. Same footprint and placement.
+
 ### Added — M5E gameplay and UX refinements
 - M5E review: approved after manual playtesting, including the radial wheel corrections. Guard speeds, quiet movement cost, patrol preview and equipment balance retained.
 - A minimal gameplay HUD replaces the top and bottom bars. AP, mode, alert and End Turn are always visible; compact buttons cover undo, patrol preview, the action wheel and the pause menu.

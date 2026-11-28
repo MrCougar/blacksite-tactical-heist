@@ -4,9 +4,18 @@ Last updated: 2026-11-28
 
 ## Current milestone
 
-**Final visual polish (before M6): in progress**: garage vehicle artwork, awaiting visual approval (below). M6 not started.
-Previous: **M5E — Gameplay balancing and UX refinements: complete**; manual playtest approved, including the radial wheel corrections (2026-11-28); committed and pushed (`feat: implement M5E capture revision and gameplay UX`). The capture revision (D-45) was approved after playtesting (2026-11-28); guard speeds, quiet movement cost, patrol preview and equipment balance are retained as they are.
+**M6 — Release preparation: in progress** (below).
+Previous: **Final visual polish complete**: garage vehicle artwork approved (2026-11-28); committed and pushed (`art: redraw the Vehicle Bay security van`).
+Before that: **M5E — Gameplay balancing and UX refinements: complete**, `26f18bc`; manual playtest approved, including the radial wheel corrections (2026-11-28); committed and pushed (`feat: implement M5E capture revision and gameplay UX`). The capture revision (D-45) was approved after playtesting (2026-11-28); guard speeds, quiet movement cost, patrol preview and equipment balance are retained as they are.
 Before that: M5D complete; committed `1890978` and pushed.
+
+### Final visual polish (2026-11-28, complete)
+
+**Approved** after visual review (2026-11-28).
+
+- **Garage vehicle (M5C feedback):** the Vehicle Bay security van is redrawn in `tools/art/generate_art.gd` (`_vehicle_sheet`) at the game's 3/4 top-down angle, facing south. It has a ribbed cargo roof with rack rails, a comms unit, an antenna and crimson / cyan livery, and a red / cyan light bar. The sloped windshield shows the A-pillars, the crew's headrests and reflections. A short hood leads to a lit front with grille and badge, LED headlights, amber indicators, bumper and plate. Wheels sit at the corners, with side mirrors and a contact shadow. Lighting comes from the top left with dithered falloff, in the existing palette.
+- Placement and gameplay geometry unchanged: same 96 x 80 sheet, 3 x 2 tile footprint and 16 px rise. Regenerating the art changed only `vehicle.png`.
+- Verification: 301/301 automated tests; zoomed before / after screenshots in a standalone window.
 
 ### M5E — Final gameplay and UX refinements (2026-11-28, complete)
 
