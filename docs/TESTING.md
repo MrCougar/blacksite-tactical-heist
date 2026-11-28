@@ -142,6 +142,8 @@ No existing test was changed. **Mutation checks (M4):** spotter not counted (1 f
 
 Existing tests changed for M5E: toolbar members replaced by the wheel's item data (`test_targeting_ui`, `test_main_scene`), HUD rows instead of bars (`test_map_scaling`, `test_app` fit test), the patrol preview key Q to P (`test_patrol_preview_ui`), free test keys V / P to B / O (`test_key_bindings`), and the How to Play reference test now checks the manual tabs, every card text and tab switching (`test_app`).
 
+**Release checks (M6):** `powershell -File tools/release/package.ps1` builds the ZIP. Export templates cannot run external scripts, so in-runtime checks use a throwaway debug export whose main scene is a temporary check scene (never committed). Then the release executable is started from the extracted ZIP with Godot off `PATH` and its log checked.
+
 **Tools (not in the suite):**
 - `tools/evaluate_commander.gd [count]` compares the commander with the broadcast on generated incidents (about 10 s for 100).
 - `tools/measure_performance.gd` prints timings for all levels.

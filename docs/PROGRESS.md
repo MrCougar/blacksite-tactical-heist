@@ -4,11 +4,44 @@ Last updated: 2026-11-28
 
 ## Current milestone
 
-**M6 — Release preparation: in progress** (below).
+**M6 — Release preparation: release candidate complete** (below): v1.0.0 built, verified and manually approved (2026-11-28). Not published: the publication plan (README, docs, history, licence, tag) awaits approval.
 Previous: **Final visual polish complete**: garage vehicle artwork approved (2026-11-28); committed and pushed (`art: redraw the Vehicle Bay security van`).
 Before that: **M5E — Gameplay balancing and UX refinements: complete**, `26f18bc`; manual playtest approved, including the radial wheel corrections (2026-11-28); committed and pushed (`feat: implement M5E capture revision and gameplay UX`). The capture revision (D-45) was approved after playtesting (2026-11-28); guard speeds, quiet movement cost, patrol preview and equipment balance are retained as they are.
 Before that: M5D complete; committed `1890978` and pushed.
 
+### M6 — Release preparation (2026-11-28, release candidate complete; not published)
+
+**Approved:** the packaged Windows executable passed manual verification (2026-11-28). Automated evidence below is reused unchanged (no code or data changed since).
+
+**Release candidate v1.0.0 (Windows x64):** `build/Blacksite-v1.0.0-windows-x64.zip` (37.2 MB; git-ignored), built by `tools/release/package.ps1` from the `Windows Desktop` preset (`export_presets.cfg`).
+- The game data is embedded in a single `Blacksite.exe` (110 MB, almost all of it the engine).
+- The package also contains `README.txt` (a player readme draft), `THIRD_PARTY_NOTICES.txt` (the Godot licence, its 102 bundled components and 19 licence texts, written from the engine by `tools/release/write_notices.gd`) and `audio/LICENSE.md`.
+- `project.godot` gains `config/version="1.0.0"`.
+- The official Godot 4.7.2 export templates were downloaded with approval, checked against the release's published SHA-512, and only the Windows x86_64 templates were installed into the user's Godot data folder (outside the repo).
+
+**Verification (acceptance criteria 1-3):**
+- 301/301 automated tests on the release candidate.
+- In the exported runtime, run as a throwaway debug export of the same data with a temporary check scene as its main scene (export templates refuse `--script` and scene paths; the temporary scene was removed and `project.godot` restored), 20/20 checks passed:
+  - game data present; `tests/`, `tools/`, `docs/`, Markdown files and `export_presets.cfg` not shipped; export template, not the editor; version 1.0.0;
+  - settings and key bindings persist across a relaunch;
+  - the security mission completes through the menus to the results screen, and retry starts fresh;
+  - restart asks first mid-mission;
+  - a mouse click moves the player, and the End Turn button and action wheel work.
+- The release `Blacksite.exe`, extracted from the ZIP into a fresh folder and started with `PATH` reduced to Windows only (no Godot reachable), ran with a clean exit (code 0). Its log shows OpenGL 3.3 Compatibility on the GPU and no errors or warnings.
+- Settings file location confirmed: `%APPDATA%\Godot\app_userdata\Blacksite- Tactical Heist\settings.cfg`.
+
+**Outstanding before a public release:**
+- Criterion 4: finalize the README and docs (deferred by request).
+- Criterion 5: finalize the CHANGELOG, then tag and publish (not requested).
+- The project's own licence is not chosen yet; the ZIP has no game licence file.
+- Criterion 2 (a PC without Godot) was verified on this machine with Godot off `PATH`, plus the owner's manual check of the packaged build.
+
+**Known limitations:**
+- The executable is not code-signed, so Windows SmartScreen may warn on first launch.
+- It carries the default Godot icon and no version resource (setting them needs `rcedit`, which is not installed).
+- Requires OpenGL 3.3 graphics.
+- No controller support.
+- Display modes were verified on one monitor.
 ### Final visual polish (2026-11-28, complete)
 
 **Approved** after visual review (2026-11-28).

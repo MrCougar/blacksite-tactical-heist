@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added — M6 release preparation
+- Release candidate v1.0.0 (Windows x64) built and manually verified; not yet published.
+- Windows export preset (single executable, data embedded; tests, tools and docs excluded), version 1.0.0.
+- Release tools: `tools/release/package.ps1` builds the distributable ZIP; `tools/release/write_notices.gd` writes the third-party notices from the engine; draft player readme.
+
 ### Changed — Final visual polish
 - Review: the redrawn vehicle was approved after visual review.
 - The Vehicle Bay security van is redrawn as a recognisable van: cargo roof with rack and comms unit, light bar, sloped windshield with crew, hood, lit front with headlights and grille, wheels and mirrors, with shading and texture. Same footprint and placement.
