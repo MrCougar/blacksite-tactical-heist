@@ -26,10 +26,10 @@ A single-player, turn-based tactical stealth game in cyberpunk pixel art. Slip i
 
 ## Download and play
 
-1. Download `Blacksite-v1.0.0-windows-x64.zip` from the [Releases](../../releases) page.
+1. Download [`Blacksite-v1.0.0-windows-x64.zip`](https://github.com/MrCougar/blacksite-tactical-heist/releases/download/v1.0.0/Blacksite-v1.0.0-windows-x64.zip) from the [v1.0.0 release](https://github.com/MrCougar/blacksite-tactical-heist/releases/tag/v1.0.0) (SHA-256 `BA933310C14590D5EB5295C8DA9E16B600183B285132AA5179AEF00BF20C982C`).
 2. Extract it anywhere and run `Blacksite.exe`. No installation, other software or internet connection is needed.
 
-**Requirements:** Windows 10 or 11 (64-bit) with OpenGL 3.3 capable graphics.
+**Requirements:** Windows 10 or 11 (64-bit) with OpenGL 3.3 capable graphics. Version 1.0.0 has been tested on one Windows PC so far; independent testing on other Windows machines is pending.
 
 The executable is not code-signed, so Windows SmartScreen may ask for confirmation on first launch (*More info* → *Run anyway*). Settings and key bindings are saved to `%APPDATA%\Godot\app_userdata\Blacksite- Tactical Heist\settings.cfg`.
 
